@@ -7,7 +7,7 @@ Answers findings F-550-1 and F-550-2 of `docs/status/after-merge-review-t5649.md
 `docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md` (called
 "0067" below). That file number is shared by two records; this one means the tenant `x_` layer.
 
-Read on `origin/main` at `26af6cdfd`.
+Read on `origin/main` at `37bfd9ae7`.
 
 ## 1. The problem
 
@@ -83,8 +83,12 @@ argument through which a module key could be passed in.
   tightening) holds here, and the tenant can correct them all in one request.
 - **Size.** The `x_` portion has its own byte cap (section 9, C4), checked before any
   per-character work.
-- **Replay.** The same idempotency key compares the submitted `x_` keys with the original event,
-  not the whole document, which module writes may have changed since.
+- **Replay.** The same idempotency key compares the **whole active `x_` set the request would
+  produce** (submitted keys, defaults, and keys left out as absent) with the active `x_` set of
+  the original event. A retry that leaves a key out is therefore a different request and answers
+  `idempotency_key_reuse`. Module keys, retired `x_` keys and keys restricted for the caller are
+  not compared. If the tenant's layer or the caller's restrictions changed between the call and
+  the retry, the retry may answer key reuse; the client reloads the record.
 - **Scope** (0051). The stored record's scope column must be in the caller's node set. No value
   can move a record, because the scope column is a module key.
 
@@ -99,36 +103,96 @@ argument through which a module key could be passed in.
 | Append-only types cannot be corrected | They are not extensible (section 6). |
 | A module state that freezes a record (posted, approved, closed) | Module keys cannot change. Whether `x_` values also freeze is a choice (section 9, C2). |
 
-One cost stays: a tenant's `x_` edit raises the record's version. A module process that read the
-record earlier and writes with that version gets a conflict (for example a handler write,
-`lib/letflow/entities/handler_writes.ex`, which pins the version it read). The slice tests this
-and shows that the step can be retried. It is not hidden from the tenant.
+One cost stays: a tenant's `x_` edit raises the record's version. A module write that pins a
+version it read earlier (for example a handler write,
+`lib/letflow/entities/handler_writes.ex`) then gets a version conflict. The slice tests this and
+shows that the step can be retried. It is not hidden from the tenant. A module write that pins
+no version is not refused: section 5 makes it carry the new values.
 
-## 5. Module writes carry `x_` values (a rule inside `Records`)
+## 5. Module writes carry `x_` values (rules inside `Records`)
 
 Module code replaces the whole document, and the record schema refuses unknown keys. Without a
 rule, the next module update either fails or deletes the tenant's values. One module writer
 already rebuilds the document from the keys of the **module** definition only
 (`lib/letflow/modules/assets/cards.ex::stored_fields`), so it would delete them.
 
-The rule, applied once in `Records` to every write with an `Owner` authority (the module handler
-writes that go through `command_multi/3` included), not in each module:
+The rules apply once in `Records` to every write with an `Owner` authority (single commands,
+the upsert and the handler writes through `command_multi/3`), not in each module.
 
-1. **Update:** every `x_` key of the stored record is put into the written document verbatim,
-   whatever the module passed. Module code cannot set, change or clear one.
+### 5.1 The values come from the locked row, inside the transaction
+
+1. **Update:** the written document is the module's document **without its `x_` keys**, plus the
+   `x_` keys of the record row **as locked `FOR UPDATE` inside the write transaction**. Module
+   code cannot set, change or clear one.
 2. **Create:** an active `x_` field with a default gets the default. No other `x_` key is set.
 3. **No tenant validation applies** to these writes. A tenant tightening a field can never stop
    a posting or an approval.
-4. **Size:** the module's own cap is measured without the `x_` portion.
+4. **Size:** the module's own cap is measured without the `x_` portion, on both the new and the
+   stored document.
 
-A module write body that holds an `x_` key is the one case where this rule would silently drop
-tenant input. It happens when a managed import passes file columns to module code (for example
-`lib/letflow/modules/catalog_items/import.ex::row`). The managed import therefore **refuses
-such a row by name** before it calls the module (section 9, C3).
+Reading the values before the transaction is not enough. `update_record/4` reads the record
+before it, and re-checks the version only when the caller pinned one or preserves keys
+(`lib/letflow/entities/records.ex::pin_expected`). Many module writes pin nothing
+(`lib/letflow/modules/assets/cards.ex::update_doc`), so a values write committed in between
+would be overwritten by the old values.
 
-This changes 0067 D3: "a record whose untouched `x_` value no longer validates fails its next
-update" holds for the tenant's own route, not for module writes. It also adds to 0067 D2 that
-`command_multi/3` is a merge site.
+So the document is **completed inside the transaction**. The event payload is built before it
+today (`lib/letflow/event_store.ex::append_multi`), so that function gains an optional
+payload-completion step, used only by `Records`:
+
+- it runs after the type's sequence lock and the idempotency claim, and before the event is
+  inserted. All record writes of one type serialise on that lock, the values route included;
+- it locks the record row `FOR UPDATE` (the lock order `check_record_version` uses today) and
+  puts the row's `x_` keys into `field_values`;
+- the completed document is the one stored everywhere: the event, the oversized-payload store
+  (whether it is needed is decided from the completed size), the latest row, the promoted
+  columns and the trigger outbox;
+- it adds no version check, so an unpinned module write does not start to fail. A row that is
+  absent at this point is the existing concurrent-rebuild conflict of `check_record_version`.
+
+The values route is safe in the other direction because it always pins the version: a module
+write committed after its read gives a conflict.
+
+The module-upgrade writer (`lib/letflow/module_upgrade/writer.ex::append`) already builds its
+document by merging into the locked row, so it keeps `x_` values without a change.
+
+### 5.2 Replay and re-import ignore `x_` keys
+
+A module does not own the `x_` portion, so it takes no part in comparing module requests.
+
+- **Single-command replay:** for an `Owner` write, `x_` keys are dropped from **both** sides of
+  the request match (`lib/letflow/entities/records.ex::request_fingerprint`), as derived fields
+  are today. A tenant edit between a module write and its retry still returns the original.
+- **Handler write lines (`command_multi/3`):** a repeated key is already an idempotency conflict
+  whatever the document holds, and it fails before the completion step. Nothing changes.
+- **Upsert (`lib/letflow/entities/records.ex::upsert_existing`):** the `:unchanged` comparison
+  of an `Owner` upsert drops the `x_` keys from both sides. A re-import of an unchanged row
+  writes no event, no new version and no audit entry, whatever `x_` values the record holds.
+- A module's own replay comparison that names its keys is unaffected. One that compares two
+  whole documents must drop `x_` keys; slice I3 looks for such comparisons.
+
+The tenant's own writes on unmanaged types keep comparing the whole document.
+
+### 5.3 Outside input that names an `x_` key is refused where it enters
+
+`Records` cannot refuse an `x_` key in a module's document: several modules read the stored
+document, change it and send it back, so an echoed value is normal and may already be stale.
+Under rule 1 it is dropped. Input from outside must therefore be refused before module code:
+
+- **Module routes:** one shared check on every module router refuses a body with an object key
+  that starts with `x_`, at any depth, with `422 field_not_allowed`. It runs after
+  authentication and the route's permission check, and its answer depends on the body only, so
+  it reveals nothing about a record. No module route relies on its own allow-list for this.
+- **Module imports:** the managed import (for example
+  `lib/letflow/modules/catalog_items/import.ex::row`) and every other module file import
+  **refuse such a column or row by name** (section 9, C3).
+- **Handler writes:** a `set` or a create document that a handler or a process supplies with an
+  `x_` key is refused. The check is on what is supplied, not on the stored keys that are merged
+  in.
+
+These rules change 0067 D3: "a record whose untouched `x_` value no longer validates fails its
+next update" holds for the tenant's own route, not for module writes. They also add to 0067 D2
+that `command_multi/3` and the completion step are merge sites.
 
 ## 6. F-550-2: which types are extensible
 
@@ -174,6 +238,13 @@ I3 and I2b must at least test:
 
 - a module update on a record with `x_` values keeps them byte for byte, including
   `assets_card`;
+- the race: a values write committed between a module's read and its unpinned update survives,
+  for a single command and for a `command_multi/3` line;
+- a module write retried with the same key after a tenant `x_` edit returns the original;
+- a re-import of an unchanged row that holds `x_` values is `:unchanged` and writes nothing;
+- every module route refuses an `x_` key in its body, walked from the routers, not from a list;
+  each module import and a handler `set` refuse it too;
+- a replay of the values route that leaves a key out answers key reuse;
 - a tightened required `x_` field does not stop a module posting;
 - the values route cannot change a module key, by body or by idempotency replay;
 - each row of section 3.1; another tenant's record and an out-of-scope record answer the same
@@ -184,6 +255,9 @@ I3 and I2b must at least test:
 
 I3 also needs the spec checks the review asked for before any default is applied: a size bound,
 no zero byte (F-609-1, F-609-2), and a default that satisfies its own bounds and enum.
+
+Module read views return record documents, so I4 covers them too: a restricted `x_` value is
+redacted there as anywhere else (0067 D5).
 
 A screen for editing the values is not designed here.
 
@@ -219,7 +293,8 @@ to it on a managed type was not checked; slice I2b checks it.
 
 ## 12. What this changes in 0067, if accepted
 
-D1 step 1 (section 6); D3, the tightening rule for module writes (section 5); the D2 merge sites
-(section 5); the sentence under "Consistency with earlier records" that routes the values
-through the ordinary record write path (section 3); the list of implementation slices (section
-8). 0067 is not edited by this document.
+D1 step 1 (section 6); D3, the tightening rule for module writes (section 5); the D2 merge
+sites, the replay match and the upsert comparison (section 5); the sentence under "Consistency
+with earlier records" that routes the values through the ordinary record write path (section
+3); the list of implementation slices (section 8). The event store gains the payload-completion
+step (section 5.1). 0067 is not edited by this document.
