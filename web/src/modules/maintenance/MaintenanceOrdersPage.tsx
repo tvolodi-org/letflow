@@ -128,6 +128,22 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
     return u ? userLabel(u) : null
   }
 
+  /** The name of a person for a text that is written ONCE (the toast of the assignment): the person is read
+   *  by its id when the list of the screen does not hold them, and the text waits for the answer, so the
+   *  toast names the person and not the word of an unknown one. */
+  const nameOfUser = async (id: string): Promise<string | null> => {
+    const known = assignees.users.find((x) => x.id === id)
+    if (known) return userLabel(known)
+    const u = await queryClient
+      .fetchQuery({
+        queryKey: maintenanceQueryKeys.person(tenantId, id),
+        queryFn: () => usersApi.get(id),
+        retry: false,
+      })
+      .catch(() => null)
+    return u != null && typeof u.id === 'string' ? userLabel(u) : null
+  }
+
   // M-6: the code of the equipment class an order was made by (the plan). The classes are read by their own
   // key: the list of the orders needs only the codes, and the class list of its own screen is a paged list.
   const classes = useQuery({
@@ -161,7 +177,7 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
       toast.success(
         t('maintenance.orders.assigned', {
           number: after.number ?? after.id,
-          name: nameOf(userId) ?? t('maintenance.orders.userUnknown'),
+          name: (await nameOfUser(userId)) ?? t('maintenance.orders.userUnknown'),
         }),
       )
     },

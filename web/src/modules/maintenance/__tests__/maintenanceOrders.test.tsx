@@ -114,7 +114,15 @@ function server(options: Options = {}) {
       if (options.createRefusal) throw options.createRefusal
       return order({ id: 'o-new', number: 'WO-2026-000002', description: (body as { description?: string }).description ?? 'x' })
     }
-    if (/\/orders\/[^/]+\/assign$/.test(path)) return order({ status: 'in_work', assignee_user_id: (body as { user_id: string }).user_id })
+    if (/\/orders\/[^/]+\/assign$/.test(path)) {
+      // the server STORES the assignment: the list of the orders shows the person after the refresh, so the
+      // cell of the list names the person the toast names.
+      const userId = (body as { user_id: string }).user_id
+      const id = path.split('/').at(-2)
+      const target = orders.find((o) => o.id === id)
+      if (target) target.assignee_user_id = userId
+      return order({ id, status: 'in_work', assignee_user_id: userId })
+    }
     return {}
   })
 }
@@ -390,8 +398,9 @@ describe('AC2 the list and the page', () => {
     fireEvent.change(input, { target: { value: 'dee' } })
     await choose('maintenance-assignee', 'u-9')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }))
-    // the toast names the person, not the word of an unknown one
-    expect(await screen.findByTestId('toast-container')).toHaveTextContent('Dee Retired')
+    // the toast names the person, not the word of an unknown one. The store of the toasts is module-level (it
+    // survives between the cases of the file), so the assertion waits for the text of the container.
+    await waitFor(() => expect(screen.getByTestId('toast-container')).toHaveTextContent('Dee Retired'))
     // and the cell of the list names the same person
     await waitFor(() => expect(screen.getByTestId('order-row-asset-o-1').closest('tr')).toHaveTextContent('Dee Retired'))
   })
