@@ -155,7 +155,7 @@ defmodule Letflow.Plugs.Authorize do
         # -> :Unknown, which evaluate_access/2 denies for every role.
         policy_key = Map.get(conn.private, :policy_key, :Unknown)
 
-        decision = Authorization.evaluate_access(ctx, policy_key)
+        {policy_key, decision} = decide(ctx, policy_key, Map.get(conn.private, :or_policy_key))
 
         case decision.kind do
           :Deny403 ->
@@ -172,6 +172,22 @@ defmodule Letflow.Plugs.Authorize do
             |> assign(:access_decision, decision)
             |> apply_scope_mode(ctx, policy_key)
         end
+    end
+  end
+
+  # REQ-929 AC7: a route declared with `or_key:` admits either permission. The declared key is
+  # decided first; the other one only when it is refused, and it then is the key the scope class
+  # is enforced for. A refusal of both is the refusal of the declared key.
+  defp decide(ctx, policy_key, other_key) do
+    decision = Authorization.evaluate_access(ctx, policy_key)
+
+    with %{kind: :Deny403} <- decision,
+         true <- other_key != nil,
+         %{kind: kind} = other when kind != :Deny403 <-
+           Authorization.evaluate_access(ctx, other_key) do
+      {other_key, other}
+    else
+      _declared_key_decides -> {policy_key, decision}
     end
   end
 
