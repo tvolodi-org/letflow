@@ -201,10 +201,16 @@ samp {
   .lf-le__table--saved th.is-sticky, .lf-le__table--saved td.is-sticky { position: sticky; left: 0; background: var(--paper-raised); }
   .lf-le__table--saved td.is-sticky { z-index: var(--z-sticky); }
   .lf-le__table--saved th.is-sticky { z-index: calc(var(--z-sticky) + 1); }
-  .lf-le__table--saved th.is-sticky2, .lf-le__table--saved td.is-sticky2 { left: calc(var(--space-8) + var(--space-4)); }
-  .lf-le__row:hover td.is-sticky { background: var(--row-hover); }
-  .lf-le__row.is-error td.is-sticky { background: var(--danger-tint); }
-  .lf-le__row.is-flash td.is-sticky, .lf-le__row.is-sel td.is-sticky { background: var(--current-tint); }
+  /* T-5604 (the rework of the review gate of 01 Jan 2027): the first name stands next to the number,
+     so it stands at the width of the number column. A left offset on a static cell does nothing, so the
+     cell sticks like the number does, and it is opaque (the background of the number cell), so the
+     columns that scroll under it do not show through it. */
+  .lf-le__table--saved th.is-sticky2, .lf-le__table--saved td.is-sticky2 { position: sticky; left: calc(var(--space-8) + var(--space-4)); background: var(--paper-raised); }
+  .lf-le__table--saved td.is-sticky2 { z-index: var(--z-sticky); }
+  .lf-le__table--saved th.is-sticky2 { z-index: calc(var(--z-sticky) + 1); }
+  .lf-le__row:hover td.is-sticky, .lf-le__row:hover td.is-sticky2 { background: var(--row-hover); }
+  .lf-le__row.is-error td.is-sticky, .lf-le__row.is-error td.is-sticky2 { background: var(--danger-tint); }
+  .lf-le__row.is-flash td.is-sticky, .lf-le__row.is-sel td.is-sticky, .lf-le__row.is-flash td.is-sticky2, .lf-le__row.is-sel td.is-sticky2 { background: var(--current-tint); }
 }
 .lf-le__savedempty { margin: 0; padding: var(--space-3) var(--space-4); color: var(--ink-muted); font: var(--type-body-s); }
 .lf-lines--edit { min-width: 38rem; }

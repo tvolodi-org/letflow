@@ -27,11 +27,28 @@ const components = readFileSync(resolve(process.cwd(), 'src', 'styles', 'compone
 
 afterEach(() => cleanup())
 
-/** The declarations of the rule of `selector`, read out of the stylesheet. */
-const declarations = (selector: string): Record<string, string> => {
-  const at = base.indexOf(`${selector} {`)
-  expect(at, `base.css has no rule of ${selector}`).toBeGreaterThan(-1)
-  const body = base.slice(at + selector.length + 2, base.indexOf('}', at))
+/** One rule of a stylesheet: the selector (the parts separated by a comma), the body and where it starts. */
+interface Rule {
+  parts: string[]
+  body: string
+  at: number
+}
+
+/** Every rule of `text` (a rule inside a media block is a rule of its own). */
+const rulesOf = (text: string): Rule[] => {
+  const out: Rule[] = []
+  const re = /([^{}]*)\{([^{}]*)\}/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    const selector = m[1]!.replace(/\/\*[\s\S]*?\*\//g, '').trim()
+    if (!selector) continue
+    out.push({ parts: selector.split(',').map((p) => p.trim()), body: m[2]!, at: m.index })
+  }
+  return out
+}
+
+/** The declarations of a body. */
+const parse = (body: string): Record<string, string> => {
   const out: Record<string, string> = {}
   for (const part of body.split(';')) {
     const colon = part.indexOf(':')
@@ -41,6 +58,20 @@ const declarations = (selector: string): Record<string, string> => {
   }
   return out
 }
+
+/** The rule of `text` that carries `selector` (its parts may be given as one comma list). */
+const ruleIn = (text: string, selector: string): Rule => {
+  const wanted = selector.split(',').map((p) => p.trim())
+  const rules = rulesOf(text).filter((r) => wanted.every((w) => r.parts.includes(w)))
+  expect(rules.length, `the stylesheet has no rule of ${selector}`).toBeGreaterThan(0)
+  return rules.find((r) => r.parts.length === wanted.length) ?? rules[0]!
+}
+
+/** The declarations of the rule of `selector`, read out of `text`. */
+const declarationsIn = (text: string, selector: string): Record<string, string> => parse(ruleIn(text, selector).body)
+
+/** The declarations of the rule of `selector`, read out of the stylesheet. */
+const declarations = (selector: string): Record<string, string> => declarationsIn(base, selector)
 
 /** The ranges of the desktop blocks of the stylesheet (the rules that hold only above a phone). */
 const desktopRanges = (): Array<[number, number]> => {
@@ -65,10 +96,9 @@ const desktopRanges = (): Array<[number, number]> => {
 
 /** The declarations of a rule that holds only above a phone (a phone keeps its cards). */
 const desktopDeclarations = (selector: string): Record<string, string> => {
-  const at = base.indexOf(`${selector} {`)
-  expect(at, `base.css has no rule of ${selector}`).toBeGreaterThan(-1)
-  expect(desktopRanges().some(([from, to]) => at > from && at < to), `the rule of ${selector} does not hold only above a phone`).toBe(true)
-  return declarations(selector)
+  const rule = ruleIn(base, selector)
+  expect(desktopRanges().some(([from, to]) => rule.at > from && rule.at < to), `the rule of ${selector} does not hold only above a phone`).toBe(true)
+  return parse(rule.body)
 }
 
 interface Ln {
@@ -129,7 +159,12 @@ describe('T-5604 the saved lines of a document in a narrow panel', () => {
     expect(frame.className).toContain('lf-le__scroll')
     expect(components).toContain('.lf-le__scroll { flex: 1; min-height: 0; overflow: auto;')
     // The frame is inside the editor, which does not grow with the table (the released rule of the editor).
-    expect(components).toContain('overflow: hidden; }')
+    // The rule of the editor itself is pinned: a search for `overflow: hidden` alone would match nine
+    // rules of the released sheet and would stay green when the editor changes.
+    const editor = declarationsIn(components, '.lf-le')
+    expect(editor['overflow']).toBe('hidden')
+    expect(editor['display']).toBe('flex')
+    expect(editor['min-height']).toBe('0')
     expect(frame.querySelector('table')).toBe(screen.getByTestId('lines-saved-table'))
   })
 
@@ -144,15 +179,38 @@ describe('T-5604 the saved lines of a document in a narrow panel', () => {
     const sticky = desktopDeclarations('.lf-le__table--saved th.is-sticky, .lf-le__table--saved td.is-sticky')
     expect(sticky['position']).toBe('sticky')
     expect(sticky['left']).toBe('0')
-    // The name stands next to the number, so it stands at the width of the number column.
-    expect(desktopDeclarations('.lf-le__table--saved th.is-sticky2, .lf-le__table--saved td.is-sticky2')['left']).toBe(
-      'calc(var(--space-8) + var(--space-4))',
+    // The name stands next to the number, so it stands at the width of the number column - and it
+    // sticks like the number does. A left offset on a static cell is inert: without the position the
+    // name column scrolls away while its heading (the released rule gives every heading a sticky
+    // position) floats over the other headings.
+    const stickyName = desktopDeclarations('.lf-le__table--saved th.is-sticky2, .lf-le__table--saved td.is-sticky2')
+    expect(stickyName['position']).toBe('sticky')
+    expect(stickyName['left']).toBe('calc(var(--space-8) + var(--space-4))')
+    // The sticky name cell is opaque, so the columns that scroll under it do not show through it.
+    expect(stickyName['background']).toBe('var(--paper-raised)')
+    expect(desktopDeclarations('.lf-le__table--saved td.is-sticky2')['z-index']).toBe('var(--z-sticky)')
+    expect(desktopDeclarations('.lf-le__table--saved th.is-sticky2')['z-index']).toBe('calc(var(--z-sticky) + 1)')
+    // The state of the row (hover, a refused line, the line that is being edited) shows through the
+    // sticky cells as it does through the number cell.
+    expect(desktopDeclarations('.lf-le__row:hover td.is-sticky, .lf-le__row:hover td.is-sticky2')['background']).toBe(
+      'var(--row-hover)',
     )
+    expect(desktopDeclarations('.lf-le__row.is-error td.is-sticky, .lf-le__row.is-error td.is-sticky2')['background']).toBe(
+      'var(--danger-tint)',
+    )
+    expect(
+      desktopDeclarations(
+        '.lf-le__row.is-flash td.is-sticky, .lf-le__row.is-sel td.is-sticky, .lf-le__row.is-flash td.is-sticky2, .lf-le__row.is-sel td.is-sticky2',
+      )['background'],
+    ).toBe('var(--current-tint)')
     render(<Host lines={[line('Bolt M8', '3')]} />)
     const row = screen.getByTestId('line-saved-row')
     expect(row.querySelector('td.is-idx')?.className).toContain('is-sticky')
     expect(row.querySelector('td[data-col="item"]')?.className).toContain('is-sticky2')
     expect(row.querySelector('td[data-col="qty"]')?.className).not.toContain('is-sticky2')
+    // The heading of the name column stands next to the heading of the number, so it stands too.
+    const head = screen.getByTestId('lines-saved-table').querySelector('thead th.is-name')
+    expect(head?.className).toContain('is-sticky2')
   })
 
   it('the cell of a cut name carries the whole text as its tooltip', () => {
