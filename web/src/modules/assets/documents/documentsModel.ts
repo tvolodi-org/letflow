@@ -32,6 +32,8 @@ export const DOC_REASONS = [
   // Change of kind (REQ-759): the reasons of kind_change_checks.ex and of the stock tracking check (`tracking_reason`).
   'too_many_lines_to_post', 'item_not_active', 'unit_not_valid', 'lot_not_valid', 'lot_required', 'lot_not_allowed', 'lot_expiry_missing',
   'tracking_invalid', 'location_not_active', 'inventory_number_taken',
+  // The three refusals of REQ-760: the tracking of the item, the stock of the place and the pair of the registers.
+  'tracking_policy_not_supported', 'insufficient_stock', 'posting_is_paired',
   // Opening (decision 0083): the issue-time refusals that are not line checks, and the external reference pair.
   'register_unreadable', 'external_ref_taken', 'external_ref_pair',
 ] as const
@@ -94,9 +96,10 @@ export function formatEventTime(iso: string | null | undefined, locale: string, 
   return formatDateTimeInZone(iso, { timeZone: tz, locale })
 }
 
-/** Kinds whose reversal the server refuses: `Posting.reverse/6` answers `posting_inconsistent` for a change of kind
- *  (`not_kind_change/1`, posting.ex) until the pair reversal (REQ-760 part B) exists. Remove the entry when it lands. */
-export const REVERSE_KINDS_CLOSED: readonly string[] = ['kind_change']
+/** Kinds whose reversal the server refuses. Empty: the pair reversal of a change of kind landed (REQ-760 part 3B,
+ *  T-5352) - the server reverses the stock entry and the asset entry in one transaction, so a posted change of
+ *  kind is reversed like every other asset document. A kind comes back here when the server refuses it again. */
+export const REVERSE_KINDS_CLOSED: readonly string[] = []
 
 export interface DocActions {
   edit: boolean

@@ -111,7 +111,7 @@ export function formFromDocument(doc: AssetDocument): FormState {
   const isKc = kind === 'kind_change'
   const isOp = kind === 'opening'
   const lines = isKc || isOp ? [] : [...doc.lines].sort((a, b) => a.line_no - b.line_no).map((l) => ({ assetId: l.asset_id, quantity: trimZeros(l.quantity) }))
-  const kcLines = isKc ? kindChangeLinesFromDocument(doc.lines) : []
+  const kcLines = isKc ? kindChangeLinesFromDocument(doc.lines, s(doc.org_unit_id)) : []
   const opLines = isOp ? openingLinesFromDocument(doc.lines) : []
   return {
     kind,
@@ -238,7 +238,7 @@ export function buildBody(f: FormState, withKind = true): Record<string, unknown
     opt('reason_text', f.reasonText)
     body['event_time'] = zonedLocalToIso(f.eventTime)
     opt('note', f.note)
-    body['lines'] = buildKindChangeLines(f.kcLines)
+    body['lines'] = buildKindChangeLines(f.kcLines, from.orgUnitId)
     return body
   }
   switch (f.kind) {

@@ -83,7 +83,7 @@ describe('K5 create', () => {
       kind: 'kind_change', org_unit_id: 'u1', reason_text: 'stock became assets', event_time: '2026-11-04T10:00:00+05:00',
       lines: [{
         catalog_item_id: 'i1', catalog_uom_id: 'm1', quantity: '5', stock_location_id: 'l1', stock_responsible_id: 'e1', target_kind: 'low_value',
-        asset_location_id: 'l1', material_responsible_id: 'e2', inventory_number: 'LV-1', asset_name: 'Chair on desks',
+        asset_org_unit_id: 'u1', asset_location_id: 'l1', material_responsible_id: 'e2', inventory_number: 'LV-1', asset_name: 'Chair on desks',
       }],
     })
   })
@@ -160,5 +160,51 @@ describe('K7 refusal on a line', () => {
         expect(assetsMessages[l][`assets.doc.error.${id}`], `${l} ${id}`).toBeTruthy()
       }
     }
+  })
+})
+
+describe('REQ-761 a fixed asset holds one thing', () => {
+  it('a line that becomes a fixed asset turns to 1 and its quantity field is read-only', async () => {
+    renderAssets(NEW, withPost)
+    await fillHeader()
+    const row = await fillLine()
+    const kind = within(row).getByLabelText('Asset: kind')
+    const qty = (): HTMLInputElement => within(row).getByLabelText('Stock: quantity') as HTMLInputElement
+    fireEvent.change(kind, { target: { value: 'fixed' } })
+    await waitFor(() => expect(qty().value).toBe('1'))
+    expect(qty()).toHaveAttribute('readonly')
+    expect(qty().closest('.lf-control')).toHaveClass('lf-control--readonly')
+    // back to a low value: the field opens again and keeps 1
+    fireEvent.change(kind, { target: { value: 'low_value' } })
+    await waitFor(() => expect(qty()).not.toHaveAttribute('readonly'))
+    expect(qty().value).toBe('1')
+  })
+  it('a pasted quantity other than 1 in a fixed line is refused with the text of the check', async () => {
+    renderAssets(NEW, withPost)
+    await fillHeader()
+    const row = await fillLine()
+    fireEvent.change(within(row).getByLabelText('Asset: kind'), { target: { value: 'fixed' } })
+    const qty = within(row).getByLabelText('Stock: quantity')
+    await waitFor(() => expect((qty as HTMLInputElement).value).toBe('1'))
+    fireEvent.paste(qty, { clipboardData: { getData: () => '5\t' } })
+    await waitFor(() => expect(screen.getByText('The quantity of this asset is 1.')).toBeInTheDocument())
+    expect((qty as HTMLInputElement).value).toBe('1')
+  })
+  it('an old draft with another quantity opens with its value, the field open and the same text at it', async () => {
+    serve(assetDoc({
+      kind: 'kind_change', location_id: undefined, material_responsible_id: undefined, actual_user_id: undefined,
+      lines: [{
+        line_id: 'x1', line_no: 1, quantity: '3.000000000', catalog_item_id: 'i1', catalog_uom_id: 'm1', catalog_lot_id: null,
+        stock_location_id: 'l1', stock_responsible_id: 'e1', target_kind: 'fixed', asset_org_unit_id: 'u2', asset_location_id: 'l1',
+        material_responsible_id: 'e2', actual_user_id: 'e1', inventory_number: 'FA-1', asset_name: 'Chair',
+      }],
+    }))
+    renderAssets(`${LIST}/d1`, withAll)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const row = await screen.findByTestId('line-editor-row')
+    const qty = (await within(row).findByLabelText('Stock: quantity')) as HTMLInputElement
+    await waitFor(() => expect(qty.value).toBe('3'))
+    expect(qty).not.toHaveAttribute('readonly')
+    expect((await screen.findAllByText('The quantity of this asset is 1.')).length).toBeGreaterThan(0)
   })
 })
