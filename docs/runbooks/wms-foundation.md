@@ -795,8 +795,9 @@ the code that holds it; paths are cited without line numbers.
    ids come from the platform (`HandlerWrites.next_record_id/1`), never from the task variables. Limits: the cards
    are created through `HandlerWrites.create/3`, so no `assets_card.created` audit entry is written (the record event
    and the `ledger.posted` audit entries carry the actor) and the `Cards` rules beyond field validation are not run
-   (the org unit is checked at issue); `asset_card_id` of a line is derived on read from the asset entry; the stored
-   field stays empty; `posting_check` needs `StockRead` (else `null`) and detects a forged `posting` variable as
+   (the org unit is checked at issue); the posting stores `asset_card_id` on each line record (assets 0.38.0) for a document
+   of at most 23 lines (a handler call has 49 writes); the document read derives it from the asset entry for every
+   length, and the stored field stays empty for a longer document and for one posted before 0.38.0; `posting_check` needs `StockRead` (else `null`) and detects a forged `posting` variable as
    `mismatch`. `POST /documents/:id/reverse` of a posted change of kind (`AssetsReverse`) starts
    `assets_kind_change_reversal` (modules `assets` 0.36.0 and `stock` 0.35.0); completing its task runs both
    `reverse_document` handlers in ONE transaction: both entries are reversed, both marks become `reversed` and the
