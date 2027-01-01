@@ -1,9 +1,12 @@
 defmodule Letflow.Routers.SolutionPacksVersionTest do
   @moduledoc """
   REQ-573 part 2 (decision 0069 D1/D7), router level: `update-review` and `update-apply`
-  against the tenant's install-time version. Same dispatch convention as
+  against the version the tenant last applied. Same dispatch convention as
   `solution_packs_update_test.exs`. Context-level cases are in
   `test/letflow/definitions/solution_pack_version_check_test.exs`.
+
+  T-5666 (after-merge review T-5649, finding F-562-2): a successful `update-apply` records the
+  applied version, so a later target below it is refused as a downgrade by apply and by review.
   """
 
   use Letflow.DataCase, async: false
@@ -214,6 +217,30 @@ defmodule Letflow.Routers.SolutionPacksVersionTest do
       assert post(tenant, pack, "update-review", body).status == 200
       assert post(tenant, pack, "update-apply", body).status == 200
     end
+  end
+
+  test "V10: after an update-apply to 2.0.0 a later target of 1.5.0 is 422 version_downgrade" do
+    tenant = new_tenant!("req573-r10")
+    pack_id = unique("req573-r10-pack")
+    insert_install!(tenant.tenant_id, pack_id, "1.0.0")
+    body = body!(tenant.tenant_id, pack_id, "2.0.0")
+
+    assert post(tenant, pack_id, "update-apply", body).status == 200
+
+    assert Repo.one(
+             from(i in SolutionPackInstall,
+               where: i.tenant_id == ^tenant.tenant_id and i.pack_id == ^pack_id,
+               select: i.installed_version
+             )
+           ) == "2.0.0"
+
+    apply_resp = post(tenant, pack_id, "update-apply", with_target(body, "1.5.0"))
+    assert apply_resp.status == 422
+    assert detail(apply_resp) =~ "version_downgrade"
+
+    review_resp = post(tenant, pack_id, "update-review", with_target(body, "1.5.0"))
+    assert review_resp.status == 422
+    assert detail(review_resp) =~ "version_downgrade"
   end
 
   test "V9: INV-1/INV-10 another tenant's install never decides this tenant's request" do

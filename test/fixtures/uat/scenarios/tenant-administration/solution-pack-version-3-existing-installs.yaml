@@ -1,12 +1,13 @@
-# REQ-573 slice S1 (BA-TENANT-ADMINISTRATION): packs installed before the rule, packs without an installation, and the install-time limit.
+# REQ-573 slice S1 (BA-TENANT-ADMINISTRATION): packs installed before the rule, packs without an installation, and the recorded version.
 # Criteria covered: 6 (a version that is not three-part, on either side, is not checked and nothing is rewritten; review and apply),
-# 7 (no active installation, never installed or marked uninstalled, review and apply: versions are ignored), 8 (known limit: comparison is with the install-time version),
+# 7 (no active installation, never installed or marked uninstalled, review and apply: versions are ignored), 8 (the applied version is recorded),
 # 10 (installing a pack whose version is not three-part still works).
 # Harness note: the installation of a pack at the text version legacy-2024 cannot be made through the product after this change
 # (export refuses such a version); the platform team prepares it by writing the installation record directly, and the run reads records.
 # If the test company cannot be prepared that way, steps 1, 2, 5, 10, 11 and EO-001, EO-009 are BLOCKED, not passed.
 # Visibility: the stored installed version is not shown on any screen or in the update answers; outcomes that name it are system_state.
-# Every step here is an ACCEPTED case; there is no refusal step because the rule under test is that no refusal happens.
+# Every step here is an ACCEPTED case but step 7: a version that is not three-part is not judged, and the recorded version
+# of a pack whose versions are three-part is the version the company last applied (T-5666, after-merge review F-562-2).
 # Sensitive actions: none occurs; see scenarios 2 and 4 for refusals.
 ---
 id: tenant-administration-solution-pack-version-existing-installs
@@ -20,8 +21,8 @@ description: >
   rule. SwiftRoute has one pack installed under the version text legacy-2024: reviewing and applying version 2.0.0 works
   as before. A second pack is installed at 2.0.0 and is offered a version text "next", which is not a version number:
   again nothing is checked. A third pack was never installed and is reviewed with any version text. Installing a pack
-  whose version is legacy-2024 still works. Last, the limit of this step is shown on purpose: after an update from
-  1.0.0 to 2.0.0 the company's recorded version is still 1.0.0, so applying 2.0.0 a second time is not refused yet.
+  whose version is legacy-2024 still works. Last, the recorded version is shown on purpose: after an update from
+  1.0.0 to 2.0.0 the company's recorded version is 2.0.0, so applying 2.0.0 a second time is refused as not newer.
 
 actors:
   swiftroute_admin: actor-swiftroute-alice
@@ -111,8 +112,7 @@ steps:
     via: api
     input:
       update_version: "2.0.0"
-    produces:
-      update_result: the update is accepted again, because the company's recorded version is still the install-time 1.0.0 (known limit)
+    expect_refusal: true
     sla_context:
       expected_within_hours: null
 
@@ -202,16 +202,17 @@ expected_outcomes:
       suggested_action: route_to_wf03
   - id: EO-005
     description: >
-      Known limit, documented on purpose: after step 6 the recorded version of that pack is still 1.0.0, and step 7 is
-      accepted instead of refused as version_not_newer. A later change that records the version applied will change this outcome deliberately.
+      The applied version is recorded (T-5666, after-merge review F-562-2): after step 6 the recorded version of that pack
+      reads 2.0.0, and step 7 is refused as version_not_newer instead of being applied again. A version that is not
+      three-part is still not recorded, so steps 1 to 2 and step 8 leave the recorded versions as they were.
     verification:
       method: system_state
-      detail: Recorded version after step 6 reads 1.0.0; step 7 is answered as a success, not as version_not_newer.
+      detail: Recorded version after step 6 reads 2.0.0; step 7 is answered as a refusal whose detail is version_not_newer, not as a success.
       evidence: The installation record after step 6 and the answer of step 7.
     on_fail:
-      severity: MINOR
-      business_impact: Not a fault today; if this changes without the owner's decision, update behaviour moved unannounced.
-      suggested_action: log_only
+      severity: MAJOR
+      business_impact: The version the company runs is not recorded, so an older pack can be applied over it again.
+      suggested_action: route_to_wf03
   - id: EO-006
     description: No installation, base or conflict-decision record of other packs or companies changed during the scenario.
     verification:

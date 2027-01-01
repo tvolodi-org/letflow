@@ -1805,7 +1805,19 @@ defmodule Letflow.Simulation.Req207VortexTest do
           # BLOCKED_ON_DEPENDENCY, still on S8's :gui-dispatch stub (Signal 5),
           # nothing under lib/ or test/support/simulation/ left for this
           # scenario to wait on.
-          "REQ-393"
+          "REQ-393",
+          # REQ-973 (IMPL-526-A of REQ-526, SEC-526-R01), filed `status: done` in the
+          # change that built it (8bea20424); its title matches on the "/entities/" path.
+          # Re-derived against that commit: under lib/ it changes route_scope.ex,
+          # scope_gate.ex, entities/query/compiler.ex and routers/entities.ex. The one
+          # route it touches, GET /entities/definitions/active/:name, goes from
+          # :tenant_wide to :self_service scope and its handler answers 404 to a scoped
+          # caller for a type it may not query. No route is added or removed and the
+          # route's permission is unchanged (Signal 3''/3''', asserted below), POST
+          # /entities/query keeps its route, and test/support/simulation/runner.ex is not
+          # in the commit (Signal 5). Disposition unchanged: BLOCKED_ON_DEPENDENCY on
+          # S8's :gui dispatch.
+          "REQ-973"
         ])
 
       # SECOND-TIER ALLOWLIST -- admitted ONLY WHILE `status: pending`.
