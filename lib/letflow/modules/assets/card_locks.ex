@@ -131,8 +131,9 @@ defmodule Letflow.Modules.Assets.CardLocks do
     end)
   end
 
+  # The rows of `Letflow.Ledger.balances/4` carry atom keys.
   defp quantity_of(row) do
-    case Map.get(row, "quantity") do
+    case Map.get(row, :quantity) do
       text when is_binary(text) ->
         case Decimal.parse(text) do
           {value, _rest} -> {:ok, value}

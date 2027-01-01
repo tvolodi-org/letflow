@@ -828,3 +828,13 @@ the code that holds it; paths are cited without line numbers.
    (columns `header_id asset_id location_id material_responsible_id actual_user_id quantity`, every reference an
    external id; draft only, never posts, no D4 check; quantity above zero; 100 lines per document, 200 rows per file;
    `lib/letflow/modules/assets/documents/opening_import.ex`). The module upgrade window is 0.1.0 (T-1860, see `demo-upgrade-notes.md`).
+13. **A card that is still in the register cannot be retired (REQ-752, T-5658).** `POST /cards/:id/retire`
+   (`AssetsCardWrite`) reads the register balance of the card first: the balance rows of the ledger `assets`
+   filtered on the slot `asset` (the card's record id), summed over every row
+   (`lib/letflow/modules/assets/card_locks.ex::check_register`), through the caller's own ledger read
+   authorization (`Letflow.Ledger.authorize/3` with the purpose `read`). A card whose balance sums above
+   zero is refused 422 `asset_in_register` and nothing is written: write the asset off (or reverse the
+   posting) first, then the balance is zero and the retire is accepted. A caller who may not read the
+   register gets the 404 of the read routes; a read that cannot be proved (a scoped reader, a failed
+   read) fails closed and refuses the retire. The balance is read before the write, so a posting that
+   commits between the two is not caught.
