@@ -431,6 +431,9 @@ part 2 (REQ-831).
   that adds stock. A non-uuid or unknown id, a record of another type or tenant, a soft-deleted record, a unit that is not the
   item's base unit and a lot of another item stay `validation_failed` (422). Sides that only remove stock and reversals are
   unchanged (note 9.5). No manifest change.
+- Amended 2027-01-01 (T-5627): the 422 above is the answer of the master checks. `post_document` runs the REQ-903 binding
+  before them, so a posting variable changed to an unknown or non-uuid id, an id of another record type or a lot of another
+  item is refused with 409 `record_version_conflict`. The binding stays first: a changed posting is not the issued document.
 - `not_linked` (the org unit to location link) at posting is NOT part of L7 part 2: it is not listed in D6 or in the L7 row,
   and it cannot be built on the current read facade (it reads by id; the link record is found by field values). It stays
   checked at issue only.

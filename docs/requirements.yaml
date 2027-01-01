@@ -58851,10 +58851,10 @@ requirements:
       - "9. Documentation: the moduledoc of Letflow.Modules.Stock.Handlers states the check and description points (2) to (5); docs/runbooks/wms-foundation.md item 18 says the binding gap of post_document is closed at posting since this change and names what stays detected only (post_count, post_kind_change_out), and item 1 no longer says expected_document_version is owed; decision 0073 gets a short amendment section naming this requirement; test/letflow/modules/stock/runbook_test.exs passes."
     depends_on: [REQ-901, REQ-902, REQ-713, REQ-726, REQ-854, REQ-832]
   - id: REQ-904
-    title: "Ledger slice L7 part 2d: typed master_inactive at posting: a retired master on a stock-adding side is refused with 409 master_inactive instead of the untyped validation_failed; unknown ids stay validation_failed (decision 0073 note 9.5)"
+    title: "Ledger slice L7 part 2d: typed master_inactive at posting: a retired master on a stock-adding side is refused with 409 master_inactive instead of the untyped validation_failed; unknown ids are never master_inactive (decision 0073 note 9.5)"
     owner: ELIXIR-DEV
     status: in_progress
-    # synced 2026-12-23: merged: ed1b5f4dc; not built: AC2's typo list (unknown uuid as sku, unit, lot and to location, a non-uuid sku, a location id given as sku, a lot of another item) has no proof of a 422 validation_failed with audit detail handler_invalid_arguments. The merged tree answers those with 409 record_version_conflict, because REQ-903 (commit 1b05e0a03, merged before REQ-904) binds the posting to the issued legs and refuses a changed master id before the master checks run. Only the soft-deleted-master cases (MI-TYP-1..4) and a count posting's unknown sku (test/letflow/modules/stock/count_posting_test.exs::M6-3) still answer 422 validation_failed.
+    # synced 2027-01-01 (T-5627): merged: ed1b5f4dc; AC2 amended to what a wrong id answers since REQ-903 (1b05e0a03), pinned by MI-BIND-1..7. Left: AC4 names 403, the tree answers 404 to a TASK_WORKER without a stock permission (byte-identical bodies for a retired and an active item); MI-AUTH-1 accepts either.
     stage: S7
     gh: 4818
     # Source: task T-2308. Files read on origin/main 1faffef80: requirement REQ-832 (gh 4535, criteria 2, 3, 6 and 9, OUT OF SCOPE); lib/letflow/modules/stock/handlers.ex (moduledoc section "Master checks at posting", check_masters); lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 9.5 and 12.2 (master_inactive, details keys from slot names); lib/letflow/design/gh2658-wms-stock-dimensions.md (master_inactive for a retired lot or owner on adding legs); docs/migration/decisions/0073-domain-neutral-ledger-primitive.md section "Amended by REQ-832"; lib/letflow/modules/locations/locations.ex (linked?/3 finds a link record by field values, not by id); lib/letflow/modules/stock/documents/checks.ex (not_linked at issue); test/letflow/modules/stock/master_posting_test.exs; docs/runbooks/wms-foundation.md item 1.
@@ -58867,7 +58867,9 @@ requirements:
       field is not true (the item, the unit, a given lot, the to location, the org unit, a given responsible)
       makes the handler answer {:error, {:refused, :master_inactive}} (409). Everything else REQ-832 refuses
       stays {:error, :invalid_arguments} (422): a non-uuid id, an unknown id, a record of another type, a
-      soft-deleted record, a unit that is not the item's base unit, a lot of another item. Sides that only
+      soft-deleted record, a unit that is not the item's base unit, a lot of another item. (That is what the
+      master checks answer; on post_document a changed posting variable is refused earlier, by the binding of
+      REQ-903, with 409 record_version_conflict: criterion 2.) Sides that only
       remove stock and reversals are unchanged (active false accepted, note 9.5). (2) First failure wins, in
       the order the checks run today; the body carries no details (no slot name, no id). (3) No manifest change
       (the reads of REQ-832 are enough), so the module version and manifest hash stay. (4) The org unit to
@@ -58879,7 +58881,7 @@ requirements:
       a details map, the assets module handlers, per-instance ledger ids, serial-tracked goods (OQ-23).
     acceptance_criteria:
       - "1. Retired master on an adding side (test file test/letflow/modules/stock/master_posting_test.exs): for each of item, unit, lot, to location, org_unit and responsible, a receipt is issued, that master is set to active false through its owner's write path, and completing the post task answers 409 with error master_inactive; nothing commits (no ledger entry with that document_id, no stock_posting_mark of it) and the post task is still pending. The same holds for the to side of a transfer and for a count_difference surplus line."
-      - "2. Typos stay untyped: every refusal of REQ-832 criterion 2 (unknown uuid as sku, unit, lot and to location, a non-uuid sku, a location id given as sku, a lot of another item) still answers 422 validation_failed with audit detail handler_invalid_arguments, and a soft-deleted item answers the same."
+      - "2. Typos are never master_inactive (amended 2027-01-01, T-5627): a soft-deleted item, unit, lot or to location answers 422 validation_failed with audit detail handler_invalid_arguments. A post_document posting variable changed to a wrong id (unknown uuid as sku, unit, lot or to location, a non-uuid sku, a location id given as sku, a lot of another item) answers 409 record_version_conflict with audit detail handler_refused, nothing commits and the post task stays pending (test/letflow/modules/stock/master_posting_test.exs, MI-BIND-1..7). Reason: REQ-903 compares the posting legs with the issued content before the master checks, so the wrong id never reaches them. post_count declares no such binding: there a changed posting answers 422 validation_failed from the instance-start binding (T-2431; count_posting_test.exs M6-3)."
       - "3. Removing sides unchanged: the cases of REQ-832 criteria 4, 5 (from side) and 7 (reversal) still post."
       - "4. Unauthorised completer: the completion of criterion 1 for the item by a TASK_WORKER that holds no stock permission answers 403 with a body byte-identical (trace_id dropped) to the body that user gets for a receipt whose masters are all active."
       - "5. Manifest unchanged: a test shows that the stock manifest hash equals the hash on origin/main at implement time."
