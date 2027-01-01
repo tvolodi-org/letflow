@@ -173,9 +173,11 @@ describe('My Tasks, stock flows (GATE B R3)', () => {
 
   it('T-1968 another user issuer is named, with the document date, in the row and the panel', async () => {
     const { container } = renderPage(SECOND)
-    await waitFor(() => expect(screen.getAllByTestId('task-issuer')[0]).toHaveTextContent('Issued by: gate-b6-admin'))
+    await waitFor(() => expect(screen.getAllByTestId('task-issuer')[0]).toHaveTextContent('gate-b6-admin'))
     expect(container.textContent).not.toContain('Another user')
-    await waitFor(() => expect(screen.getAllByTestId('task-doc-date')[0]).toBeInTheDocument())
+    // T-5435: the created at stands in the column of the list; the cell of the document carries no date.
+    await waitFor(() => expect(screen.getAllByTestId('task-created-at')[0]).toBeInTheDocument())
+    expect(screen.queryAllByTestId('task-doc-date')).toHaveLength(0)
     const user = userEvent.setup()
     await user.click((await screen.findAllByTestId('task-row')).find((r) => r.getAttribute('data-task-id') === T_APPROVE)!)
     const header = await screen.findByTestId('task-document-header')

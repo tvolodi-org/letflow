@@ -20,7 +20,7 @@ tags:
 description: >-
   The storekeeper, the warehouse clerk, signs in on the tenant address at 1440 px in English. The side navigation offers no
   Tokens entry. When the storekeeper types the address of the Tokens page by hand, the page is refused with the message
-  "You do not have access to this area. Contact your tenant administrator." and shows no list. The storekeeper's session then
+  "You do not have access to this area. Contact your company administrator." and shows no list. The storekeeper's session then
   asks the server for the status of the tenant's shared stock access (a read; nothing is created or changed): the answer is a
   refusal and carries no status field of the shared access. Nothing is changed, so there is nothing to clean up.
 actors:
@@ -61,7 +61,7 @@ expected_outcomes:
   verification:
     method: gui_screen
     detail: >-
-      Step 1 shows no "Tokens" entry in the side navigation. Step 2 shows the message "You do not have access to this area. Contact your tenant administrator." and no list of tokens.
+      Step 1 shows no "Tokens" entry in the side navigation. Step 2 shows the message "You do not have access to this area. Contact your company administrator." and no list of tokens.
     evidence: >-
       Screenshots of steps 1 and 2.
   on_fail:

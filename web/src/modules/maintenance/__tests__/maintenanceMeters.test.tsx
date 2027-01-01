@@ -356,7 +356,7 @@ describe('the meters of an equipment card', () => {
     expect(screen.getByTestId('meters-submit')).toBeDisabled()
   })
 
-  it('refuses the entry while the time zone of the tenant is not known', async () => {
+  it('refuses the entry while the time zone of the company is not known', async () => {
     serve(METERS, undefined, true)
     renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
     await openMetersTab()
@@ -364,7 +364,7 @@ describe('the meters of an equipment card', () => {
     typeReadAt('2026-12-20', '18:30')
     fireEvent.click(screen.getByTestId('meters-submit'))
     // the zone of the tenant is not a guess: without it the wall clock of the field cannot become an instant
-    expect(await screen.findByText(/time zone of the tenant is not known/)).toBeInTheDocument()
+    expect(await screen.findByText(/time zone of the company is not known/)).toBeInTheDocument()
     expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
   })
 

@@ -66,6 +66,11 @@ export type GlossaryKey =
   | 'common.help'
   | 'help.closeHelp'
   | 'form.selectOption'
+  | 'common.company'
+  | 'nav.runningProcesses'
+  | 'common.storagePlace'
+  | 'action.download'
+  | 'action.upload'
 
 /** The words of the glossary, one row per term and one language per cell. */
 export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
@@ -148,6 +153,20 @@ export const GLOSSARY: Record<GlossaryKey, Record<UiLocale, string>> = {
   'help.closeHelp': { en: 'Close help', ru: 'Закрыть справку', kk: 'Анықтаманы жабу' },
   // The blank option of a select field of the form field factory (T-5196).
   'form.selectOption': { en: 'Select option', ru: 'Выберите значение', kk: 'Мәнді таңдаңыз' },
+  // The words the GUI audit of 29 Dec 2026 decided (T-5435). The owner and a native Kazakh speaker
+  // settled them; the screens take them from here, so one place holds one word.
+  /** The company (the tenant of the platform, seen by the people of the company). */
+  'common.company': { en: 'company', ru: 'компания', kk: 'компания' },
+  /** The processes that are running: the entry of the menu and the title of the list of the processes. */
+  'nav.runningProcesses': { en: 'Running processes', ru: 'Запущенные процессы', kk: 'Іске қосылған процестер' },
+  /** The place where things are kept: storage place / место хранения / сақтау орны (the owner, 1 Jan 2027).
+   *  The stock, the codes, the catalogue and the tasks say it; the asset screens say "place" (an asset stands
+   *  in an office or a hall too), and the module of the places is called "Storage places" after its entry in
+   *  the menu. */
+  'common.storagePlace': { en: 'storage place', ru: 'место хранения', kk: 'сақтау орны' },
+  /** The two words the Kazakh of the official forms confused: to take a file and to give a file. */
+  'action.download': { en: 'Download', ru: 'Скачать', kk: 'Жүктеп алу' },
+  'action.upload': { en: 'Upload', ru: 'Загрузить', kk: 'Жүктеп салу' },
 }
 
 /** The words of the glossary in the current UI language (the pattern of `useUiMessages`). */

@@ -4,15 +4,15 @@ import type { ModuleWords } from '@/modules/types'
 
 export const locationsNavLabels: ModuleWords = {
   en: {
-    '/admin/locations': 'Locations',
-    '/admin/locations/links': 'Location links',
+    '/admin/locations': 'Storage places',
+    '/admin/locations/links': 'Storage place links',
   },
   ru: {
     '/admin/locations': 'Места хранения',
-    '/admin/locations/links': 'Связи мест',
+    '/admin/locations/links': 'Связи мест хранения',
   },
   kk: {
-    '/admin/locations': 'Орындар',
-    '/admin/locations/links': 'Орын байланыстары',
+    '/admin/locations': 'Сақтау орындары',
+    '/admin/locations/links': 'Сақтау орындарының байланыстары',
   },
 }

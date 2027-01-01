@@ -286,9 +286,12 @@ describe('SR-13 (T-4481): the column view of the task list', () => {
     expect(created).not.toBe('')
     expect(screen.getAllByTestId('task-status').length).toBeGreaterThan(0)
     expect(screen.getAllByTestId('task-issuer')[0]).toHaveTextContent('Anna Issuer')
+    // T-5435: the cell does not repeat the label of the column.
+    expect(screen.getAllByTestId('task-issuer')[0].textContent).toBe('Anna Issuer')
     expect(screen.getAllByTestId('task-assignee').length).toBeGreaterThan(0)
     expect(screen.getAllByTestId('task-process-code')[0]).toHaveTextContent('stock-issue')
-    expect(screen.getAllByTestId('task-bp-instance')[0]).toHaveTextContent(I_MINE.slice(0, 8))
+    // T-5435: the list shows no instance id.
+    expect(screen.queryAllByTestId('task-bp-instance').length).toBe(0)
   })
 
   it('sorts by the column that was clicked and shows the direction', async () => {
@@ -314,7 +317,7 @@ describe('SR-13 (T-4481): the column view of the task list', () => {
     renderPage('/tasks?filter=me')
     await waitFor(() => expect(screen.getAllByTestId('task-row').length).toBeGreaterThan(0))
 
-    for (const column of ['status', 'issuer', 'assignee', 'process_code', 'instance_id']) {
+    for (const column of ['status', 'issuer', 'assignee', 'process_code']) {
       await user.click(screen.getByTestId(`datatable-header-${column}`))
       await waitFor(() => expect(inboxCalls().some((c) => c.includes(`sort=${column}`))).toBe(true))
       await waitFor(() => expect(screen.getByTestId(`datatable-header-${column}`)).toHaveAttribute('aria-sort', 'ascending'))
@@ -338,7 +341,6 @@ describe('SR-13 (T-4481): the texts of the list are in the catalog', () => {
     expect(screen.getByTestId('datatable-header-issuer')).toHaveTextContent(m.colIssuer)
     expect(screen.getByTestId('datatable-header-assignee')).toHaveTextContent(m.colAssignee)
     expect(screen.getByTestId('datatable-header-process_code')).toHaveTextContent(m.definition)
-    expect(screen.getByTestId('datatable-header-instance_id')).toHaveTextContent(m.colInstance)
     expect(statusFilter()).toHaveTextContent(m.statusAll)
   })
 })

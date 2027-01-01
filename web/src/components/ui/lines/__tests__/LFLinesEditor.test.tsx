@@ -75,6 +75,20 @@ function Host(p: Partial<LFLinesEditorProps<Ln>> & { initial?: Ln[]; start?: LeM
     </div>
   )
 }
+describe('T-5435: the count of the lines', () => {
+  it('counts no line of a document that was not touched (the empty state stands there)', () => {
+    render(<Host initial={[blank()]} />)
+    const count = document.querySelector('.lf-le__count')
+    expect(count?.textContent).toMatch(/\b0\b/)
+  })
+
+  it('counts the saved lines: a line nobody has filled is not one (T-5604)', () => {
+    render(<Host initial={[...mk(2), blank()]} />)
+    const count = document.querySelector('.lf-le__count')
+    expect(count?.textContent).toMatch(/\b2 of\b/)
+  })
+})
+
 const rows = () => screen.queryAllByTestId('line-editor-row')
 const rowOf = (i: number) => rows()[i]!
 

@@ -159,7 +159,7 @@ describe('PlatformCallEditor', () => {
     unmount()
 
     render(<Harness catalogue={{ entries: [], loading: false, error: { status: 403 } as ApiError, onRetry: () => {} }} />)
-    expect(screen.getByTestId('platform-call-error')).toHaveTextContent('not available in this tenant')
+    expect(screen.getByTestId('platform-call-error')).toHaveTextContent('not available in this company')
     cleanup()
 
     const onRetry = vi.fn()

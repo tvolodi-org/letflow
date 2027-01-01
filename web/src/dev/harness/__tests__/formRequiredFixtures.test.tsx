@@ -29,7 +29,7 @@ afterEach(() => {
 describe('the harness screens of the required fields', () => {
   it('registers the two screens', () => {
     expect(Object.keys(HARNESS_SCREENS)).toEqual(
-      expect.arrayContaining(['locations-create-invalid', 'org-legal-create-invalid']),
+      expect.arrayContaining(['locations-create-invalid', 'org-legal-create-invalid', 'org-positions-name-limit']),
     )
   })
 
@@ -47,8 +47,17 @@ describe('the harness screens of the required fields', () => {
 
   it('the create form of a legal company with a refusal of the server shows the error of that field', async () => {
     renderHarness('org-legal-create-invalid')
-    expect(await screen.findByText('Name: A value is not valid.')).toBeInTheDocument()
-    // the banner of the write keeps the generic word: it speaks about the write, not about one field
-    expect(screen.getByRole('alert')).toHaveTextContent('A value is not valid.')
+    expect(await screen.findByText('Name: this value is not accepted.')).toBeInTheDocument()
+    // the banner of the write says where to look, not the reason of the field again (T-5435)
+    expect(screen.getByRole('alert')).toHaveTextContent('Check the marked fields.')
+  })
+
+  it('the form of a position with an emptied name says what the field allows', async () => {
+    renderHarness('org-positions-name-limit')
+    // the error of the name field names the limit of the field (200 characters, the number the input
+    // carries and the rule of the server refuses with): it says what is allowed (T-5435)
+    await waitFor(() =>
+      expect(screen.getAllByText('Name: enter 1 to 200 characters').length).toBeGreaterThan(0),
+    )
   })
 })

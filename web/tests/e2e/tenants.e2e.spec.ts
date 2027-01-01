@@ -121,7 +121,7 @@ test.describe('TM tenants UI (TM-01, TM-02, TM-03, TM-04, TM-05)', () => {
 
     await shot(page, 'UI-02-non-admin-redirected')
 
-    // Visual assertion: screen shows the Instances page, not the Tenants list
+    // Visual assertion: screen shows the Running processes page, not the Tenants list
     const currentPath = new URL(page.url()).pathname
     expect(currentPath, 'Screen shows /instances path after redirect').toBe('/instances')
 
@@ -460,8 +460,8 @@ test.describe('TM tenants UI (TM-01, TM-02, TM-03, TM-04, TM-05)', () => {
     const linkCount = await tenantsLink.count()
     expect(linkCount, "Screen does not show 'Tenants' nav link for PROCESS_OPERATOR").toBe(0)
 
-    // The 'Instances' link IS visible (confirming the sidebar rendered)
-    const instancesLink = page.getByRole('link', { name: 'Instances', exact: true })
+    // The 'Running processes' link IS visible (confirming the sidebar rendered)
+    const instancesLink = page.getByRole('link', { name: 'Running processes', exact: true })
     await expect(instancesLink).toBeVisible()
   })
 })

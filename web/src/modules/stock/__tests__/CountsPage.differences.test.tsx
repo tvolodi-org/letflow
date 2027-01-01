@@ -103,7 +103,7 @@ describe('D3 differences panel', () => {
     fakeCounts(clientMock, { orders: [{ ...COUNTED, sheet_signed_at: 'x', differences_document_id: 'd2' }], linePages: LINES, differences: DIFF })
     renderCounts(`${LIST}/c1`)
     const table = await screen.findByTestId('differences-table')
-    for (const h of ['Line', 'Location', 'Item', 'Lot', 'Responsible', 'Unit', 'Book', 'Counted', 'Difference', 'Direction']) {
+    for (const h of ['Line', 'Storage place', 'Item', 'Lot', 'Responsible', 'Unit', 'Book', 'Counted', 'Difference', 'Direction']) {
       expect(within(table).getByRole('columnheader', { name: h })).toBeInTheDocument()
     }
     expect(await within(table).findByText('LOT-7')).toBeInTheDocument()

@@ -96,7 +96,7 @@ describe('L5 My settings', () => {
     expect(clientMock.get).toHaveBeenCalledTimes(2)
   })
 
-  it('"Use the tenant default" sends null and appears only with an own choice', async () => {
+  it('"Use the company default" sends null and appears only with an own choice', async () => {
     clientMock.get.mockResolvedValue(answer('tabs', 'tabs', 'row'))
     clientMock.put.mockResolvedValue(answer(null, 'row'))
     renderPage()

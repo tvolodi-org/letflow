@@ -43,7 +43,7 @@ describe('the pickers of the real receipt form', () => {
     const form = () => within(screen.getByTestId('document-form'))
     await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Unit 1'))
     expect(screen.getAllByRole('searchbox')).toHaveLength(1)
-    const place = form().getByLabelText('Location')
+    const place = form().getByLabelText('Storage place')
     fireEvent.focus(place)
     fireEvent.change(place, { target: { value: 'shelf 7' } })
     await waitFor(() => expect(optionTexts('stock-picker-location').filter((t) => /Shelf/.test(t))).toHaveLength(1))
@@ -60,11 +60,11 @@ describe('opening lines', () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
     const row = await addFirstLine()
     await pickItem(row, 'i1')
-    const cell = within(row).getByLabelText('Location') as HTMLInputElement
+    const cell = within(row).getByLabelText('Storage place') as HTMLInputElement
     expect(cell.tagName).toBe('INPUT')
     expect(cell.value).toMatch(/Shelf 7/)
     // The search box above the grid is gone (REQ-965): the cell of the place searches by itself.
-    expect(screen.queryByRole('searchbox', { name: /Location/ })).toBeNull()
+    expect(screen.queryByRole('searchbox', { name: /Storage place/ })).toBeNull()
     fireEvent.focus(cell)
     fireEvent.change(cell, { target: { value: 'shelf 2' } })
     await waitFor(() => expect(cellOptionTexts('stock-picker-line-location').filter((t) => /Shelf/.test(t))).toHaveLength(2))
@@ -78,24 +78,24 @@ describe('opening lines', () => {
     // The control inside the box reserves room inside the field, so the long word of the shared picker
     // ("Search by name or code") does not fit there: the kk variant was cut under the microphone (T-5333).
     renderStock(`${LIST}/new?kind=transfer`, withPost)
-    await waitFor(() => expect(within(screen.getByTestId('side-from')).getByLabelText('Location')).toHaveAttribute('placeholder', 'Choose'))
+    await waitFor(() => expect(within(screen.getByTestId('side-from')).getByLabelText('Storage place')).toHaveAttribute('placeholder', 'Choose'))
     cleanup()
     renderStock(`${LIST}/new?kind=receipt`, withPost)
-    await waitFor(() => expect(within(screen.getByTestId('document-form')).getByLabelText('Location')).toHaveAttribute('placeholder', 'Choose'))
+    await waitFor(() => expect(within(screen.getByTestId('document-form')).getByLabelText('Storage place')).toHaveAttribute('placeholder', 'Choose'))
   })
   it('W4 the cell of the grid shows the short word of the family: the long word of the shared picker does not fit a cell', async () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
     const row = await addFirstLine()
     // REQ-965 (T-5333): the cell of the place and of the responsible is narrow, so it takes the short word
     // of the family ("Choose"), not the long word of the shared picker ("Search by name or code").
-    expect(within(row).getByLabelText('Location')).toHaveAttribute('placeholder', 'Choose')
+    expect(within(row).getByLabelText('Storage place')).toHaveAttribute('placeholder', 'Choose')
     expect(within(row).getByLabelText('Responsible')).toHaveAttribute('placeholder', 'Choose')
   })
   it('W3 an explicit place is kept when the item is picked', async () => {
     renderStock(`${LIST}/new?kind=opening`, withPost)
     const row = await addFirstLine()
-    await pickFromList(row, 'Location', 'Shelf 2')
+    await pickFromList(row, 'Storage place', 'Shelf 2')
     await pickItem(row, 'i1')
-    expect((within(row).getByLabelText('Location') as HTMLInputElement).value).toMatch(/Shelf 2/)
+    expect((within(row).getByLabelText('Storage place') as HTMLInputElement).value).toMatch(/Shelf 2/)
   })
 })

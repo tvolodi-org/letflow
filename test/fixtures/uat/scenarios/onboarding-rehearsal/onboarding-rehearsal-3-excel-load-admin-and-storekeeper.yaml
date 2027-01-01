@@ -121,7 +121,7 @@ expected_outcomes:
   verification:
     method: gui_screen
     detail: >-
-      Step 5: no button "Load balances from Excel" on the storekeeper's Balances; the address shows the text "You do not have access to this area. Contact your tenant administrator." / "У вас нет доступа к этому разделу. Обратитесь к администратору организации." and no workbook form; the API call (named API-driven) answers 403 with the standard error shape and no document data; the administrator's read-back shows no new load and unchanged balances.
+      Step 5: no button "Load balances from Excel" on the storekeeper's Balances; the address shows the text "You do not have access to this area. Contact your company administrator." / "У вас нет доступа к этому разделу. Обратитесь к администратору организации." and no workbook form; the API call (named API-driven) answers 403 with the standard error shape and no document data; the administrator's read-back shows no new load and unchanged balances.
     evidence: Screenshots of step 5, status and body of the API call, read-back of the administrator.
   on_fail:
     severity: BLOCKER

@@ -44,7 +44,7 @@ const PAGES: Page[] = [
     key: 'import.eyebrow',
     en: 'Company administration · Import',
     ru: 'Администрирование · Импорт',
-    kk: 'Тенант әкімшілігі · Импорт',
+    kk: 'Компания әкімшілігі · Импорт',
   },
   {
     screen: 'Approval routes',
@@ -92,7 +92,7 @@ const PAGES: Page[] = [
     key: 'usersImport.eyebrow',
     en: 'Company administration · Users',
     ru: 'Администрирование · Пользователи',
-    kk: 'Тенант әкімшілігі · Пайдаланушылар',
+    kk: 'Компания әкімшілігі · Пайдаланушылар',
   },
   {
     screen: 'Scheduled jobs',

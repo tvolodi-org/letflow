@@ -5,7 +5,7 @@
 # 1. Scope: qoimeks-qa2, the existing synthetic tenant and realm (same as the rest of this group).
 # 2. Actors: actor-qoimeks-qa2-admin / TENANT_ADMIN (same screen guard as qoimeks-import-8); exists in actors.yaml; live login verified by acceptance.
 # 3. Host and screens: https://qoimeks-qa2.letflow.qa.bizdala.com/?realm=qoimeks-qa2; route admin/stock/workbook-import, the check error box (data-testid wb-check-error) read in WorkbookImportPage.tsx; the generic error text read in workbookMessages.ts (en, ru, kk).
-# 4. Data: no tenant data beyond one org unit to select; the generated files carry invented articles; nothing may be stored. Counts of items, places, balances and the list of loads are recorded at the start of the run (Items screen total, Locations total, Balances rows, loads list) and compared at the end.
+# 4. Data: no tenant data beyond one org unit to select; the generated files carry invented articles; nothing may be stored. Counts of items, places, balances and the list of loads are recorded at the start of the run (Items screen total, Storage places total, Balances rows, loads list) and compared at the end.
 # 5. Executable: a browser upload of the generated file, plus the same bytes sent with an HTTP client to the check route for the status, content type and body (the browser does not show them). The classification of the body is mechanical: nginx page = contains '<html' and 'nginx'; the app's answer has neither.
 # 6. Dry run: live preflight not run in this writing step (acceptance credentials); the generator produced 2.5 and 3 MiB files of exactly the asked size; the live status of the 2.5 MiB case (the app's 413) comes from infra's probe quoted in the task text, not from this step.
 # EXPECTATION CORRECTIONS: 3 (no JSON body demanded in state A; the screen text in state A is the generic one, not a size message; 'above 3 MiB' is nginx's own page and informational only, not a refusal expectation of the app).
@@ -35,7 +35,7 @@ preconditions:
 - description: >-
     The Qoimeks QA tenant exists, the stock module is active, the administrator can sign in, and at least one org
     unit can be chosen on the import screen. The runner records the item, place and balance counts and the list of
-    loads at the start of the run (Items screen total, Locations total, Balances rows, loads list).
+    loads at the start of the run (Items screen total, Storage places total, Balances rows, loads list).
   check: system_seeded
   detail: >-
     If the tenant is not reachable or the login is missing, report BLOCKED for the whole scenario.

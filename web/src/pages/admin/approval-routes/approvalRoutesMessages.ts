@@ -146,7 +146,7 @@ const UI: Record<string, Triple> = {
   'approvalRoutes.module.assets': ['Assets', 'Активы', 'Активтер'],
   'approvalRoutes.module.catalog_items': ['Catalog items', 'Номенклатура', 'Номенклатура тізімі'],
   'approvalRoutes.module.codes': ['Codes', 'Коды', 'Кодтар'],
-  'approvalRoutes.module.locations': ['Locations', 'Места хранения', 'Орналасу орындары'],
+  'approvalRoutes.module.locations': ['Storage places', 'Места хранения', 'Сақтау орындары'],
   'approvalRoutes.module.org': ['Organization', 'Организация', 'Ұйым'],
   'approvalRoutes.module.procurement': ['Procurement', 'Закупки', 'Сатып алу'],
   'approvalRoutes.module.exam': ['Exams', 'Экзамены', 'Емтихандар'],

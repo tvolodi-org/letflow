@@ -22,7 +22,7 @@ human step and which values travel with the process. You find definitions under 
 A definition has versions. Only one version is **Active** at a time; the others are **Draft**, **Deprecated**
 or **Archived**.
 
-A **run** (the product also says "instance") is one real passage through the process, for example one tenant
+A **run** (the product says "running process") is one real passage through the process, for example one tenant
 registration. A run always follows the version that was active when it started. Changing a definition never
 changes a run that is already going.
 
@@ -214,10 +214,10 @@ A version without test cases is activated as before. Writing test cases on the s
 for now they are part of the definition's data and are described in `docs/definition-test-cases.md`.
 
 <a id="sec-runs-and-retry"></a>
-## 10. Where to see a run: instances, the step log, retry
+## 10. Where to see a run: running processes, the step log, retry
 <!-- labels: pd.replay.modeReplay, pd.replay.listLabel, pd.state.error -->
 
-* **Instances** in the side menu lists the runs. Open one to see its diagram: the steps are coloured by state
+* **Running processes** in the side menu lists the runs. Open one to see its diagram: the steps are coloured by state
   (**Done**, **Active**, **Error**, **Skipped**, **Not reached**).
 * **Replay** walks through the steps that were recorded, one by one (**First step**, **Previous step**,
   **Next step**, **Last step**). The list **Recorded steps** shows who, when and the result of each step.
@@ -232,6 +232,6 @@ for now they are part of the definition's data and are described in `docs/defini
 * **Platform steps** (functions that create or change a tenant, such as registering a company) exist only in the
   platform tenant. A definition of an ordinary company cannot carry one; the editor refuses it.
 * The function catalogue is fixed by the platform: new functions are added by a code change, not in the editor.
-  In a company tenant the function picker may show "The platform function catalogue is not available in this tenant."
+  In a company tenant the function picker may show "The platform function catalogue is not available in this company."
 * Adding an outbound destination is not a designer right (section 5).
 * Standard definitions that come with a module are locked: copy them as a draft to change a version of your own.

@@ -129,7 +129,7 @@
         { "click": "Sign In" },
         { "expect_visible": "All my tasks" },
         { "open": "/admin/time-codes" },
-        { "expect_text": "You do not have access to this area. Contact your tenant administrator." },
+        { "expect_text": "You do not have access to this area. Contact your company administrator." },
         { "expect_not_text": "Worked day" }
       ],
       "wait_s": 60

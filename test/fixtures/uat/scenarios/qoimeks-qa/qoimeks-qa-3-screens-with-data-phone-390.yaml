@@ -75,7 +75,7 @@ expected_outcomes:
     description: The four screens show rows of the synthetic dataset, not empty messages and not errors.
     verification:
       method: gui_screen
-      detail: Step 2 shows the "Locations" screen with places; step 3 the "Items" screen with item rows; step 4 the "Stock documents" screen with at least one row; step 5 the "Balances" screen with balance rows. No empty message ("No locations yet", "No items yet", "No stock documents found.", "No balances found."), no error banner and no permanent "Loading" mark on any of them. On a narrow window a screen may show its list and its detail one after the other; seeing the list with its rows is enough.
+      detail: Step 2 shows the "Storage places" screen with places; step 3 the "Items" screen with item rows; step 4 the "Stock documents" screen with at least one row; step 5 the "Balances" screen with balance rows. No empty message ("No storage places yet", "No items yet", "No stock documents found.", "No balances found."), no error banner and no permanent "Loading" mark on any of them. On a narrow window a screen may show its list and its detail one after the other; seeing the list with its rows is enough.
       evidence: One screenshot per step at 390 px.
     on_fail:
       severity: MAJOR
