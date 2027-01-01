@@ -63,7 +63,7 @@ const en: Topics = {
       'Mark the sheet and the differences sheet as signed, then post the count.',
     ],
     refusals: [
-      { title: 'Stock movements during a count: blocked only on request', body: 'By default, stock movements during counting are not blocked. A count ordered with the option "freeze storage places" refuses postings into its storage places until the count is posted or cancelled, or its time limit ends. Each difference is posted as a change: counted minus book quantity at the cut-off.' },
+      { title: 'Stock movements during a count: blocked only on request', body: 'By default, stock movements during counting are not blocked. A count ordered with the option "freeze storage places" refuses postings into its storage places until it is posted or cancelled, or its time limit ends. Each difference is posted as a change: counted minus book quantity at the cut-off.' },
       { title: 'A reversed count cannot be posted again', body: 'Order a new count instead.' },
       { title: 'A closed sheet cannot be edited', body: 'After "Close sheet" the quantities are fixed. A signed count cannot be cancelled: post it and reverse it, or order a new count.' },
     ],
@@ -210,7 +210,7 @@ const kk: Topics = {
       'Тізімдемені және айырмашылықтар тізімдемесін қол қойылған деп белгілеп, түгендеуді өткізіңіз.',
     ],
     refusals: [
-      { title: 'Санау кезіндегі қозғалыс: тек сұраныс бойынша бұғатталады', body: 'Әдепкіде санау кезіндегі тауар қозғалыстары бұғатталмайды. «сақтау орындарын мұздату» опциясымен тапсырылған санау өз сақтау орындарына проводкаларды қабылдамайды, санау өткізілгенше, бас тартылғанша немесе мерзім біткенше. Әр айырмашылық өзгеріс ретінде өткізіледі: үзу сәтіндегі нақты мөлшер минус есеп.' },
+      { title: 'Санау кезіндегі қозғалыс: тек сұраныс бойынша бұғатталады', body: 'Әдепкіде санау кезіндегі қозғалыстар бұғатталмайды. «сақтау орындарын мұздату» опциясымен тапсырылған санау өз сақтау орындарына проводкаларды қабылдамайды, санау өткізілгенше, бас тартылғанша немесе мерзім біткенше. Әр айырмашылық өзгеріс ретінде өткізіледі: үзу сәтіндегі нақты мөлшер минус есеп.' },
       { title: 'Сторнолған түгендеуді қайта өткізуге болмайды', body: 'Жаңа түгендеу тағайындаңыз.' },
       { title: 'Жабылған тізімдемені өзгертуге болмайды', body: '«Тізімдемені жабу» басылғаннан кейін мөлшерлер бекітіледі. Қол қойылған түгендеуден бас тартуға болмайды: оны өткізіп, сторнолаңыз немесе жаңасын тағайындаңыз.' },
     ],
