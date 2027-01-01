@@ -109,7 +109,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 4 shows the title "Help: replay of an instance" with the three parts and a working "Back to the screen" to the instance page. Step 5 shows the title "Help: create a sign-in", a first task that starts with opening the user in the users list,
+        Step 4 shows the title "Help: replay of a process" with the three parts and a working "Back to the screen" to the instance page. Step 5 shows the title "Help: create a sign-in", a first task that starts with opening the user in the users list,
         and a refusal "The password is gone" whose body says the password is shown once only and cannot be shown again.
       evidence: Screenshots of steps 4 and 5.
     on_fail:

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** T-5430 (and T-1435): the home page shows my tasks first, the process cards only for who may open the process
- *  pages, no counter the server gives no total for, and the install guide last. */
+ *  pages, and the install guide last. T-5435: the tile of the running processes shows their number — the number
+ *  of the page the list answers, a longer list as a lower bound ("25+"), never a total the server did not give. */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -9,6 +10,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithAccess } from '@/auth/access/testing'
 import type { AccessState } from '@/auth/access/types'
+import { GLOSSARY } from '@/i18n/glossary'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import TenantDashboardPage from '../TenantDashboardPage'
 import { dashboardMessages } from '../dashboardMessages'
@@ -120,14 +122,39 @@ describe('T-5430 process cards and order', () => {
     expect(m.inst).not.toHaveBeenCalled()
   })
 
-  it('P2 who may open the process pages: the cards, after my tasks, with no number the server never gave', async () => {
+  it('P2 who may open the process pages: the cards, after my tasks, and the number of the running processes', async () => {
     m.defs.mockResolvedValue({ items: [{ id: 'd1', name: 'Onboarding' }] })
+    m.inst.mockResolvedValue({ items: [1, 2, 3].map((n) => ({ instance_id: `i-${n}`, status: 'ACTIVE' })), next_cursor: null })
     renderDash(MANAGER)
     expect(await screen.findByRole('link', { name: 'Onboarding' })).toHaveAttribute('href', '/definitions/d1')
     expect(screen.getByTestId('tile-instances-link')).toHaveAttribute('href', '/instances')
-    expect(screen.queryByTestId('tile-instances-count')).toBeNull()
-    expect(m.inst).not.toHaveBeenCalled()
+    expect(await screen.findByTestId('tile-instances-count')).toHaveTextContent('3')
+    expect(m.inst).toHaveBeenCalledWith({ status: ['ACTIVE'], page_size: 25 })
     expect(before(screen.getByTestId('my-tasks'), screen.getByTestId('tenant-dashboard-grid'))).toBe(true)
+  })
+
+  it('P2b a longer list of running processes: the number is a lower bound, never a total the server did not give', async () => {
+    m.inst.mockResolvedValue({ items: [1, 2].map((n) => ({ instance_id: `i-${n}`, status: 'ACTIVE' })), next_cursor: 'more' })
+    renderDash(MANAGER)
+    const badge = await screen.findByTestId('tile-instances-count')
+    expect(badge).toHaveTextContent('2+')
+    expect(badge).toHaveAttribute('aria-label', 'At least 2 running processes')
+  })
+
+  it('P2c while the number is on its way: a placeholder, never a zero', async () => {
+    m.inst.mockImplementation(() => new Promise(() => {}))
+    renderDash(MANAGER)
+    await screen.findByTestId('tile-instances')
+    expect(screen.queryByTestId('tile-instances-count')).toBeNull()
+    expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0)
+  })
+
+  it.each(['en', 'ru', 'kk'] as const)('P2d %s: the tile of the running processes takes the word of the glossary', async (loc) => {
+    useUiLocaleStore.getState().setLocaleTransient(loc)
+    m.inst.mockResolvedValue({ items: [], next_cursor: null })
+    renderDash(MANAGER)
+    const tile = await screen.findByTestId('tile-instances')
+    expect(within(tile).getByRole('heading')).toHaveTextContent(GLOSSARY['nav.runningProcesses'][loc])
   })
 
   it('P3 the install guide is the last block, a closed line, on a phone', async () => {

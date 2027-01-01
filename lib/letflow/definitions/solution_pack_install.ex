@@ -56,6 +56,8 @@ defmodule Letflow.Definitions.SolutionPackInstall do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Letflow.Repo
+
   @primary_key {:id, :binary_id, autogenerate: true}
   schema "solution_pack_installs" do
     belongs_to(:tenant, Letflow.Identity.Tenant, foreign_key: :tenant_id, type: :binary_id)
@@ -76,8 +78,8 @@ defmodule Letflow.Definitions.SolutionPackInstall do
   no I/O.
 
   `status` and `uninstalled_at` are deliberately NOT castable here — a
-  newly-inserted install is always `:active` (the column default); there is no
-  `update_changeset/2` on this module (see moduledoc's scope note).
+  newly-inserted install is always `:active` (the column default); no changeset
+  on this module moves `status`/`uninstalled_at` (see moduledoc's scope note).
   """
   @spec insert_changeset(t(), attrs :: map()) :: Ecto.Changeset.t()
   def insert_changeset(install, attrs) do
@@ -87,5 +89,26 @@ defmodule Letflow.Definitions.SolutionPackInstall do
     |> validate_length(:pack_id, max: 255)
     |> validate_length(:installed_version, max: 255)
     |> unique_constraint([:tenant_id, :pack_id], name: :uq_solution_pack_install_active)
+  end
+
+  @doc """
+  Records the version a tenant last applied, in the row's own module.
+
+  The ACTIVE install row of a tenant carries the version its pack is at:
+  `install/4` writes it, and every successful update apply advances it
+  (T-5666, decision 0069 D1, REQ-573 open question 3). Only the version
+  changes: `installed_at` stays the time the pack was installed, and `status`
+  is not castable (see moduledoc's scope note).
+
+  The write lives here, with the row it writes, so that the update-path files
+  of the override slice keep their "no update of a row" guarantee.
+  """
+  @spec advance_version(t(), version :: String.t()) :: {:ok, t()} | {:error, Ecto.Changeset.t()}
+  def advance_version(%__MODULE__{} = install, version) when is_binary(version) do
+    install
+    |> change(installed_version: version)
+    |> validate_required([:installed_version])
+    |> validate_length(:installed_version, max: 255)
+    |> Repo.update()
   end
 end

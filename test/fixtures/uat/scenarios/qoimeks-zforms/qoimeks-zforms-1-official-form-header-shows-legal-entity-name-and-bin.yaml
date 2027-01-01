@@ -56,7 +56,7 @@ steps:
     action: >-
       The storekeeper opens the Balances screen, chooses the item and the place of the receipt of step 3 and reads
       the quantity of that item at that place (all Responsible rows added) as B0. The run also records the Items total,
-      the Locations total and the Balances rows at the start.
+      the Storage places total and the Balances rows at the start.
     via: ui
   - step: 3
     actor: storekeeper

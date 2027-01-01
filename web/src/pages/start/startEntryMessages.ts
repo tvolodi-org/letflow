@@ -18,7 +18,7 @@ export interface StartEntryCatalog {
 export const startEntryMessages: Record<UiLocale, StartEntryCatalog> = {
   en: {
     eyebrow: 'Start a process',
-    lede: 'Starting creates a new instance of the process and opens its first task.',
+    lede: 'Starting creates a new process and opens its first task.',
     start: 'Start process',
     starting: 'Starting the process…',
     blocked: 'This process cannot be started now. An administrator has to activate it again.',
@@ -28,7 +28,7 @@ export const startEntryMessages: Record<UiLocale, StartEntryCatalog> = {
   },
   ru: {
     eyebrow: 'Запуск процесса',
-    lede: 'Запуск создаёт новый экземпляр процесса и открывает его первую задачу.',
+    lede: 'Запуск создаёт новый процесс и открывает его первую задачу.',
     start: 'Запустить процесс',
     starting: 'Процесс запускается…',
     blocked: 'Сейчас этот процесс запустить нельзя. Администратор должен активировать его заново.',
@@ -38,7 +38,7 @@ export const startEntryMessages: Record<UiLocale, StartEntryCatalog> = {
   },
   kk: {
     eyebrow: 'Процесті іске қосу',
-    lede: 'Іске қосу процестің жаңа данасын жасап, оның бірінші тапсырмасын ашады.',
+    lede: 'Іске қосу жаңа процесті жасап, оның бірінші тапсырмасын ашады.',
     start: 'Процесті бастау',
     starting: 'Процесс іске қосылуда…',
     blocked: 'Бұл процесті қазір іске қосу мүмкін емес. Әкімші оны қайта белсендіруі керек.',

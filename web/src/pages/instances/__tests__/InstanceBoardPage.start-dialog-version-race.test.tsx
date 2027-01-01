@@ -172,7 +172,7 @@ describe('ISS-0911 — Start Instance dialog version-race fix', () => {
 
     // AC3: submission still blocked while unresolved.
     clickAndFlush(screen.getByTestId('submit-start-instance'))
-    expect(screen.getByText('Select a valid active definition name.')).toBeInTheDocument()
+    expect(screen.getByText('Select a valid active process name.')).toBeInTheDocument()
     expect(mutateAsync).not.toHaveBeenCalled()
 
     // Phase 2: the typeahead query resolves late.
@@ -223,7 +223,7 @@ describe('ISS-0911 — Start Instance dialog version-race fix', () => {
     expect(versionInput.getAttribute('placeholder')).toBe('')
 
     clickAndFlush(screen.getByTestId('submit-start-instance'))
-    expect(screen.getByText('Select a valid active definition name.')).toBeInTheDocument()
+    expect(screen.getByText('Select a valid active process name.')).toBeInTheDocument()
   })
 
   it('page-level prefill still works when dialog opens with a known definitionId (AC4)', () => {

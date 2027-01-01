@@ -75,17 +75,17 @@ async function createDocument(kind: string) {
   await choose(form.getByLabel('Kind'), kind)
   if (['Receipt', 'Issue', 'Write off'].includes(kind)) {
     await choose(form.getByLabel(/^Department/), 'Warehouse')
-    await choose(form.getByLabel(/^Location/), 'Central')
+    await choose(form.getByLabel(/^Storage place/), 'Central')
     await choose(form.getByLabel(/^Responsible/), 'Saule')
     if (kind === 'Write off') await choose(form.getByLabel('Reason', { exact: true }), 'Damaged')
   } else {
     const from = form.getByTestId('side-from')
     const to = form.getByTestId('side-to')
     await choose(from.getByLabel(/^Department/), kind === 'Return' ? 'Sales' : 'Warehouse')
-    await choose(from.getByLabel(/^Location/), kind === 'Return' ? 'Showroom' : 'Rack 01')
+    await choose(from.getByLabel(/^Storage place/), kind === 'Return' ? 'Showroom' : 'Rack 01')
     await choose(from.getByLabel(/^Responsible/), kind === 'Return' ? 'Dana' : 'Saule')
     await choose(to.getByLabel(/^Department/), 'Warehouse')
-    await choose(to.getByLabel(/^Location/), kind === 'Return' ? 'Central' : kind === 'Transfer' ? 'Rack 02' : 'Rack 01')
+    await choose(to.getByLabel(/^Storage place/), kind === 'Return' ? 'Central' : kind === 'Transfer' ? 'Rack 02' : 'Rack 01')
     await choose(to.getByLabel(/^Responsible/), 'Yerlan')
   }
   await form.getByLabel(/^Note/).fill(`print ${kind} ${ENV.runTag}`)
@@ -180,7 +180,7 @@ test('P7 count order xlsx and pdf', async () => {
   await fillDateTime(form, 'Planned start', localDateTime(-30))
   await fillDateTime(form, 'Planned end', localDateTime(30))
   await choose(form.getByLabel('Chair of the commission'), 'Saule')
-  await form.locator('fieldset', { hasText: 'Location roots' }).getByRole('checkbox', { name: /Central warehouse/ }).check()
+  await form.locator('fieldset', { hasText: 'Storage place roots' }).getByRole('checkbox', { name: /Central warehouse/ }).check()
   await form.getByLabel(/^Note/).fill(`print count ${ENV.runTag}`)
   await form.getByTestId('count-save').click()
   await expect(page.getByTestId('count-facts')).toBeVisible()
@@ -241,7 +241,7 @@ test('P10 balances sheet Z-7', async () => {
   const balances = page.waitForResponse(r => r.url().includes('/modules/stock/balances') && r.status() === 200)
   await openRoute(page, '/admin/stock/balances')
   const zone: string = (await (await balances).json()).timezone ?? 'Asia/Almaty'
-  await choose(page.getByLabel('Location', { exact: true }), 'Central')
+  await choose(page.getByLabel('Storage place', { exact: true }), 'Central')
   await expect(page.getByTestId('ledger-seq')).toBeVisible()
   const day = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
   const tenantToday = day(new Date())

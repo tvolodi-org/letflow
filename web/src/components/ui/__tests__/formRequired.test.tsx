@@ -102,4 +102,14 @@ describe('useFormRequired', () => {
   it('the error of a field is the label in front of the reason', () => {
     expect(fieldErrorText('Name', 'enter a value')).toBe('Name: enter a value')
   })
+
+  it('T-5435: a field whose length the field limits says what is allowed', () => {
+    const limited: RequiredField[] = [{ name: 'name', label: 'Name', required: true, maxLength: 200 }]
+    const { result } = renderHook(() => useFormRequired(limited, { name: '' }))
+    act(() => {
+      result.current.check()
+    })
+    // the limit comes from the field that declares it, not from a second list of limits
+    expect(result.current.errorFor('name')).toBe('Name: enter 1 to 200 characters')
+  })
 })

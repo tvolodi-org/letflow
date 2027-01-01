@@ -86,7 +86,7 @@ const UI: Record<string, Triple> = {
   // T-5464: the two languages of a paper that holds both of them (the labour contract).
   'officialForms.locale.both': ['Kazakh and Russian', 'Казахский и русский', 'Қазақ және орыс'],
 
-  'officialForms.action.downloadStarter': ['Download starter', 'Скачать заготовку', 'Бастапқы үлгіні жүктеу'],
+  'officialForms.action.downloadStarter': ['Download starter', 'Скачать заготовку', 'Бастапқы үлгіні жүктеп алу'],
   'officialForms.action.downloadTemplate': ['Download the template', 'Скачать шаблон', 'Үлгіні жүктеп алу'],
   'officialForms.action.upload': ['Upload template', 'Загрузить шаблон', 'Үлгіні жүктеп салу'],
   'officialForms.section.current': ['Current', 'Сейчас', 'Қазір'],
@@ -116,7 +116,7 @@ const UI: Record<string, Triple> = {
     'Измените её в Word; вставляйте имена только из списка «Поля для вставки». Неизвестное имя печатается пустым.',
     'Word-та өзгертіңіз; атауларды тек «Енгізуге болатын өрістер» тізімінен қойыңыз. Белгісіз атау бос болып басылады.',
   ],
-  'officialForms.howto.4': ['Upload it as a new draft.', 'Загрузите её как новый черновик.', 'Оны жаңа жоба ретінде жүктеңіз.'],
+  'officialForms.howto.4': ['Upload it as a new draft.', 'Загрузите её как новый черновик.', 'Оны жаңа жоба ретінде жүктеп салыңыз.'],
   'officialForms.howto.5': ['Preview it, then activate it.', 'Посмотрите образец и активируйте.', 'Үлгіні қарап, белсендіріңіз.'],
   'officialForms.howto.6': [
     'To return to the standard form, use Switch back to standard.',
@@ -248,23 +248,23 @@ const UI: Record<string, Triple> = {
   'officialForms.upload.drop': ['Drop a .docx file here', 'Перетащите файл .docx сюда', '.docx файлын осында тастаңыз'],
   'officialForms.upload.limits': ['Word .docx, up to 1 MB', 'Word .docx, до 1 МБ', 'Word .docx, 1 МБ-қа дейін'],
   'officialForms.upload.invalid': ['Choose a .docx file of up to 1 MB.', 'Выберите файл .docx размером до 1 МБ.', '1 МБ-қа дейінгі .docx файлын таңдаңыз.'],
-  'officialForms.upload.submit': ['Check and upload', 'Проверить и загрузить', 'Тексеріп, жүктеу'],
+  'officialForms.upload.submit': ['Check and upload', 'Проверить и загрузить', 'Тексеріп, жүктеп салу'],
   'officialForms.upload.cancel': ['Cancel', 'Отмена', 'Бас тарту'],
   'officialForms.toast.accepted': ['Accepted as draft v{n}', 'Принято как черновик v{n}', 'Жоба v{n} ретінде қабылданды'],
   'officialForms.toast.activated': ['Activated v{n}', 'Версия v{n} включена', 'v{n} нұсқасы қосылды'],
   'officialForms.toast.retired': ['Retired v{n}', 'Версия v{n} выведена', 'v{n} нұсқасы шығарылды'],
   'officialForms.toast.rolledBack': ['Rolled back: v{n} is active', 'Откат выполнен: действует v{n}', 'Кері қайтарылды: v{n} белсенді'],
-  'officialForms.toast.noFile': ['The file could not be downloaded. Try again.', 'Не удалось скачать файл. Повторите попытку.', 'Файлды жүктеу мүмкін болмады. Қайталап көріңіз.'],
+  'officialForms.toast.noFile': ['The file could not be downloaded. Try again.', 'Не удалось скачать файл. Повторите попытку.', 'Файлды жүктеп алу мүмкін болмады. Қайталап көріңіз.'],
 
   'officialForms.refusal.lead': [
     'The template was not accepted. Fix these points in Word and upload it again:',
     'Шаблон не принят. Исправьте эти места в Word и загрузите его снова:',
-    'Үлгі қабылданбады. Мына тұстарды Word-та түзетіп, қайта жүктеңіз:',
+    'Үлгі қабылданбады. Мына тұстарды Word-та түзетіп, қайта жүктеп салыңыз:',
   ],
   'officialForms.refusal.leadStale': [
     'This template no longer passes the check: upload a new version made from the current starter.',
     'Этот шаблон больше не проходит проверку: загрузите новую версию, сделанную из текущей заготовки.',
-    'Бұл үлгі енді тексеруден өтпейді: ағымдағы бастапқы үлгіден жасалған жаңа нұсқаны жүктеңіз.',
+    'Бұл үлгі енді тексеруден өтпейді: ағымдағы бастапқы үлгіден жасалған жаңа нұсқаны жүктеп салыңыз.',
   ],
   'officialForms.refusal.at': ['({place})', '({place})', '({place})'],
   'officialForms.place.table': ['table {n}', 'таблица {n}', 'кесте {n}'],
@@ -303,7 +303,7 @@ const UI: Record<string, Triple> = {
   'officialForms.versions.emptyText': [
     'Download the starter, edit it in Word and upload it.',
     'Скачайте заготовку, отредактируйте её в Word и загрузите.',
-    'Бастапқы үлгіні жүктеп алып, Word-та өңдеп, қайта жүктеңіз.',
+    'Бастапқы үлгіні жүктеп алып, Word-та өңдеп, қайта жүктеп салыңыз.',
   ],
   'officialForms.col.version': ['Version', 'Версия', 'Нұсқа'],
   'officialForms.col.language': ['Language', 'Язык', 'Тіл'],
@@ -318,7 +318,7 @@ const UI: Record<string, Triple> = {
   'officialForms.status.active': ['Active', 'Действует', 'Белсенді'],
   'officialForms.status.retired': ['Retired', 'Выведена', 'Шығарылған'],
   'officialForms.note.copyOf': ['Copy of v{n}', 'Копия v{n}', 'v{n} көшірмесі'],
-  'officialForms.row.download': ['Download', 'Скачать', 'Жүктеу'],
+  'officialForms.row.download': ['Download', 'Скачать', 'Жүктеп алу'],
   'officialForms.row.preview': ['Preview', 'Просмотр', 'Қарау'],
   'officialForms.row.previewRu': ['Preview ru', 'Просмотр ru', 'Қарау ru'],
   'officialForms.row.previewKk': ['Preview kk', 'Просмотр kk', 'Қарау kk'],

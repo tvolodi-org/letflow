@@ -217,7 +217,7 @@ describe('T-1563 definition page: Edit diagram', () => {
     await user.click(screen.getByTestId('definition-view-edit'))
     await user.click(screen.getByTestId('btn-publish-diagram'))
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Publishing failed'))
-    expect(screen.queryByText('This version is active. New instances will use it.')).toBeNull()
+    expect(screen.queryByText('This version is active. New processes will use it.')).toBeNull()
     expect(screen.getByTestId('btn-publish-diagram')).toBeEnabled()
   })
   it('T2012 refreshes the saved definition before further diagram edits', async () => {

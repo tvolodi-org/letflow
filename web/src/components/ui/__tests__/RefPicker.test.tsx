@@ -388,7 +388,7 @@ describe('RP-5 the empty states', () => {
         emptyState={{
           text: 'No place is registered',
           reason: 'A document needs a place',
-          link: <button type="button">Create a place</button>,
+          link: <button type="button">Create a storage place</button>,
         }}
       />,
     )
@@ -398,7 +398,7 @@ describe('RP-5 the empty states', () => {
     expect(under).toHaveAttribute('data-kind', 'prerequisite')
     expect(under).toHaveTextContent('No place is registered')
     expect(under).toHaveTextContent('A document needs a place')
-    expect(within(under).getByText('Create a place')).toBeInTheDocument()
+    expect(within(under).getByText('Create a storage place')).toBeInTheDocument()
     expect(screen.getByTestId('ref-picker').contains(under)).toBe(true)
     fireEvent.focus(input())
     expect(screen.queryByTestId('ref-picker-pop')).toBeNull()

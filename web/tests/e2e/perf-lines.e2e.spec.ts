@@ -126,7 +126,7 @@ for (const n of SIZES) {
       await expect(form).toBeVisible()
       await choose(form.getByLabel('Kind'), 'Receipt')
       await choose(form.getByLabel(/^Department/), 'Warehouse')
-      await choose(form.getByLabel(/^Location/), 'Central')
+      await choose(form.getByLabel(/^Storage place/), 'Central')
       await choose(form.getByLabel(/^Responsible/))
       await form.getByLabel(/^Note/).fill(`perf ${n} run ${run} ${ENV.runTag}`)
       await page.getByRole('button', { name: 'Add line' }).click()

@@ -134,7 +134,7 @@
       "says": "BEFORE the grant. The administrator opens the employees list of the HR module: the module declares its permission in its own data file, and that permission is of the kind `restricted`, so it is in no administrator's catch-all and the area answers the ordinary no-access state.",
       "ui": [
         { "open": "/admin/hr/employees" },
-        { "expect_text": "You do not have access to this area. Contact your tenant administrator." },
+        { "expect_text": "You do not have access to this area. Contact your company administrator." },
         { "screenshot": "hr-area-before-the-grant" }
       ],
       "wait_s": 60
@@ -174,7 +174,7 @@
       "ui": [
         { "open": "/admin/hr/employees" },
         { "expect_visible": "Employees (HR)" },
-        { "expect_not_text": "You do not have access to this area. Contact your tenant administrator." },
+        { "expect_not_text": "You do not have access to this area. Contact your company administrator." },
         { "record_text": "the employees list of the HR module" },
         { "screenshot": "hr-area-after-the-grant" }
       ],

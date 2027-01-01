@@ -89,7 +89,7 @@ describe('T5 server refusals at the field', () => {
   it('count_scope_not_linked is shown at the root locations', async () => {
     const form = await submitWith('count_scope_not_linked')
     const locations = within(form).getByTestId('locations')
-    expect(await within(locations).findByText('A chosen location is not linked to this department.')).toBeInTheDocument()
+    expect(await within(locations).findByText('A chosen place is not linked to this department.')).toBeInTheDocument()
   })
 
   it('chair_without_user is shown at the chair, with the text once', async () => {

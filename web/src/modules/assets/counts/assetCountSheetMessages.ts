@@ -6,7 +6,7 @@ export const sheetEn: Record<string, string> = {
   'assets.sheet.markSigned': 'Mark the sheet as signed',
   'assets.sheet.confirm.open.title': 'Open this count?',
   'assets.sheet.confirm.open.body': 'The book lines are taken at this moment, and counting starts.',
-  'assets.sheet.confirm.open.freeze': 'The counted locations are frozen: documents there cannot be issued until the freeze ends.',
+  'assets.sheet.confirm.open.freeze': 'The counted places are frozen: documents there cannot be issued until the freeze ends.',
   'assets.sheet.confirm.close.title': 'Close this count?',
   'assets.sheet.confirm.close.body': 'The count sheet is issued. Lines can no longer be changed.',
   'assets.sheet.confirm.sign.title': 'Mark the sheet as signed?',

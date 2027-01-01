@@ -170,6 +170,53 @@ S1-semver, S1-downgrade, S1-nonsemver-installed-unchanged, C-manage, S2-closed-l
 - Privilege: apply of an update resolving an override conflict without the new permission (D5).
 - Override patch values written to the global `pack_update_resolutions` table (D3, D6; S4 must store them only in the tenant-schema table).
 
+## Amended by T-5666 (2027-01-01): where the version a tenant last applied is recorded
+
+REQ-573's open question 3 asked where the pack version a tenant last applied is recorded:
+`installed_version` was written only at install, so the refusals of D1 compared against the
+install-time version, and after an update from 1.0.0 to 2.0.0 a target of 1.5.0 was accepted
+(after-merge review T-5649, finding F-562-2). The owner's decision of 1 Jan 2027 (task T-5666)
+and the answer of this record:
+
+**The row that already holds the version holds it.** The tenant's ACTIVE
+`solution_pack_installs` row carries `installed_version`, and every successful update apply
+advances it to the applied target version. No new table, no new column, no migration, no
+backfill: this is the same shape the module tier already uses, where the upgrade cutover
+rewrites the install row's `version` in place (`Letflow.Modules.TenantModule.upgrade_changeset/2`).
+
+1. **Between semver versions only.** The advance happens when the recorded version and the
+   target are both semver -- the pair the refusals of D1(3)/D7 compare. A version that is not
+   semver stays the opaque string it is (D1(1): "an already installed `installed_version` is
+   read as an opaque string and never rewritten"), and a target that is not semver is not
+   recorded. D7 therefore holds for every tenant whose recorded version is not semver: no
+   check runs and no row is rewritten.
+2. **The row is locked for the apply.** The apply locks the ACTIVE row inside its transaction
+   and checks the target against the locked row, so two concurrent applies cannot both pass
+   the check that ran before the transaction.
+3. **An override written after an update is pinned to the applied version.** An override
+   carries `made_against`: the pack version it was made against. That version is read from the
+   same ACTIVE install row, so it now names the version the tenant last applied. An override
+   created (or edited) after an update is therefore pinned to the applied version and not to
+   the install-time one -- which is the version the tenant's pack is actually at. The overrides
+   that the update itself advances are pinned to the target version already, so both paths now
+   name the same version.
+
+**What this changes in D1 and D7.** D1(3) reads "an incoming version equal to
+`installed_version`" and "an incoming lower version"; with the recorded version now meaning
+the version the tenant last applied, both refusals compare against that version. So a tenant
+that applied 2.0.0 is refused 2.0.0 again (`version_not_newer`) and 1.5.0
+(`version_downgrade`) -- the same answer it gets for the version it has installed. D7's "no
+data is deleted, rewritten or backfilled" is about this change: it writes no row and
+backfills nothing. A row is rewritten only by the tenant's own update apply, which is that
+tenant's own act; the version it then carries is the version the tenant runs. D7's "no
+tenant-visible change without opt-in" is narrowed by the owner's decision in one place only:
+a tenant that applies an update can no longer apply a version below the one it just applied.
+A tenant that never applies an update sees no change at all.
+
+**Not decided here.** The D1(3) vs D7 contradiction for a version that is not semver (REQ-573
+open question 2) is untouched: this amendment compares two semver versions only. Pack
+rollback (Q2) stays excluded. No permission, route, table or column changes with it.
+
 ## Sign-off
 
 - SECURITY-REVIEWER: pending, not yet reviewed (content of D2, D5, D6). The verdict is recorded in the `## Gates` block of the PR body.

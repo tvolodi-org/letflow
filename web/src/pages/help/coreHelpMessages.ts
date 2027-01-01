@@ -41,17 +41,17 @@ const en: Topics = {
     ],
   },
   instanceReplay: {
-    title: 'Help: replay of an instance',
-    purpose: 'On the Graph tab of an instance, "Replay" steps through the path the instance really took, one recorded step at a time, with the time of each step.',
+    title: 'Help: replay of a process',
+    purpose: 'On the Graph tab of a running process, "Replay" steps through the path the process really took, one recorded step at a time, with the time of each step.',
     tasks: [
-      'Open an instance, choose the Graph tab and switch the view from "Live" to "Replay".',
+      'Open a running process, choose the Graph tab and switch the view from "Live" to "Replay".',
       'Use "First step", "Previous step", "Next step" and "Last step" to move along the path; the diagram shows the state after that step.',
       'Read the list of recorded steps to see when each step happened and how long it took after the one before.',
     ],
     refusals: [
-      { title: 'No path was recorded for this instance', body: 'The instance ran before step recording started. The "Live" view still shows the path worked out from task events.' },
+      { title: 'No path was recorded for this process', body: 'The process ran before step recording started. The "Live" view still shows the path worked out from task events.' },
       { title: 'Steps before a given time were not recorded', body: 'Only the steps from that time on can be replayed. Earlier steps are not guessed.' },
-      { title: 'Not all steps could be loaded', body: 'The replay shows the steps read so far. Very long paths are shown only up to a fixed limit, and opening the instance again does not remove it. If loading failed for a moment, press Retry on the banner.' },
+      { title: 'Not all steps could be loaded', body: 'The replay shows the steps read so far. Very long paths are shown only up to a fixed limit, and opening the process again does not remove it. If loading failed for a moment, press Retry on the banner.' },
     ],
   },
   moduleRollouts: {
@@ -84,11 +84,11 @@ const en: Topics = {
   },
   longLists: {
     title: 'Help: long lists and the "showing the first" notice',
-    purpose: 'Screens with many records (asset cards, codes, items, locations, departments, stock documents) load them in parts. When a list is longer than the screen loads, a notice says how many records are shown.',
+    purpose: 'Screens with many records (asset cards, codes, items, storage places, departments, stock documents) load them in parts. When a list is longer than the screen loads, a notice says how many records are shown.',
     tasks: [
       'Press "Load more" under the list to bring the next part, until the record you need appears.',
       'Narrow the list with the filters, or type more of the number or name in the search, instead of scrolling a long list.',
-      'In a picker (item, location, employee) all records are offered, up to 10 000 of a kind; a notice appears on the screen only when the list is cut.',
+      'In a picker (item, storage place, employee) all records are offered, up to 10 000 of a kind; a notice appears on the screen only when the list is cut.',
     ],
     refusals: [
       { title: 'A notice says "Showing the first ..."', body: 'The list is longer than what is shown. Nothing is lost: use "Load more", the filters or the search to reach the other records.' },
@@ -128,17 +128,17 @@ const ru: Topics = {
     ],
   },
   instanceReplay: {
-    title: 'Справка: повтор экземпляра',
-    purpose: 'На вкладке «Graph» экземпляра режим «Повтор» показывает путь, который экземпляр прошёл на самом деле: шаг за шагом, со временем каждого шага.',
+    title: 'Справка: повтор процесса',
+    purpose: 'На вкладке «Graph» запущенного процесса режим «Повтор» показывает путь, который процесс прошёл на самом деле: шаг за шагом, со временем каждого шага.',
     tasks: [
-      'Откройте экземпляр, выберите вкладку Graph и переключите вид с «Сейчас» на «Повтор».',
+      'Откройте запущенный процесс, выберите вкладку Graph и переключите вид с «Сейчас» на «Повтор».',
       'Кнопками «Первый шаг», «Предыдущий шаг», «Следующий шаг», «Последний шаг» двигайтесь по пути; схема показывает состояние после шага.',
       'В списке записанных шагов видно, когда был каждый шаг и сколько прошло с предыдущего.',
     ],
     refusals: [
-      { title: 'Для этого экземпляра путь не записан', body: 'Он выполнялся до начала записи шагов. Вид «Сейчас» всё равно показывает путь, выведенный из событий задач.' },
+      { title: 'Для этого процесса путь не записан', body: 'Он выполнялся до начала записи шагов. Вид «Сейчас» всё равно показывает путь, выведенный из событий задач.' },
       { title: 'Шаги до указанного времени не записаны', body: 'Повторить можно только шаги, начиная с этого времени. Более ранние шаги не угадываются.' },
-      { title: 'Не все шаги удалось загрузить', body: 'Повтор показывает уже прочитанные шаги. Очень длинные пути показываются только до установленного предела, и повторное открытие экземпляра его не снимает. Если загрузка на время не удалась, нажмите «Повторить» на плашке.' },
+      { title: 'Не все шаги удалось загрузить', body: 'Повтор показывает уже прочитанные шаги. Очень длинные пути показываются только до установленного предела, и повторное открытие процесса его не снимает. Если загрузка на время не удалась, нажмите «Повторить» на плашке.' },
     ],
   },
   moduleRollouts: {
@@ -175,7 +175,7 @@ const ru: Topics = {
     tasks: [
       'Нажимайте «Загрузить ещё» под списком, пока не появится нужная запись.',
       'Вместо прокрутки длинного списка сузьте его фильтрами или введите в поиск больше символов номера или названия.',
-      'В выпадающем списке (позиция, место, сотрудник) доступны все записи, до 10 000 каждого вида; сообщение на экране появляется, только если список обрезан.',
+      'В выпадающем списке (позиция, место хранения, сотрудник) доступны все записи, до 10 000 каждого вида; сообщение на экране появляется, только если список обрезан.',
     ],
     refusals: [
       { title: 'Сообщение «Показаны первые ...»', body: 'Список длиннее показанного. Ничего не потеряно: «Загрузить ещё», фильтры или поиск помогут добраться до остальных записей.' },
@@ -215,17 +215,17 @@ const kk: Topics = {
     ],
   },
   instanceReplay: {
-    title: 'Анықтама: дананы қайталап көру',
-    purpose: 'Дананың «Graph» қойындысындағы «Қайталап көру» режимі дананың нақты жүрген жолын қадамдап, әр қадамның уақытымен көрсетеді.',
+    title: 'Анықтама: процесті қайталап көру',
+    purpose: 'Іске қосылған процестің «Graph» қойындысындағы «Қайталап көру» режимі процестің нақты жүрген жолын қадамдап, әр қадамның уақытымен көрсетеді.',
     tasks: [
-      'Дананы ашып, Graph қойындысын таңдаңыз да, көріністі «Қазір» күйінен «Қайталап көру» күйіне ауыстырыңыз.',
+      'Іске қосылған процесті ашып, Graph қойындысын таңдаңыз да, көріністі «Қазір» күйінен «Қайталап көру» күйіне ауыстырыңыз.',
       '«Бірінші қадам», «Алдыңғы қадам», «Келесі қадам», «Соңғы қадам» түймелерімен жол бойымен жүріңіз; сызба сол қадамнан кейінгі күйді көрсетеді.',
       'Жазылған қадамдар тізімінен әр қадамның қашан болғанын және алдыңғысынан қанша уақыт өткенін көріңіз.',
     ],
     refusals: [
-      { title: 'Бұл дана үшін жол жазылмаған', body: 'Ол қадамдарды жазу басталғанға дейін орындалған. «Қазір» көрінісі тапсырма оқиғаларынан шығарылған жолды көрсете береді.' },
+      { title: 'Бұл процесс үшін жол жазылмаған', body: 'Ол қадамдарды жазу басталғанға дейін орындалған. «Қазір» көрінісі тапсырма оқиғаларынан шығарылған жолды көрсете береді.' },
       { title: 'Көрсетілген уақытқа дейінгі қадамдар жазылмаған', body: 'Тек сол уақыттан бастап қадамдарды қайталауға болады. Бұрынғы қадамдар болжанбайды.' },
-      { title: 'Қадамдардың бәрі жүктелмеді', body: 'Қайталау оқылған қадамдарды көрсетеді. Өте ұзын жолдар тек белгілі шекке дейін көрсетіледі, дананы қайта ашу бұл шекті алып тастамайды. Жүктеу уақытша сәтсіз болса, жолақтағы «Қайталау» түймесін басыңыз.' },
+      { title: 'Қадамдардың бәрі жүктелмеді', body: 'Қайталау оқылған қадамдарды көрсетеді. Өте ұзын жолдар тек белгілі шекке дейін көрсетіледі, процесті қайта ашу бұл шекті алып тастамайды. Жүктеу уақытша сәтсіз болса, жолақтағы «Қайталау» түймесін басыңыз.' },
     ],
   },
   moduleRollouts: {
@@ -262,7 +262,7 @@ const kk: Topics = {
     tasks: [
       'Қажет жазба шыққанша тізім астындағы «Тағы жүктеу» түймесін басыңыз.',
       'Ұзын тізімді айналдырудың орнына оны сүзгілермен тарылтыңыз немесе іздеуге нөмірдің не атаудың көбірек әрпін енгізіңіз.',
-      'Ашылмалы тізімде (позиция, орын, қызметкер) барлық жазба қолжетімді, әр түрден 10 000-ға дейін; хабар экранда тек тізім қысқартылғанда шығады.',
+      'Ашылмалы тізімде (позиция, сақтау орны, қызметкер) барлық жазба қолжетімді, әр түрден 10 000-ға дейін; хабар экранда тек тізім қысқартылғанда шығады.',
     ],
     refusals: [
       { title: '«Алғашқы ... көрсетілді» хабары', body: 'Тізім көрсетілгеннен ұзын. Ештеңе жоғалған жоқ: қалған жазбаларға «Тағы жүктеу», сүзгілер немесе іздеу арқылы жетуге болады.' },

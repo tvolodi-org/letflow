@@ -45,10 +45,10 @@ describe('S2 empty', () => {
   it('shows the empty text with a create action that opens the panel', async () => {
     fakeServer(clientMock, { location_node: [] })
     renderLocations('/admin/locations')
-    expect(await screen.findByText('No locations yet')).toBeInTheDocument()
+    expect(await screen.findByText('No storage places yet')).toBeInTheDocument()
     const empty = screen.getByTestId('empty-state')
     fireEvent.click(within(empty).getByRole('button', { name: 'Create' }))
-    expect(await screen.findByRole('form', { name: 'New location' })).toBeInTheDocument()
+    expect(await screen.findByRole('form', { name: 'New storage place' })).toBeInTheDocument()
   })
 })
 
@@ -80,7 +80,7 @@ describe('S4 detail panel', () => {
     expect((screen.getByLabelText(/^Code/) as HTMLInputElement).value).toBe('A')
     select('B')
     expect(screen.getByRole('heading', { level: 2, name: 'Loc B' })).toBeInTheDocument()
-    expect((screen.getByLabelText('Location type') as HTMLSelectElement).value).toBe('pick')
+    expect((screen.getByLabelText('Storage place type') as HTMLSelectElement).value).toBe('pick')
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.getByTestId('loc-pick-hint')).toBeInTheDocument()
     select('A')
@@ -123,7 +123,7 @@ describe('S6 success toast and busy state', () => {
     await screen.findByTitle('A')
     select('A')
     fireEvent.click(screen.getByTestId('loc-save'))
-    expect(await screen.findByText('Location saved')).toBeInTheDocument()
+    expect(await screen.findByText('Storage place saved')).toBeInTheDocument()
     expect(screen.getByRole('form')).toBeInTheDocument()
   })
 
@@ -211,7 +211,7 @@ describe('S10 links page states', () => {
     fakeServer(clientMock, { ...LINK_DATA, location_org_unit_link: [] })
     renderLocations('/admin/locations/links')
     fireEvent.click(await screen.findByText('Unit one'))
-    expect(screen.queryByText('Choose a department to see its locations.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Choose a department to see its storage places.')).not.toBeInTheDocument()
     expect(await screen.findByText('No links yet.')).toBeInTheDocument()
     await choose('add', 'l-1')
     fireEvent.click(screen.getByTestId('link-add'))
@@ -225,7 +225,7 @@ describe('S10 links page states', () => {
     const tabs = screen.getAllByRole('tab')
     expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false'])
     fireEvent.keyDown(tabs[0], { key: 'ArrowRight' })
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'By location' })).toHaveAttribute('aria-selected', 'true'))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'By storage place' })).toHaveAttribute('aria-selected', 'true'))
   })
 
   it('shows the retry button when a list fails to load', async () => {

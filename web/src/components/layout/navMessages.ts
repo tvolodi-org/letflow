@@ -5,6 +5,7 @@
  *  The ru and kk words are a machine draft: docs/design-system/language-switch.md lists them for a native check. */
 import type { UiLocale } from '@/i18n/uiLocaleStore'
 import { REGISTERED_MODULES, mergeModuleWords } from '@/modules/registry'
+import { GLOSSARY } from '@/i18n/glossary'
 
 export type NavGroupId = 'work' | 'tenantAdmin' | 'platform'
 
@@ -33,6 +34,10 @@ export interface NavCatalog {
   moduleMenu: { loading: string; failed: string; retry: string }
 }
 
+/** The word of the running processes comes from the glossary (T-5435): the menu and the page of the
+ *  processes say one word, and the word is decided in one place. */
+const RUNNING_PROCESSES = GLOSSARY['nav.runningProcesses']
+
 const coreNavMessages: Record<UiLocale, NavCatalog> = {
   en: {
     groups: { work: 'Work', tenantAdmin: 'Company administration', platform: 'Platform' },
@@ -52,7 +57,7 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
     search: { placeholder: 'Search the menu', nothingFound: 'Nothing found', found: 'Found: {n}' },
     moduleMenu: { loading: 'Loading the menu…', failed: 'The menu of the modules could not be loaded.', retry: 'Retry' },
     items: {
-      '/instances': 'Instances',
+      '/instances': RUNNING_PROCESSES.en,
       '/tasks': 'My Tasks',
       '/definitions': 'Business processes',
       '/reports': 'Reports',
@@ -108,7 +113,7 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
     search: { placeholder: 'Поиск по меню', nothingFound: 'Ничего не найдено', found: 'Найдено: {n}' },
     moduleMenu: { loading: 'Загрузка меню…', failed: 'Не удалось загрузить меню модулей.', retry: 'Повторить' },
     items: {
-      '/instances': 'Экземпляры',
+      '/instances': RUNNING_PROCESSES.ru,
       '/tasks': 'Мои задачи',
       '/definitions': 'Бизнес-процессы',
       '/reports': 'Отчёты',
@@ -164,7 +169,7 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
     search: { placeholder: 'Мәзірден іздеу', nothingFound: 'Ештеңе табылмады', found: 'Табылды: {n}' },
     moduleMenu: { loading: 'Мәзір жүктелуде…', failed: 'Модульдер мәзірін жүктеу мүмкін болмады.', retry: 'Қайталау' },
     items: {
-      '/instances': 'Орындалып жатқан процестер',
+      '/instances': RUNNING_PROCESSES.kk,
       '/tasks': 'Менің тапсырмаларым',
       '/definitions': 'Бизнес-процестер',
       '/reports': 'Есептер',

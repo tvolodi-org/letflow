@@ -386,12 +386,13 @@ defmodule Letflow.Routers.SolutionPacksUpdateOverridesTest do
                  state["target_version"] == "1.1.0" and is_binary(state["patch_hash"])
              end)
 
-      # a second identical apply writes nothing
+      # a second identical apply writes nothing: T-5666 records the applied version, so the
+      # same target is no longer newer and the apply is refused before any override is read.
       again = override_rows(ctx.a)
       audits = length(audit_entries(ctx.a))
       conn = apply_update(token, ctx.a, pack_id, theirs, incoming)
-      assert conn.status == 200
-      assert entry(json(conn), "a1")["override_action"] == "left_unchanged"
+      assert conn.status == 422
+      assert conn.resp_body =~ "version_not_newer"
       assert override_rows(ctx.a) == again
       assert length(audit_entries(ctx.a)) == audits
     end
@@ -936,6 +937,47 @@ defmodule Letflow.Routers.SolutionPacksUpdateOverridesTest do
       conn = apply_update(token, ctx.a, pack_id, theirs, incoming, [], "1.0.0")
       assert conn.status == 422
       assert conn.resp_body =~ "version_not_newer"
+    end
+  end
+
+  # T-5666: the recorded version is the version the tenant last applied, so an
+  # override created (or edited) after an update is pinned to the applied
+  # version and not to the install-time one.
+  describe "T-5666-made-against" do
+    test "an override created after an update is made against the applied version", ctx do
+      pack_id = unique("t5666made")
+      base = graph("A")
+      install!(ctx.a, pack_id, [{"a1", base}])
+      token = Fixture.mint_token!(ctx.a, [@admin])
+
+      conn =
+        apply_update(
+          token,
+          ctx.a,
+          pack_id,
+          [art("a1", base)],
+          [art("a1", graph("B"))],
+          [],
+          "2.0.0"
+        )
+
+      assert conn.status == 200, conn.resp_body
+
+      created = create_override!(ctx.a, token, pack_id, "a1")
+      assert created["made_against"] == "2.0.0"
+
+      # The next version of that override is pinned to the same version.
+      conn =
+        call(
+          :post,
+          pack_path(pack_id, "overrides/#{created["override_id"]}/versions"),
+          token,
+          ctx.a,
+          %{"patch" => %{"nodes.n1.label" => "Tier 987654.321 again"}, "reason" => "wording"}
+        )
+
+      assert conn.status == 200, conn.resp_body
+      assert json(conn)["made_against"] == "2.0.0"
     end
   end
 

@@ -73,7 +73,7 @@ describe('L1 by unit', () => {
 describe('L2 by location', () => {
   it('lists the units of the chosen location, querying by location_id', async () => {
     await openPage()
-    fireEvent.click(screen.getByRole('tab', { name: 'By location' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'By storage place' }))
     await screen.findByText('Loc two')
     pick('Loc one')
     await screen.findByTestId('links-panel')
@@ -92,7 +92,7 @@ describe('L3 link and unlink', () => {
     // the end of the link is the shared search-and-choose picker: l-1 is linked already and l-3 is retired
     expect(await optionIds('add')).toEqual(['l-2'])
     await choose('add', 'l-2')
-    expect(screen.getByLabelText('Location to link')).toHaveValue('Loc two – L2')
+    expect(screen.getByLabelText('Storage place to link')).toHaveValue('Loc two – L2')
     fireEvent.click(screen.getByTestId('link-add'))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(1))
     expect(writeCalls(clientMock)[0].path).toBe(`${BASE}/links`)
@@ -118,11 +118,11 @@ describe('L4 selection, list and the dirty-form guard', () => {
     pick('Unit two')
     expect(await screen.findByTestId('links-discard')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.getByLabelText('Location to link')).toHaveValue('Loc two – L2')
+    expect(screen.getByLabelText('Storage place to link')).toHaveValue('Loc two – L2')
     // Leave drops the choice and opens the next record with a fresh form
     pick('Unit two')
     fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
-    await waitFor(() => expect(screen.getByLabelText('Location to link')).toHaveValue(''))
+    await waitFor(() => expect(screen.getByLabelText('Storage place to link')).toHaveValue(''))
     expect(screen.getByText('Unit one')).toBeInTheDocument()
   })
 })
@@ -137,9 +137,9 @@ describe('L5 the departments and the places come first (REQ-959)', () => {
     fakeServer(clientMock, { org_unit: [], location_node: DATA.location_node, location_org_unit_link: [] })
     renderLocations('/admin/locations/links', both)
     const box = await screen.findByTestId('links-prerequisite')
-    expect(within(box).getByText('The departments and the places come first.')).toBeInTheDocument()
+    expect(within(box).getByText('The departments and the storage places come first.')).toBeInTheDocument()
     expect(within(box).getByRole('link', { name: 'Create a department' })).toHaveAttribute('href', '/admin/org/units')
-    expect(within(box).getByRole('link', { name: 'Create a place' })).toHaveAttribute('href', '/admin/locations')
+    expect(within(box).getByRole('link', { name: 'Create a storage place' })).toHaveAttribute('href', '/admin/locations')
     // the tools row (the mode tabs) stays drawn
     expect(screen.getAllByRole('tab').length).toBe(2)
   })
@@ -148,9 +148,9 @@ describe('L5 the departments and the places come first (REQ-959)', () => {
     fakeServer(clientMock, { org_unit: DATA.org_unit, location_node: [], location_org_unit_link: [] })
     renderLocations('/admin/locations/links') // LocationsWrite only
     const box = await screen.findByTestId('links-prerequisite')
-    expect(within(box).getByText('The departments and the places come first.')).toBeInTheDocument() // the text never changes with the role
+    expect(within(box).getByText('The departments and the storage places come first.')).toBeInTheDocument() // the text never changes with the role
     expect(within(box).queryByRole('link', { name: 'Create a department' })).toBeNull()
-    expect(within(box).getByRole('link', { name: 'Create a place' })).toBeInTheDocument()
+    expect(within(box).getByRole('link', { name: 'Create a storage place' })).toBeInTheDocument()
   })
 
   it('draws one empty state only: the right pane keeps its choose hint out of the prerequisite state', async () => {

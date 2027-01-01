@@ -377,13 +377,13 @@
     {
       "id": "U21",
       "actor": "tenant_admin",
-      "says": "The administrator opens the task list: the entry of the menu that leads to the inbox of the tasks. The list is a column view now (created at, status, issuer, assignee, process code, instance id), and the words of the screen are kept as text of the run, so the reader of the run gets the list and not only a picture of it.",
+      "says": "The administrator opens the task list: the entry of the menu that leads to the inbox of the tasks. The list is a column view now (created at, status, issuer, assignee, the name of the process), and the words of the screen are kept as text of the run, so the reader of the run gets the list and not only a picture of it.",
       "ui": [
         { "open": "menu:My Tasks" },
         { "expect_visible": "Created" },
         { "expect_visible": "Issuer" },
         { "expect_visible": "Assignee" },
-        { "expect_visible": "Instance ID" },
+        { "expect_visible": "uat-tmp-sr13-alpha-${run_id}" },
         { "record_text": "the task list of the run" }
       ],
       "wait_s": 60
@@ -497,7 +497,7 @@
       "actor": "tenant_admin",
       "says": "The administrator reads the columns of the three rows of the run: who issued each task, who holds it and when it was made. The column of the issuer names the administrator of the run (the server names the person who started the instance) and the column of the assignee names the colleague, who holds the task of the second instance.",
       "ui": [
-        { "expect_visible": "Issued by" },
+        { "expect_visible": "Issuer" },
         { "expect_row": "${issuer_name}" },
         { "expect_row": "UAT SR13 Colleague ${run_id}" },
         { "record_text": "the three rows of the run with their columns" },

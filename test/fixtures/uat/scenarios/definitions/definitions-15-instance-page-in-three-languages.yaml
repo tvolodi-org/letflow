@@ -92,7 +92,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 1: the title "Instance"; the line "Last refreshed: <time>" (or "Not yet refreshed") and the button "Refresh"; a table with the columns "Field" and "Value" and rows
+        Step 1: the title "Running process"; the line "Last refreshed: <time>" (or "Not yet refreshed") and the button "Refresh"; a table with the columns "Field" and "Value" and rows
         "Definition", "Status", "Active nodes", "Started at", "Last updated"; the block "Definition Snapshot" with "Definition ID", "Source" and "Active tokens"; the heading "Variables";
         the heading "Active Tasks" with the columns "Task ID", "Node", "Name", "Assignee", "Created" and a row for "Approve"; the tabs "Graph", "History" and "Timeline".
       evidence: Screens of step 1.
@@ -105,7 +105,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 2: the title "Экземпляр"; "Обновлено: <время>" (or "Ещё не обновлялось") and the button "Обновить"; the table columns "Поле" and "Значение" and the rows "Определение", "Статус",
+        Step 2: the title "Запущенный процесс"; "Обновлено: <время>" (or "Ещё не обновлялось") and the button "Обновить"; the table columns "Поле" and "Значение" and the rows "Определение", "Статус",
         "Активные узлы", "Запущен", "Обновлён"; the block "Снимок определения" with "ID определения", "Источник" and "Активные токены"; "Переменные"; "Активные задачи" with the columns
         "ID задачи", "Узел", "Название", "Исполнитель", "Создана"; the tabs "Граф", "История", "Хронология". No text of this list is English, shown as a key or cut off.
         The values that come from the process itself (the task name "Approve", the definition's own names) stay as the designer wrote them and are not a finding.
@@ -119,7 +119,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 3: the title "Дана"; "Соңғы жаңарту: <уақыт>" (or "Әлі жаңартылған жоқ") and the button "Жаңарту"; the table columns "Өріс" and "Мәні" and the rows "Анықтама", "Күйі",
+        Step 3: the title "Іске қосылған процесс"; "Соңғы жаңарту: <уақыт>" (or "Әлі жаңартылған жоқ") and the button "Жаңарту"; the table columns "Өріс" and "Мәні" and the rows "Анықтама", "Күйі",
         "Белсенді түйіндер", "Іске қосылды", "Соңғы жаңартылуы"; the block "Анықтама көшірмесі" with "Анықтама ID", "Дереккөз" and "Белсенді токендер"; "Айнымалылар"; "Белсенді тапсырмалар" with the columns
         "Тапсырма ID", "Түйін", "Атауы", "Орындаушы", "Құрылды"; the tabs "Сызба", "Тарих", "Уақыт шкаласы". No text of this list is English or Russian, shown as a key or cut off.
         The Kazakh texts are machine drafts until the owner's native check; a wording remark is a MINOR finding.

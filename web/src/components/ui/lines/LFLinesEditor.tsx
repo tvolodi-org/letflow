@@ -66,7 +66,7 @@ function scrollIntoViewDeep(el: HTMLElement): void {
 }
 
 export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
-  const { lines, onChange, columns, blank, duplicate, isBlank, max, mode, onModeChange, readOnly = false, state = 'ready', screenId } = props
+  const { lines, onChange, columns, blank, duplicate, isBlank, max, mode, onModeChange, readOnly = false, state = 'ready', screenId, onLineCount } = props
   const t = useLinesT()
   const rootRef = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
@@ -940,8 +940,13 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   const stateReady = !props.noPermission && state === 'ready'
   const showTools = stateReady
   // T-5604: the counter counts the saved lines (the ones with something in them), so it says the same
-  // number as the list under it.
+  // number as the list under it. T-5435: the editor owns that number (a document that was not touched has
+  // no saved line yet, so its count is 0) and reports the number it shows, so the badge of the card, the
+  // badge of the tab and the count of the toolbar of the caller say one number, never two.
   const countText = search.trim() !== '' ? t('countView', { a: savedView.length, n: savedCount }) : t('count', { n: savedCount, max })
+  useEffect(() => {
+    onLineCount?.(savedCount)
+  }, [savedCount, onLineCount])
   const gridDisabledWhy = narrow ? t('gridOff') : undefined
 
   return (

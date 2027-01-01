@@ -71,9 +71,9 @@ const ROWS = {
   publishFailed: ['Failed to publish version.', 'Не удалось опубликовать версию.', 'Нұсқаны жариялау мүмкін болмады.'],
   retireTitle: ['Retire service version?', 'Вывести версию сервиса из обращения?', 'Сервис нұсқасы айналымнан шығарылсын ба?'],
   retireText: [
-    "This retires {id}'s current version. Instances already using it will keep running unaffected; new instances will no longer be able to choose it.",
-    'Текущая версия сервиса {id} будет выведена из обращения. Уже запущенные экземпляры продолжат работу без изменений; новые экземпляры больше не смогут её выбрать.',
-    '{id} сервисінің ағымдағы нұсқасы айналымнан шығарылады. Іске қосылған даналар өзгеріссіз жұмысын жалғастырады; жаңа даналар оны таңдай алмайды.',
+    "This retires {id}'s current version. Processes already using it will keep running unaffected; new processes will no longer be able to choose it.",
+    'Текущая версия сервиса {id} будет выведена из обращения. Уже запущенные процессы продолжат работу без изменений; новые процессы больше не смогут её выбрать.',
+    '{id} сервисінің ағымдағы нұсқасы айналымнан шығарылады. Іске қосылған процестер өзгеріссіз жұмысын жалғастырады; жаңа процестер оны таңдай алмайды.',
   ],
   retire409: ['This version is already retired.', 'Эта версия уже выведена из обращения.', 'Бұл нұсқа айналымнан бұрын шығарылған.'],
   // T-5434: the row of a retired SERVICE is locked with its own word: the row is a service, not
