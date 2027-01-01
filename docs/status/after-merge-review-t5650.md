@@ -1,11 +1,12 @@
 # After-merge review: the after-commit trigger outbox, extension points, the two build slices and the asset expiry reminder (T-5650)
 
 Date: 2027-01-01 (UTC). Reviewed tree: `origin/main` at `9c0b77f61`, merged into the task branch
-before the review. The trunk moved four commits later (`1f12919fa`, `d3872cc3e`, `26af6cdfd`,
-`37bfd9ae7`); of the files this review cites only `docs/requirements.yaml` and
-`docs/status/requirement-sync-batch2.md` changed, and neither is a code file an evidence line
-depends on, so every line citation below still holds against the tree the branch now carries.
-Reviewer: the team's AI agent on task T-5650. The verdicts below answer the
+before the review. The trunk moved six commits later (`1f12919fa`, `d3872cc3e`, `26af6cdfd`,
+`37bfd9ae7`, `a8b64cb25`, `bb9f94b15`); of the files this review cites only
+`docs/requirements.yaml` and `docs/status/requirement-sync-batch2.md` changed, and neither is a
+code file an evidence line depends on, so every line citation below still holds against the tree
+the branch now carries. Reviewer: the team's AI agent on task T-5650. The verdicts below answer
+the
 REVIEWER and SECURITY-REVIEWER questions after the merge. They are not an owner confirmation and
 they ratify no decision record. No finding is fixed here.
 
@@ -35,6 +36,10 @@ Through `project/scripts/lf.sh test`, in the task worktree, with the task's own 
 partition. Line numbers in this file are those of `9c0b77f61`; the files cited did not change in
 the merge.
 
+- REQ-560, three files in one run (the claim, the run and the result transaction the section
+  above names): `test/letflow/record_triggers/worker_test.exs`,
+  `test/letflow/record_triggers/runner_test.exs`,
+  `test/letflow/record_triggers/apply_test.exs` — 62 passed, exit 0.
 - REQ-754, four files in one run: `test/letflow/notification_templates/registry_test.exs`,
   `test/letflow/modules/assets/reminders_test.exs`,
   `test/letflow/modules/catalog_reminder_test.exs`,
