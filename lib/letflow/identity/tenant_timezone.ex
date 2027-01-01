@@ -93,6 +93,23 @@ defmodule Letflow.Identity.TenantTimezone do
   def today(_zone), do: {:error, :invalid_timezone}
 
   @doc """
+  The calendar date of the UTC instant `at` as seen on a wall clock in `zone`. Bound parameters
+  (INV-7); an unknown zone returns `{:error, :invalid_timezone}` before the statement.
+  """
+  @spec date_at(DateTime.t(), String.t()) :: {:ok, Date.t()} | {:error, :invalid_timezone}
+  def date_at(%DateTime{} = at, zone) when is_binary(zone) do
+    with true <- known_zone?(zone),
+         {:ok, %{rows: [[%Date{} = date]]}} <-
+           SQL.query(Repo, "SELECT (($1::timestamptz) AT TIME ZONE $2)::date", [at, zone]) do
+      {:ok, date}
+    else
+      _ -> {:error, :invalid_timezone}
+    end
+  end
+
+  def date_at(_at, _zone), do: {:error, :invalid_timezone}
+
+  @doc """
   The wall-clock time of the UTC instant `at` in `zone` (T-1640, the fleet upgrade window). Bound
   parameters (INV-7); an unknown zone returns `{:error, :invalid_timezone}` before the statement.
   """

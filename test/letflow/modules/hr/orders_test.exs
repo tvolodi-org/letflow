@@ -760,6 +760,21 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert items == []
   end
 
+  # T-5590: the default date of the cancelling draft is today in the TENANT zone (Asia/Almaty, UTC+5),
+  # by the clock the year rule reads: in the last UTC hours of a year the draft is of the NEW year.
+  test "B4-9: the default date of a cancelling draft is today in the tenant zone", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+
+    Application.put_env(:letflow, :number_sequences_clock, fn -> ~U[2030-12-31 20:00:00Z] end)
+
+    # not through `cancel/4`: that helper names an order_date, and this is about the default
+    body = %{"reason" => "Entered in error", "basis" => "Memo 5"}
+    d = body_of(hr_call(a, :post, "/orders/#{id}/cancel", o, body))
+    assert d["order_date"] == "2031-01-01"
+    assert approve(a, o, d["record_id"]).status == 200
+  end
+
   test "B4-6: a cancelling draft is edited without employees; create refuses the kind", ctx do
     %{a: a, o: o, c1: c1, c2: c2} = ctx
     id = approved!(a, o, [c1])
