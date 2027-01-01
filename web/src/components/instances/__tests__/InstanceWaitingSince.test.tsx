@@ -171,7 +171,8 @@ describe('T-1705 InstanceWaitingSince', () => {
 
   it('C-W9-a11y a labelled region with a heading and a list; time[datetime] in ISO; elapsed is not hidden nor live', () => {
     show()
-    const region = screen.getByRole('region', { name: 'Waiting since' })
+    // T-5459: the block is named for the steps that wait, not for the moment they wait since.
+    const region = screen.getByRole('region', { name: 'Waiting steps' })
     expect(within(region).getByRole('heading', { level: 4 })).toBeInTheDocument()
     expect(within(region).getByRole('list')).toBeInTheDocument()
     const t = region.querySelector('time')!

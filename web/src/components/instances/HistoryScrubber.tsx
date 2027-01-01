@@ -12,7 +12,7 @@ export interface HistoryScrubberProps {
   isLiveMode?: boolean
 }
 
-export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element {
+export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element | null {
   const t = useInstancePanelsText()
   const {
     totalEvents,
@@ -97,6 +97,10 @@ export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element {
   )
 
   const percentage = totalEvents > 0 ? ((currentPosition - 1) / Math.max(1, totalEvents - 1)) * 100 : 0
+
+  // Without events there is nothing to scrub: the slider and its "Event 1 of 0" line would be the
+  // only thing on the screen (the design of 1 Jan 2027). The timeline itself says "No timeline entries".
+  if (totalEvents <= 0) return null
 
   return (
     <div style={{ marginBottom: '1rem' }}>

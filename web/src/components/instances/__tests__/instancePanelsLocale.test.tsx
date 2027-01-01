@@ -159,6 +159,14 @@ const ENGLISH_LINES = [
   'All rules passed a fresh check',
   'Release blocked',
   'Release check failed',
+  // The words of the one look at the screens of 1 Jan 2027.
+  'Cancel the process',
+  'Change the version',
+  'Choose a file',
+  'No file chosen',
+  'Current steps',
+  'Waiting steps',
+  'No timeline entries',
 ]
 
 function renderPanel(node: React.ReactElement) {

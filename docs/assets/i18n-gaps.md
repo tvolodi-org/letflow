@@ -257,17 +257,35 @@ The English wording the code carried is gone from all of them; the walk that pro
   `Тапсырма орындалды`, `Қызмет тапсырмасы орындалды`, `Скрипт тапсырмасы орындалды`, `Тіркеме қосылды`,
   `Тіркеме жойылды`, `Таймер іске қосылды`, `Орындау қатесі`, `Анықтама жарияланды`, `Нұсқа қайтарылды`;
 - the timeline: `Уақыт шкаласы жүктелуде…`, `Уақыт шкаласында жазба жоқ.`, `Толығырақ жүктеу`, `Метадеректер`,
-  `Түйін {id}`, `Тапсырма {id}`, `жаңа`, `уақыт белгісіз`;
+  `Қадам {id}`, `Тапсырма {id}`, `жаңа`, `уақыт белгісіз`;
 - the history scrubber: `{m} оқиғаның {n}-сі`, `Нақты уақытта`, `Ағымдағы оқиғаларға оралу`;
-- the attachments: `Сақтау орны туралы мәлімет жүктелуде…`, `Файл атауы`, `Көлемі`, `Жүктеген`, `Жүктелген уақыты`,
-  `Көру`, `Жою`, `Жоюды растау?`, `Тіркемелер жоқ.`;
+- the attachments: `Сақтау орны туралы мәлімет жүктелуде…`, `Файл таңдау`, `Файл таңдалмаған`, `Файл атауы`, `Көлемі`,
+  `Жүктеген`, `Жүктелген уақыты`, `Көру`, `Жою`, `Жоюды растау?`, `Тіркемелер жоқ.`;
 - the dependencies: `Автоматты таңдалды`, `Нақты тапсырылды`, `Ата-баба процесінен мұраланды`,
   `Қайта байланыстырумен өзгертілді`, `Қызмет`, `Модуль`, `Айнымалылар схемасы`, `Тәуелділік`, `Түр`, `Нұсқа`,
   `Қалай таңдалды`, `Тіркемелер жоқ.`;
-- the two dialogs: `Процесті болдырмау?`, `Процесс ID:`, `Болдырмауды растау`, `Мақсатты нұсқа`,
-  `Қайта байланыстыруды растау`, `Тәуелділікті қайта байланыстыру мүмкін болмады.`;
+- the two dialogs: `Процесті болдырмау?`, `Процесс ID:`, `Процесті тоқтату`, `Мақсатты нұсқа`,
+  `Нұсқаны өзгерту`, `Нұсқаны өзгерту: {ref}`, `Тәуелділікті қайта байланыстыру мүмкін болмады.`;
 - the release check of the designer: `Барлық ережелер қайта тексерілуде…`, `Жариялау тоқталды`, `мәселе`;
 - the sentence of the asset card: `assets.error.asset_in_register` — `Актив әлі есепте тұр. Алдымен «Есептен шығару» құжатын өткізіңіз немесе оны есепке қойған құжатты сторнолаңыз, содан кейін карточканы шығарыңыз.`
+
+**The words of the one look at the screens (1 Jan 2027), the same section.** The list of that look is in
+`docs/design-gui-audit-tasks.md` ("After the one look at the screens of T-5459"). The words that came out of it:
+- the red button of the page and the red button of the dialog say what they do: `Процесті тоқтату`
+  (`instanceDetailMessages` `cancel`, `instancePanelsMessages` `instances.cancel.confirm`); the name of the
+  process in the dialog stands in quotes: `«{name}» процесі тоқтатылды.`;
+- one word for a step: `Ағымдағы қадамдар` (`rowActiveNodes`), `Қадам` (`colNode`), `Қадам {id}`
+  (`instances.timeline.node`), `Күтіп жүрген қадамдар` (`processDiagram.waiting.title`);
+- the attachments have their own button and their own word for the file: `Файл таңдау`, `Файл таңдалмаған`;
+- the dialog of the version names the version: `Нұсқаны өзгерту: {ref}`, and its button `Нұсқаны өзгерту`.
+
+**The sentence of the check itself comes from the server and stays English.** The release check shows the
+violations of the semantic validation of the server; every one of them carries a code
+(`:undeclared_variable_reference`, `:incompatible_comparison_operand_types`,
+`:required_output_without_variable_schema`, `:variable_never_collected`) and the English sentence the server
+writes (`lib/letflow/definitions/semantic_validation.ex`). The sentence the designer saw ("The step … has no
+assignee.") is not one of them: the server writes no such sentence and sends no code for it, so there is
+nothing to translate on the screen. It stays as it is until the server sends a code.
 
 ## Kazakh machine drafts added by T-5107 (the Groups screen, GUI audit F31)
 

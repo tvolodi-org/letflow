@@ -460,7 +460,7 @@ const UI: Record<string, Triple> = {
   'processDiagram.replay.partial': ["Steps before {time} were not recorded.", "Шаги до {time} не записаны.", "{time} дейінгі қадамдар жазылмаған."],
   'processDiagram.replay.incomplete': ["Not all recorded steps could be loaded; the replay shows the steps read so far.", "Не все записанные шаги удалось загрузить; повтор показывает уже прочитанные шаги.", "Жазылған қадамдардың бәрі жүктелмеді; қайталау оқылған қадамдарды көрсетеді."],
   'processDiagram.replay.loadError': ["The recorded steps could not be loaded.", "Не удалось загрузить записанные шаги.", "Жазылған қадамдарды жүктеу мүмкін болмады."],
-  'processDiagram.waiting.title': ["Waiting since", "Ожидает с", "Күтуде"],
+  'processDiagram.waiting.title': ["Waiting steps", "Ожидающие шаги", "Күтіп жүрген қадамдар"],
   'processDiagram.waiting.loadError': ["The recorded steps could not be loaded, so the waiting steps cannot be shown.", "Не удалось загрузить записанные шаги, поэтому ожидающие шаги не показаны.", "Жазылған қадамдарды жүктеу мүмкін болмады, сондықтан күтіп тұрған қадамдар көрсетілмейді."],
   'processDiagram.waiting.truncated': ["There are too many recorded steps to read, so the waiting steps cannot be shown.", "Записанных шагов слишком много, поэтому ожидающие шаги не показаны.", "Жазылған қадамдар тым көп, сондықтан күтіп тұрған қадамдар көрсетілмейді."],
   'processDiagram.waiting.none': ["No steps were recorded for this process, so waiting steps cannot be shown.", "Для этого процесса шаги не записаны, поэтому ожидающие шаги не показаны.", "Бұл процесс үшін қадамдар жазылмаған, сондықтан күтіп тұрған қадамдар көрсетілмейді."],

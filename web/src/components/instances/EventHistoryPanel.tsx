@@ -137,65 +137,70 @@ export function EventHistoryPanel({ instanceId }: EventHistoryPanelProps) {
               <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginBottom: '.45rem' }}>
                 {t('instances.history.showing', { count: events.length })}
               </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '.85rem' }}>
-                <thead>
-                  <tr style={{ background: 'var(--color-neutral-100)', textAlign: 'left' }}>
-                    <th style={{ padding: '.5rem .75rem' }}>#</th>
-                    <th style={{ padding: '.5rem .75rem' }}>{t('instances.history.col.type')}</th>
-                    <th style={{ padding: '.5rem .75rem' }}>{t('instances.history.col.actor')}</th>
-                    <th style={{ padding: '.5rem .75rem' }}>{t('instances.history.col.time')}</th>
-                    <th style={{ padding: '.5rem .75rem' }}>{t('instances.history.col.payload')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {events.map((event) => {
-                    const resolvedActorName = actorNameByEventId.get(event.event_id) ?? null
-                    const actorFallback = typeof event.actor_id === 'string' && event.actor_id
-                      ? event.actor_id.slice(0, 8)
-                      : t('instances.history.actor.system')
-                    const isRebindEvent = event.event_type === 'INSTANCE_PINS_REBOUND'
-                    // The event stands in words; its code stands beside it in small mono, for the support.
-                    // An event the catalogue has no word for shows its code alone.
-                    const word = eventWord(event.event_type)
+              {/* The table scrolls inside its own frame: on a phone the page itself never scrolls
+                  sideways (the design of 1 Jan 2027). The table keeps a width of its own, so its
+                  columns are not squeezed into one letter. */}
+              <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
+                <table style={{ width: '100%', minWidth: '640px', borderCollapse: 'collapse', fontSize: '.85rem' }}>
+                  <thead>
+                    <tr style={{ background: 'var(--color-neutral-100)', textAlign: 'left' }}>
+                      <th style={{ padding: '.5rem .75rem' }}>#</th>
+                      <th style={{ padding: '.5rem .75rem' }}>{t('instances.history.col.type')}</th>
+                      <th style={{ padding: '.5rem .75rem' }}>{t('instances.history.col.actor')}</th>
+                      <th style={{ padding: '.5rem .75rem' }}>{t('instances.history.col.time')}</th>
+                      <th style={{ padding: '.5rem .75rem' }}>{t('instances.history.col.payload')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {events.map((event) => {
+                      const resolvedActorName = actorNameByEventId.get(event.event_id) ?? null
+                      const actorFallback = typeof event.actor_id === 'string' && event.actor_id
+                        ? event.actor_id.slice(0, 8)
+                        : t('instances.history.actor.system')
+                      const isRebindEvent = event.event_type === 'INSTANCE_PINS_REBOUND'
+                      // The event stands in words; its code stands beside it in small mono, for the support.
+                      // An event the catalogue has no word for shows its code alone.
+                      const word = eventWord(event.event_type)
 
-                    return (
-                      <tr key={event.event_id} style={{ borderBottom: '1px solid var(--border-default)', verticalAlign: 'top' }}>
-                        <td style={{ padding: '.5rem .75rem', color: 'var(--color-neutral-500)', fontFamily: 'monospace' }}>
-                          {event.sequence_number}
-                        </td>
-                        <td style={{ padding: '.5rem .75rem' }}>
-                          {word ? (
-                            <span>
-                              <span>{word}</span>{' '}
-                              <code style={{ fontFamily: 'monospace', fontSize: '.75rem', color: 'var(--text-secondary)' }}>
-                                {event.event_type}
-                              </code>
-                            </span>
-                          ) : (
-                            <code style={{ fontFamily: 'monospace', fontSize: '.8rem' }}>{event.event_type}</code>
-                          )}
-                        </td>
-                        <td style={{ padding: '.5rem .75rem', color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '.8rem' }}>
-                          {resolvedActorName ?? actorFallback}
-                        </td>
-                        <td style={{ padding: '.5rem .75rem', color: 'var(--text-secondary)' }}>
-                          {formatDateTime(event.created_at)}
-                        </td>
-                        <td style={{ padding: '.5rem .75rem', minWidth: '180px' }}>
-                          {isRebindEvent ? (
-                            <RebindEventDetails
-                              payload={event.payload ?? {}}
-                              resolvedActorName={resolvedActorName}
-                            />
-                          ) : (
-                            <EventJsonExpandable payload={event.payload ?? {}} />
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+                      return (
+                        <tr key={event.event_id} style={{ borderBottom: '1px solid var(--border-default)', verticalAlign: 'top' }}>
+                          <td style={{ padding: '.5rem .75rem', color: 'var(--color-neutral-500)', fontFamily: 'monospace' }}>
+                            {event.sequence_number}
+                          </td>
+                          <td style={{ padding: '.5rem .75rem' }}>
+                            {word ? (
+                              <span>
+                                <span>{word}</span>{' '}
+                                <code style={{ fontFamily: 'monospace', fontSize: '.75rem', color: 'var(--text-secondary)' }}>
+                                  {event.event_type}
+                                </code>
+                              </span>
+                            ) : (
+                              <code style={{ fontFamily: 'monospace', fontSize: '.8rem' }}>{event.event_type}</code>
+                            )}
+                          </td>
+                          <td style={{ padding: '.5rem .75rem', color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '.8rem' }}>
+                            {resolvedActorName ?? actorFallback}
+                          </td>
+                          <td style={{ padding: '.5rem .75rem', color: 'var(--text-secondary)' }}>
+                            {formatDateTime(event.created_at)}
+                          </td>
+                          <td style={{ padding: '.5rem .75rem', minWidth: '180px' }}>
+                            {isRebindEvent ? (
+                              <RebindEventDetails
+                                payload={event.payload ?? {}}
+                                resolvedActorName={resolvedActorName}
+                              />
+                            ) : (
+                              <EventJsonExpandable payload={event.payload ?? {}} />
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </>
           ) : (
             <p style={{ color: 'var(--text-secondary)', margin: 0 }}>{t('instances.history.empty')}</p>

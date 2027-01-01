@@ -53,6 +53,17 @@ function classifyUploadError(error: ApiError, fallback: string): UploadErrorStat
   return { kind: 'other', message: fallback }
 }
 
+/** The two numbers of the storage line are shown only when both of them are known: "Used — of —"
+ *  says nothing (the design of 1 Jan 2027). */
+function storageNumbersKnown(usage: { used_bytes: number; allowance_bytes: number }): boolean {
+  return (
+    Number.isFinite(usage.used_bytes) &&
+    usage.used_bytes >= 0 &&
+    Number.isFinite(usage.allowance_bytes) &&
+    usage.allowance_bytes >= 0
+  )
+}
+
 function formatByteSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '—'
   if (bytes < 1024) return `${bytes} B`
@@ -77,6 +88,9 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [description, setDescription] = useState('')
   const [uploadError, setUploadError] = useState<UploadErrorState | null>(null)
+  // The name of the file that is chosen: the panel says it beside its own button (the native field
+  // of the browser says it in the language of the browser).
+  const [chosenFileName, setChosenFileName] = useState<string | null>(null)
   // REQ-392 §4.2 -- in-row two-click confirm, keyed by attachment id. Only
   // one row's confirm affordance is ever shown at a time.
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
@@ -104,6 +118,7 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
         toast.success(t('instances.attachments.uploaded'))
         setDescription('')
         setUploadError(null)
+        setChosenFileName(null)
         if (fileInputRef.current) fileInputRef.current.value = ''
       },
       onError: (error: ApiError) => {
@@ -199,7 +214,7 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
           ? t('instances.attachments.storage.loading')
           : storageUsageQuery.isError
             ? t('instances.attachments.storage.failed')
-            : storageUsageQuery.data
+            : storageUsageQuery.data && storageNumbersKnown(storageUsageQuery.data)
               ? t('instances.attachments.storage.used', {
                   used: formatByteSize(storageUsageQuery.data.used_bytes),
                   allowance: formatByteSize(storageUsageQuery.data.allowance_bytes),
@@ -208,10 +223,41 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
       </div>
 
       <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', alignItems: 'end', marginBottom: '.85rem' }}>
-        <label style={{ display: 'grid', gap: '.2rem', fontSize: '.82rem', color: 'var(--color-neutral-700)' }}>
-          {t('instances.attachments.file')}
-          <input ref={fileInputRef} type="file" data-testid="attachment-file-input" />
-        </label>
+        <div style={{ display: 'grid', gap: '.2rem', fontSize: '.82rem', color: 'var(--color-neutral-700)' }}>
+          <span>{t('instances.attachments.file')}</span>
+          <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            {/* The native field of the browser speaks the language of the browser ("Browse… No file
+                selected."), so the panel has its own button. The native field stays for the keyboard
+                and the screen reader: it is the only way to open the file dialog without a mouse. */}
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="attachment-choose-file"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {t('instances.attachments.chooseFile')}
+            </Button>
+            <span data-testid="attachment-file-name" style={{ color: 'var(--text-secondary)' }}>
+              {chosenFileName ?? t('instances.attachments.noFileChosen')}
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              data-testid="attachment-file-input"
+              aria-label={t('instances.attachments.file')}
+              onChange={(event) => setChosenFileName(event.target.files?.[0]?.name ?? null)}
+              style={{
+                position: 'absolute',
+                width: 1,
+                height: 1,
+                padding: 0,
+                border: 0,
+                opacity: 0,
+                overflow: 'hidden',
+              }}
+            />
+          </div>
+        </div>
         <label style={{ display: 'grid', gap: '.2rem', fontSize: '.82rem', color: 'var(--color-neutral-700)' }}>
           {t('instances.attachments.description')}
           <input

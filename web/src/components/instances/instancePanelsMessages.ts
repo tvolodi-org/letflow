@@ -114,7 +114,7 @@ const UI: Record<string, Triple> = {
 
   // --- the timeline ---
   'instances.timeline.loading': ['Loading timeline…', 'Загрузка хронологии…', 'Уақыт шкаласы жүктелуде…'],
-  'instances.timeline.empty': ['No timeline entries found.', 'Записей хронологии нет.', 'Уақыт шкаласында жазба жоқ.'],
+  'instances.timeline.empty': ['No timeline entries', 'Записей хронологии нет.', 'Уақыт шкаласында жазба жоқ.'],
   'instances.timeline.loaded': [
     'Loaded {count, plural, one {# entry} other {# entries}}',
     'Загружено {count, plural, one {# запись} few {# записи} many {# записей} other {# записи}}',
@@ -125,7 +125,7 @@ const UI: Record<string, Triple> = {
   'instances.timeline.metadata': ['Metadata', 'Метаданные', 'Метадеректер'],
   'instances.timeline.sequence': ['Sequence {n}', 'Номер {n}', '№ {n}'],
   'instances.timeline.actor.system': ['system', 'система', 'жүйе'],
-  'instances.timeline.node': ['Node {id}', 'Узел {id}', 'Түйін {id}'],
+  'instances.timeline.node': ['Step {id}', 'Шаг {id}', 'Қадам {id}'],
   'instances.timeline.task': ['Task {id}', 'Задача {id}', 'Тапсырма {id}'],
   'instances.timeline.relative.unknown': ['unknown time', 'время неизвестно', 'уақыт белгісіз'],
   'instances.timeline.relative.now': ['just now', 'только что', 'жаңа'],
@@ -173,6 +173,10 @@ const UI: Record<string, Triple> = {
     '{allowance} ішінен {used} пайдаланылды',
   ],
   'instances.attachments.file': ['File', 'Файл', 'Файл'],
+  // The native file field of the browser speaks the language of the browser ("Browse… No file selected."),
+  // so the panel has its own button and its own word for the file that is chosen.
+  'instances.attachments.chooseFile': ['Choose a file', 'Выбрать файл', 'Файл таңдау'],
+  'instances.attachments.noFileChosen': ['No file chosen', 'Файл не выбран', 'Файл таңдалмаған'],
   'instances.attachments.description': ['Description (optional)', 'Описание (необязательно)', 'Сипаттама (міндетті емес)'],
   'instances.attachments.uploaded': ['Attachment uploaded.', 'Вложение загружено.', 'Тіркеме жүктелді.'],
   'instances.attachments.uploadFailed': [
@@ -232,18 +236,21 @@ const UI: Record<string, Triple> = {
 
   // --- the dialog "Cancel" ---
   'instances.cancel.title': ['Cancel the process?', 'Отменить процесс?', 'Процесті болдырмау?'],
+  // The name of the process stands in quotes: it is the name of a business document, not a code.
   'instances.cancel.body': [
-    'This will cancel the process {name}. The running tasks and timers will be stopped. This action cannot be undone.',
-    'Процесс {name} будет отменён. Выполняющиеся задачи и таймеры будут остановлены. Отменить это действие нельзя.',
-    '{name} процесі тоқтатылды. Орындалудағы тапсырмалар мен таймерлер тоқтайды. Бұл әрекетті қайтарып болмайды.',
+    'The process "{name}" will be cancelled. The running tasks and timers will be stopped. This action cannot be undone.',
+    'Процесс «{name}» будет отменён. Выполняющиеся задачи и таймеры будут остановлены. Отменить это действие нельзя.',
+    '«{name}» процесі тоқтатылды. Орындалудағы тапсырмалар мен таймерлер тоқтайды. Бұл әрекетті қайтарып болмайды.',
   ],
   'instances.cancel.processId': ['Process ID:', 'ID процесса:', 'Процесс ID:'],
   'instances.cancel.reason': ['Reason (optional)', 'Причина (необязательно)', 'Себебі (міндетті емес)'],
-  'instances.cancel.confirm': ['Confirm the cancellation', 'Подтвердить отмену', 'Болдырмауды растау'],
+  // The red button says what it does (the design of 1 Jan 2027): "Отмена" means "close without doing".
+  'instances.cancel.confirm': ['Cancel the process', 'Отменить процесс', 'Процесті тоқтату'],
   'instances.cancel.cancelling': ['Cancelling…', 'Отмена…', 'Болдырмалуда…'],
 
   // --- the dialog "Rebind" ---
-  'instances.rebind.title': ['Rebind {ref}', 'Перепривязать {ref}', '{ref} қайта байланыстыру'],
+  // The dialog changes the version of the dependency; its title names it (the design of 1 Jan 2027).
+  'instances.rebind.title': ['Change the version: {ref}', 'Сменить версию: {ref}', 'Нұсқаны өзгерту: {ref}'],
   'instances.rebind.currentVersion': [
     'Current version: {version}',
     'Текущая версия: {version}',
@@ -251,7 +258,7 @@ const UI: Record<string, Triple> = {
   ],
   'instances.rebind.targetVersion': ['Target version', 'Целевая версия', 'Мақсатты нұсқа'],
   'instances.rebind.reason': ['Reason (required)', 'Причина (обязательно)', 'Себебі (міндетті)'],
-  'instances.rebind.confirm': ['Confirm the rebind', 'Подтвердить перепривязку', 'Қайта байланыстыруды растау'],
+  'instances.rebind.confirm': ['Change the version', 'Сменить версию', 'Нұсқаны өзгерту'],
   'instances.rebind.rebinding': ['Rebinding…', 'Перепривязка…', 'Қайта байланыстырылуда…'],
   'instances.rebind.failed': [
     'Failed to rebind the dependency.',
