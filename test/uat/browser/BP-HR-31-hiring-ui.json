@@ -541,7 +541,7 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "hiring",
-          "order_date": "${previous_month_year}-01-01",
+          "order_date": "${run_year}-01-01",
           "basis": "UAT: приказ о приёме ${run_id}",
           "employees": [
             "${sheet_card_id}"

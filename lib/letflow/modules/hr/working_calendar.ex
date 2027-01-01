@@ -95,9 +95,9 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   alias Letflow.CountryPack.WorkingCalendar, as: Country
   alias Letflow.Entities.Record.Latest
   alias Letflow.Identity
-  alias Letflow.Identity.TenantTimezone
   alias Letflow.Instances
   alias Letflow.Modules.Hr.Settings
+  alias Letflow.Modules.Hr.TenantDay
   alias Letflow.Modules.Hr.WorkingCalendar.Day
   alias Letflow.Modules.Hr.WorkingCalendar.Year
   alias Letflow.Repo
@@ -174,17 +174,8 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
     end)
   end
 
-  # The day of the tenant: the server's date in the tenant's own zone. A tenant whose zone is not
-  # known reads the UTC day (the day of the server).
-  defp today(prefix) do
-    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
-         {:ok, tenant} <- Identity.get_tenant(tenant_id),
-         {:ok, date} <- TenantTimezone.today(TenantTimezone.of(tenant)) do
-      Date.to_iso8601(date)
-    else
-      _ -> Date.to_iso8601(Date.utc_today())
-    end
-  end
+  # The day of the tenant (`TenantDay`).
+  defp today(prefix), do: Date.to_iso8601(TenantDay.today(prefix))
 
   @doc "One day of the calendar of this tenant: `{:ok, day}` or `{:error, :not_found}` (INV-5)."
   @spec read(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
