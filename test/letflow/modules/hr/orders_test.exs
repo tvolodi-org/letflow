@@ -712,7 +712,12 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     day = Date.to_iso8601(Letflow.OtherDayZone.set!(a.tenant_id))
     refute day == Date.to_iso8601(Date.utc_today())
 
-    conn = hr_call(a, :post, "/orders/#{id}/cancel", o, %{"reason" => "Entered in error", "basis" => "Memo 5"})
+    conn =
+      hr_call(a, :post, "/orders/#{id}/cancel", o, %{
+        "reason" => "Entered in error",
+        "basis" => "Memo 5"
+      })
+
     assert conn.status == 201, conn.resp_body
     assert body_of(conn)["order_date"] == day
   end
