@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -215,6 +215,14 @@ function renderEveryPanel() {
   return seen
 }
 
+/** The table of the event history: the filter of the panel carries the same words as its rows
+ *  (T-5459), so the word of an event is read in the table and not in the whole page. */
+function historyTable(): HTMLElement {
+  const section = screen.getByTestId('event-history-filter-bar').closest('section')
+  if (!section) throw new Error('the filter of the event history is not in a section')
+  return within(section as HTMLElement).getByRole('table')
+}
+
 beforeEach(() => {
   useUiLocaleStore.getState().setLocaleTransient('en')
 })
@@ -243,18 +251,22 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
     useUiLocaleStore.getState().setLocaleTransient('ru')
     renderEveryPanel()
 
-    expect(screen.getByText('Процесс запущен')).toBeInTheDocument()
+    // The filter of the event history names the events in the same words as the rows below it
+    // (T-5459), so the word of an event of the history is read in the table of the history.
+    const history = within(historyTable())
+    expect(history.getByText('Процесс запущен')).toBeInTheDocument()
+    expect(history.getByText('Задача выполнена')).toBeInTheDocument()
     expect(screen.getByText('Шаг начат')).toBeInTheDocument()
-    expect(screen.getByText('Задача выполнена')).toBeInTheDocument()
   })
 
   it('shows the Kazakh words of the panels', () => {
     useUiLocaleStore.getState().setLocaleTransient('kk')
     renderEveryPanel()
 
-    expect(screen.getByText('Процесс іске қосылды')).toBeInTheDocument()
+    const history = within(historyTable())
+    expect(history.getByText('Процесс іске қосылды')).toBeInTheDocument()
+    expect(history.getByText('Тапсырма орындалды')).toBeInTheDocument()
     expect(screen.getByText('Қадам басталды')).toBeInTheDocument()
-    expect(screen.getByText('Тапсырма орындалды')).toBeInTheDocument()
   })
 
   it('shows the count of the problems of the release check in the plural form of the language', () => {

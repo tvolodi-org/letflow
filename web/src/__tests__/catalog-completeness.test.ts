@@ -432,6 +432,13 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
     'loanword, same spelling in Kazakh (the module is called модуль in Kazakh too)',
   'instancePanels:instances.attachments.file':
     'loanword, same spelling in Kazakh (the file is called файл in Kazakh too)',
+  // T-5459: the fact the server's sentence carries, named under the row of the event.
+  'instancePanels:instances.timeline.detail.file':
+    'loanword, same spelling in Kazakh (the file is called файл in Kazakh too)',
+  'instancePanels:instances.timeline.detail.timer':
+    'loanword, same spelling in Kazakh (the timer is called таймер in Kazakh too)',
+  'instancePanels:instances.timeline.detail.process':
+    'loanword, same spelling in Kazakh (a process is called процесс in Kazakh too)',
   // T-5435: the label of the task detail names the process (the word of the list of the running
   // processes, which is bless above): the Kazakh word for a process is the Russian one, written the same.
   'reference:instanceLabel': 'loanword, same spelling in Kazakh (a process is called процесс in Kazakh too)',

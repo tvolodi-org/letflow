@@ -1,4 +1,5 @@
-# T-1725 (BA, batch 11 item 5 of docs/uat/ba-decisions/T-1707.md): the "Waiting since" block on the page of one running instance (T-1705, REQ-812, commit b5f2530ec, PR #4248).
+# T-1725 (BA, batch 11 item 5 of docs/uat/ba-decisions/T-1707.md): the "Waiting steps" block on the page of one running instance (T-1705, REQ-812, commit b5f2530ec, PR #4248).
+# T-5459 renamed the heading of the block ("Waiting since" -> "Waiting steps", ru "Ожидающие шаги", kk "Күтіп жүрген қадамдар"); the row texts ("Since <time>" and the elapsed text) did not change and stay.
 # Sources: docs/requirements.yaml REQ-812 W1 (shown only while the instance is running), W3 and W4 (time of the row = the recorded entry time of the waiting step; elapsed in whole hours and minutes, "under 1 min" below a minute),
 # W5 (elapsed text moves at least every 60 seconds with no new request), W6 (states), W8 (en, ru, kk), W9 (a section with a heading, a list, a time element); web/src/components/instances/InstanceWaitingSince.tsx
 # (title, "Since <time>", "waiting <elapsed>", "No recorded step is waiting."); web/src/i18n/processDiagramMessages.ts (every text below is quoted from its en, ru, kk entries "processDiagram.waiting.*");
@@ -19,7 +20,7 @@ tags: [definitions, process-designer, instance, waiting-since, node-entered, acc
 
 description: >
   SwiftRoute's ops manager, an ordinary worker, opens the page of the running instance I-new, which waits at "Approve". Under the line
-  "Active tokens" in the definition section she finds a block titled "Waiting since" with one row: "Approve", "Since <date and time>"
+  "Active tokens" in the definition section she finds a block titled "Waiting steps" with one row: "Approve", "Since <date and time>"
   and "waiting <h> h <m> min". The time is the same as the time of the step "Approve" in the Replay of the same instance, and the
   elapsed time agrees with her own clock to within a minute. A minute later the elapsed text has moved on without the page being
   reloaded. On the finished instance I-done the block is absent. The block is read in Russian and Kazakh. The administrator of
@@ -33,9 +34,9 @@ preconditions:
   - description: SwiftRoute has the setup-prepared instances I-new (running, waiting at "Approve") and I-done (finished) of scenario definitions-12, both started after the step recording reached QA
     check: system_seeded
     detail: Setup-prepared by the operator; this scenario starts nothing. If I-new is missing, report BLOCKED for the scenario and say so; if only I-done is missing, step 5 is BLOCKED.
-  - description: The "Waiting since" block is deployed on QA (commit b5f2530ec, PR #4248)
+  - description: The "Waiting steps" block is deployed on QA (commit b5f2530ec, PR #4248)
     check: custom
-    detail: If the page of a running instance has no block titled "Waiting since", report BLOCKED, not PASS.
+    detail: If the page of a running instance has no block titled "Waiting steps", report BLOCKED, not PASS.
   - description: The worker's own clock (the reader's clock) is correct to within one minute
     check: custom
     detail: Needed for the elapsed comparison in steps 2 and 3. The exact entry time cannot be fixed by the seed; see the GAP sidecar.
@@ -67,7 +68,7 @@ steps:
   - step: 5
     actor: worker
     action: >
-      The worker opens the page of the finished instance I-done and looks for the block "Waiting since" in the definition section.
+      The worker opens the page of the finished instance I-done and looks for the block "Waiting steps" in the definition section.
     via: ui
   - step: 6
     actor: worker
@@ -83,11 +84,11 @@ steps:
 
 expected_outcomes:
   - id: EO-001
-    description: The page of a running instance shows a "Waiting since" block with one row for the step that waits.
+    description: The page of a running instance shows a "Waiting steps" block with one row for the step that waits.
     verification:
       method: gui_screen
       detail: >
-        Step 1 shows, directly below the line "Active tokens", a section with the heading "Waiting since" and a list of exactly one row: the step name "Approve", the text "Since <date and time with seconds>"
+        Step 1 shows, directly below the line "Active tokens", a section with the heading "Waiting steps" and a list of exactly one row: the step name "Approve", the text "Since <date and time with seconds>"
         and the text "waiting <elapsed>". The list holds no row for "Start" or "Prepare" (they are left) and none for the end (not reached). No banner is shown (the steps are recorded).
       evidence: Screenshot of step 1.
     on_fail:
@@ -123,7 +124,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 4: the accessibility tree shows a region named "Waiting since", a list with one item, and a time element whose datetime value is the same moment as the "Since" time; the elapsed text is not hidden from
+        Step 4: the accessibility tree shows a region named "Waiting steps", a list with one item, and a time element whose datetime value is the same moment as the "Since" time; the elapsed text is not hidden from
         assistive technology and is not a live region. The block can be reached with the Tab and arrow keys without a pointer.
       evidence: Accessibility tree or inspector excerpt.
     on_fail:
@@ -134,7 +135,7 @@ expected_outcomes:
     description: A finished instance shows no waiting block.
     verification:
       method: gui_screen
-      detail: Step 5 shows the page of I-done with no section titled "Waiting since" and no text "No recorded step is waiting." in its place.
+      detail: Step 5 shows the page of I-done with no section titled "Waiting steps" and no text "No recorded step is waiting." in its place.
       evidence: Screenshot of step 5.
     on_fail:
       severity: MAJOR
@@ -145,7 +146,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 6 shows in Russian "Ожидает с", "С <время>" and "ожидает <n> ч <m> мин" (or "<m> мин", or "меньше 1 мин"); in Kazakh "Күтуде", "<уақыт> бастап" and "күтуде: <n> сағ <m> мин" (or "<m> минут", or "1 минуттан аз").
+        Step 6 shows in Russian "Ожидающие шаги", "С <время>" and "ожидает <n> ч <m> мин" (or "<m> мин", or "меньше 1 мин"); in Kazakh "Күтіп жүрген қадамдар", "<уақыт> бастап" and "күтуде: <n> сағ <m> мин" (or "<m> минут", or "1 минуттан аз").
         No text of the block is English and no message key is shown. A wording remark on the Kazakh text is a MINOR note.
       evidence: Screenshots in the two languages.
     on_fail:
@@ -156,7 +157,7 @@ expected_outcomes:
     description: Another company's administrator gets "not found" for the instance and sees nothing of the block.
     verification:
       method: gui_screen
-      detail: Step 7 shows the application's "not found" page or a not-found message, with no heading "Waiting since", no step name and no time of SwiftRoute's instance.
+      detail: Step 7 shows the application's "not found" page or a not-found message, with no heading "Waiting steps", no step name and no time of SwiftRoute's instance.
       evidence: Screenshot of step 7.
     on_fail:
       severity: BLOCKER

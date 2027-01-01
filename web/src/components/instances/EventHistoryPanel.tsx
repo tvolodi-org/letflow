@@ -111,7 +111,12 @@ export function EventHistoryPanel({ instanceId }: EventHistoryPanelProps) {
             value={draftEventType}
             onChange={setDraftEventType}
             placeholder={t('instances.history.filter.all')}
-            options={eventTypeOptions.map((eventType) => ({ value: eventType, label: eventType }))}
+            options={eventTypeOptions.map((eventType) => ({
+              value: eventType,
+              // The filter names the event in the language of the screen, as the rows below do; the
+              // code of the event stays the value of the option (the query sends the code).
+              label: eventWord(eventType) ?? eventType,
+            }))}
             width="m"
           />
 

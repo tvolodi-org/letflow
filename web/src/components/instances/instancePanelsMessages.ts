@@ -128,6 +128,12 @@ const UI: Record<string, Triple> = {
   'instances.timeline.node': ['Step {id}', 'Шаг {id}', 'Қадам {id}'],
   'instances.timeline.task': ['Task {id}', 'Задача {id}', 'Тапсырма {id}'],
   'instances.timeline.relative.unknown': ['unknown time', 'время неизвестно', 'уақыт белгісіз'],
+  // The fact the server's English sentence carries, named in the language of the screen (T-5459).
+  'instances.timeline.detail.file': ['File: {value}', 'Файл: {value}', 'Файл: {value}'],
+  'instances.timeline.detail.error': ['Error: {value}', 'Ошибка: {value}', 'Қате: {value}'],
+  'instances.timeline.detail.timer': ['Timer {value}', 'Таймер {value}', 'Таймер {value}'],
+  'instances.timeline.detail.process': ['Process {value}', 'Процесс {value}', 'Процесс {value}'],
+  'instances.timeline.detail.unknown': ['unknown', 'неизвестно', 'белгісіз'],
   'instances.timeline.relative.now': ['just now', 'только что', 'жаңа'],
   'instances.timeline.relative.minutes': [
     '{count, plural, one {# minute ago} other {# minutes ago}}',
@@ -235,7 +241,9 @@ const UI: Record<string, Triple> = {
   ],
 
   // --- the dialog "Cancel" ---
-  'instances.cancel.title': ['Cancel the process?', 'Отменить процесс?', 'Процесті болдырмау?'],
+  // The title says what the red button of the dialog and of the page says (T-5459): "болдырмау"
+  // was a different verb from "тоқтату" in the same dialog.
+  'instances.cancel.title': ['Cancel the process?', 'Отменить процесс?', 'Процесті тоқтату?'],
   // The name of the process stands in quotes: it is the name of a business document, not a code.
   'instances.cancel.body': [
     'The process "{name}" will be cancelled. The running tasks and timers will be stopped. This action cannot be undone.',
@@ -246,7 +254,7 @@ const UI: Record<string, Triple> = {
   'instances.cancel.reason': ['Reason (optional)', 'Причина (необязательно)', 'Себебі (міндетті емес)'],
   // The red button says what it does (the design of 1 Jan 2027): "Отмена" means "close without doing".
   'instances.cancel.confirm': ['Cancel the process', 'Отменить процесс', 'Процесті тоқтату'],
-  'instances.cancel.cancelling': ['Cancelling…', 'Отмена…', 'Болдырмалуда…'],
+  'instances.cancel.cancelling': ['Cancelling…', 'Отмена…', 'Тоқтатылуда…'],
 
   // --- the dialog "Rebind" ---
   // The dialog changes the version of the dependency; its title names it (the design of 1 Jan 2027).

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   getTimelineActorDisplayName,
+  getTimelineDetail,
   getTimelineSecondaryContext,
   mergeTimelineItems,
 } from './timelineUtils'
@@ -58,6 +59,78 @@ describe('timelineUtils', () => {
   it('renders empty secondary context when node and task are missing', () => {
     const entry = makeEntry({ task_id: null, node_id: null })
     expect(getTimelineSecondaryContext(entry)).toBe('')
+  })
+
+  it('reads the fact of the event out of the sentence of the server (T-5459)', () => {
+    // The word of the event is in the catalogue; the FACT the server's sentence carries is read
+    // from the sentence itself, so the screen shows the name of the file in the language of the
+    // screen and never the English sentence.
+    const attached = makeEntry({
+      event_type: 'ATTACHMENT_ATTACHED',
+      description: 'delivery-note-hamburg-signed.pdf attached by Alice Kim',
+    })
+    expect(getTimelineDetail(attached, 'en')).toEqual({
+      labelKey: 'instances.timeline.detail.file',
+      value: 'delivery-note-hamburg-signed.pdf',
+    })
+
+    const removed = makeEntry({
+      event_type: 'ATTACHMENT_REMOVED',
+      description: 'delivery-note-hamburg-signed.pdf removed by Alice Kim',
+    })
+    expect(getTimelineDetail(removed, 'en')).toEqual({
+      labelKey: 'instances.timeline.detail.file',
+      value: 'delivery-note-hamburg-signed.pdf',
+    })
+
+    const error = makeEntry({
+      event_type: 'EXECUTION_ERROR',
+      description: 'Execution error (TIMEOUT) reported by Alice Kim',
+    })
+    expect(getTimelineDetail(error, 'en')).toEqual({
+      labelKey: 'instances.timeline.detail.error',
+      value: 'TIMEOUT',
+    })
+
+    const timer = makeEntry({
+      event_type: 'TIMER_FIRED',
+      description: 'Timer t-42 fired',
+    })
+    expect(getTimelineDetail(timer, 'en')).toEqual({
+      labelKey: 'instances.timeline.detail.timer',
+      value: 't-42',
+    })
+
+    const child = makeEntry({
+      event_type: 'SUB_PROCESS_COMPLETED',
+      description: 'Sub-process 11111111-1111-1111-1111-111111111111 completed by Alice Kim',
+    })
+    expect(getTimelineDetail(child, 'en')).toEqual({
+      labelKey: 'instances.timeline.detail.process',
+      value: '11111111-1111-1111-1111-111111111111',
+    })
+  })
+
+  it('names the error type the server does not know in the language of the screen', () => {
+    const error = makeEntry({
+      event_type: 'EXECUTION_ERROR',
+      description: 'Execution error (unknown) reported by Alice Kim',
+    })
+    expect(getTimelineDetail(error, 'en')?.value).toBe('unknown')
+    expect(getTimelineDetail(error, 'ru')?.value).toBe('неизвестно')
+    expect(getTimelineDetail(error, 'kk')?.value).toBe('белгісіз')
+  })
+
+  it('yields no fact for an event whose sentence carries none', () => {
+    // An event of another shape (a script of a tenant) and a sentence that does not match the
+    // server's shape yield no fact -- never a wrong one.
+    expect(getTimelineDetail(makeEntry(), 'en')).toBeNull()
+    expect(
+      getTimelineDetail(
+        makeEntry({ event_type: 'ATTACHMENT_ATTACHED', description: 'a sentence of another shape' }),
+        'en',
+      ),
+    ).toBeNull()
   })
 
   it('replaces items on first page and appends items on load more', () => {

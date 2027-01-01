@@ -40,6 +40,48 @@ export function mergeTimelineItems(
   return cursor ? [...currentItems, ...incomingItems] : incomingItems
 }
 
+/**
+ * The fact the server's English sentence carries (T-5459).
+ *
+ * `Letflow.Instances.render_description/3` writes one English sentence per event; the timeline
+ * shows the event in the language of the screen and the FACT the sentence carries beside it,
+ * never the English sentence itself. The shapes below are the server's own; a sentence of another
+ * shape yields nothing (the fact is then unknown), never a wrong value.
+ */
+const DETAIL_SHAPES: Record<string, { labelKey: string; shape: RegExp }> = {
+  ATTACHMENT_ATTACHED: { labelKey: 'instances.timeline.detail.file', shape: /^(.*) attached by .*$/ },
+  ATTACHMENT_REMOVED: { labelKey: 'instances.timeline.detail.file', shape: /^(.*) removed by .*$/ },
+  EXECUTION_ERROR: {
+    labelKey: 'instances.timeline.detail.error',
+    shape: /^Execution error \((.*)\) reported by .*$/,
+  },
+  TIMER_FIRED: { labelKey: 'instances.timeline.detail.timer', shape: /^Timer (.*) fired$/ },
+  SUB_PROCESS_COMPLETED: {
+    labelKey: 'instances.timeline.detail.process',
+    shape: /^Sub-process (.*) completed by .*$/,
+  },
+}
+
+/** The server's placeholder for an error type the event does not carry. */
+const UNKNOWN_ERROR_TYPE = 'unknown'
+
+/** The fact of an event, with the word that names it: null when the event carries none. */
+export function getTimelineDetail(
+  entry: TimelineEntry,
+  locale: UiLocale = getUiLocale(),
+): { labelKey: string; value: string } | null {
+  const shape = DETAIL_SHAPES[entry.event_type]
+  if (!shape) return null
+  const match = shape.shape.exec(entry.description ?? '')
+  const value = match?.[1]?.trim()
+  if (!value) return null
+  return {
+    labelKey: shape.labelKey,
+    value:
+      value === UNKNOWN_ERROR_TYPE ? textOf(locale)('instances.timeline.detail.unknown') : value,
+  }
+}
+
 export function getTimelineDotColour(eventType: string): string {
   if (eventType.startsWith('INSTANCE_')) return 'var(--color-info)'
   if (eventType.startsWith('TASK_') || eventType.startsWith('HUMAN_TASK_')) return 'var(--color-success)'

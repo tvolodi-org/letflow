@@ -2,6 +2,7 @@ import { ActorAvatar } from './ActorAvatar'
 import {
   getRelativeTime,
   getTimelineActorDisplayName,
+  getTimelineDetail,
   getTimelineDotColour,
   getTimelineSecondaryContext,
 } from '@/pages/instances/timelineUtils'
@@ -23,6 +24,9 @@ export function TimelineFeedItem({ entry }: TimelineFeedItemProps) {
   // The event stands in words; its code stands beside it in small mono, for the support. An event the
   // catalogue has no word for shows its code alone.
   const word = eventWord(entry.event_type)
+  // The fact the server's sentence carries (the name of the file, the type of the error, the id of
+  // the timer): it stands under the row in the language of the screen, the English sentence does not.
+  const detail = getTimelineDetail(entry)
 
   return (
     <article style={{ position: 'relative', display: 'flex', gap: '.75rem' }}>
@@ -61,6 +65,12 @@ export function TimelineFeedItem({ entry }: TimelineFeedItemProps) {
         <div style={{ color: 'var(--color-neutral-700)', fontSize: '.8rem', marginTop: '.22rem' }}>
           {actorDisplay} • {t('instances.timeline.sequence', { n: entry.sequence_num })}
         </div>
+
+        {detail && (
+          <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.15rem' }}>
+            {t(detail.labelKey, { value: detail.value })}
+          </div>
+        )}
 
         {secondaryContext && (
           <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '.15rem' }}>
