@@ -78,6 +78,13 @@ function nameIds(doc: AssetDocument): NameIds {
   return out
 }
 
+/** T-5604: the columns that hold a name (an item, an asset, a place, a person): their column of the
+ *  saved lines keeps 160 px and the value is cut with an ellipsis (the tooltip carries the whole text). */
+const NAME_KEYS = new Set([
+  'asset', 'assetCard', 'item', 'location', 'responsible', 'user', 'stockLocation', 'stockResponsible',
+  'targetKind', 'assetName', 'assetOrgUnit', 'assetLocation', 'materialResponsible', 'actualUser',
+])
+
 export function DocumentView({ id, onBack, cardIds }: { id: string; onBack: () => void; cardIds?: string[] }) {
   const intl = useIntl()
   const t = (m: string) => intl.formatMessage({ id: m })
@@ -173,11 +180,11 @@ export function DocumentView({ id, onBack, cardIds }: { id: string; onBack: () =
     user: (l) => ref('org_employee', l.actual_user_id),
   }
   const editorColumns: LeColumn<AssetLine>[] = op
-    ? openingLineColumns(t, false).map((c) => ({ key: c.key, colId: c.colId, label: c.label, num: c.num, grow: c.key === 'asset', view: opView[c.key]! }))
+    ? openingLineColumns(t, false).map((c) => ({ key: c.key, colId: c.colId, label: c.label, num: c.num, grow: c.key === 'asset', name: NAME_KEYS.has(c.key), view: opView[c.key]! }))
     : kc
-    ? kindChangeLineColumns(t, true).map((c) => ({ key: c.key, colId: c.colId, label: c.label, num: c.num, grow: c.key === 'item', view: kcView[c.key]! }))
+    ? kindChangeLineColumns(t, true).map((c) => ({ key: c.key, colId: c.colId, label: c.label, num: c.num, grow: c.key === 'item', name: NAME_KEYS.has(c.key), view: kcView[c.key]! }))
     : [
-        { key: 'asset', colId: 'item', label: columns[0].label, grow: true, view: (l) => name('assets_card', l.asset_id) },
+        { key: 'asset', colId: 'item', label: columns[0].label, grow: true, name: true, view: (l) => name('assets_card', l.asset_id) },
         { key: 'quantity', colId: 'qty', label: columns[1].label, num: true, view: (l) => formatQuantity(l.quantity, intl.locale) },
       ]
   const refMsg = REFERENCE_MESSAGES[uiLocale]

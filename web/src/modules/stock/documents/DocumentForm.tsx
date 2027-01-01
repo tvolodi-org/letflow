@@ -34,7 +34,7 @@ import { stockQueryKeys } from '../register/stockQueryKeys'
 import { LOCATIONS_WRITE, ORG_EMPLOYEES_WRITE, ORG_STRUCTURE_WRITE, STOCK_POST, STOCK_READ } from '../stockPermissions'
 import { documentsApi, type StockDocument } from './documents.api'
 import { useStockNegativeBalance } from './useStockNegativeBalance'
-import { LinesEditor } from './LinesEditor'
+import { LinesEditor, stockSavedLineCount } from './LinesEditor'
 import { sameLines } from './openingImport'
 import { SideGroup } from './SideGroup'
 import {
@@ -341,7 +341,7 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
             void Promise.all([qc.invalidateQueries({ queryKey: stockQueryKeys.document(tenantId, d.id) }), qc.invalidateQueries({ queryKey: stockQueryKeys.documentsAll(tenantId) })]).then(() => onDone(d))
           }} />}
       </DocBar>
-      <DocumentTabs lineCount={form.lines.length} problems={problemsByPane(errors)} />
+      <DocumentTabs lineCount={stockSavedLineCount(form.lines)} problems={problemsByPane(errors)} />
       <DocCard area="header" title={t('stock.doc.header')} data-testid="document-form">
         <DocFields editing>
           {onKindChange && (

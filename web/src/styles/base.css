@@ -181,6 +181,38 @@ samp {
 .lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-location { width: 9rem; }
 .lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-responsible { width: 9rem; }
 .lf-le__table:not(.lf-le__table--saved):has(th.is-col-location) th.is-col-receivedOn { width: 9rem; }
+/* T-5604 (the GUI audit of 29 Dec 2026, "Saved lines of a document: readable columns"): the saved lines are
+   read in a narrow panel (the lines card of a document beside its list), so the table does not squeeze its
+   columns - it is as wide as its content and scrolls sideways inside its own frame, and the page does not
+   get wider. A heading of the table is never cut: it is as wide as its text, or it wraps (the rule below).
+   A text column (a name, a place, a person) is at least 160 px and cuts its value with an ellipsis (the
+   tooltip of the cell carries the whole text). The number of the line and the first text column (the name)
+   stay in place while the table scrolls. A phone keeps its cards (the rules of the phone are below). */
+@media (min-width: 641px) {
+  .lf-le__table--saved { table-layout: auto; }
+  /* T-5604 (the rework of the GUI review of 01 Jan 2027): a heading of the saved lines is never cut.
+     A ru or kk heading is longer than the narrow panel of the lines card (the heading of the quantity of
+     the receipt is 157 px and the panel is 440 px wide), so the heading wraps onto two lines when its
+     column is narrower than the text, and the table stays as wide as its frame. */
+  .lf-le__table--saved th { white-space: normal; height: auto; min-height: var(--row-h-compact); padding-top: var(--space-1); padding-bottom: var(--space-1); vertical-align: bottom; }
+  .lf-le__table--saved th.is-name, .lf-le__table--saved td.is-name { min-width: var(--field-w-s); }
+  .lf-le__table--saved td.is-name .lf-le__cut { max-width: var(--field-w-s); }
+  .lf-le__table--saved th.is-idx, .lf-le__table--saved td.is-idx { min-width: calc(var(--space-8) + var(--space-4)); }
+  .lf-le__table--saved th.is-sticky, .lf-le__table--saved td.is-sticky { position: sticky; left: 0; background: var(--paper-raised); }
+  .lf-le__table--saved td.is-sticky { z-index: var(--z-sticky); }
+  .lf-le__table--saved th.is-sticky { z-index: calc(var(--z-sticky) + 1); }
+  /* T-5604 (the rework of the review gate of 01 Jan 2027): the first name stands next to the number,
+     so it stands at the width of the number column. A left offset on a static cell does nothing, so the
+     cell sticks like the number does, and it is opaque (the background of the number cell), so the
+     columns that scroll under it do not show through it. */
+  .lf-le__table--saved th.is-sticky2, .lf-le__table--saved td.is-sticky2 { position: sticky; left: calc(var(--space-8) + var(--space-4)); background: var(--paper-raised); }
+  .lf-le__table--saved td.is-sticky2 { z-index: var(--z-sticky); }
+  .lf-le__table--saved th.is-sticky2 { z-index: calc(var(--z-sticky) + 1); }
+  .lf-le__row:hover td.is-sticky, .lf-le__row:hover td.is-sticky2 { background: var(--row-hover); }
+  .lf-le__row.is-error td.is-sticky, .lf-le__row.is-error td.is-sticky2 { background: var(--danger-tint); }
+  .lf-le__row.is-flash td.is-sticky, .lf-le__row.is-sel td.is-sticky, .lf-le__row.is-flash td.is-sticky2, .lf-le__row.is-sel td.is-sticky2 { background: var(--current-tint); }
+}
+.lf-le__savedempty { margin: 0; padding: var(--space-3) var(--space-4); color: var(--ink-muted); font: var(--type-body-s); }
 .lf-lines--edit { min-width: 38rem; }
 /* T-1438: components.css gives the table a min-width of about 632 px, 2 px more than the ~630 px lines card, so the view table
    showed a full-width horizontal scrollbar (measured: scroll box 630, table 632). A view table has no inputs that need the floor;
