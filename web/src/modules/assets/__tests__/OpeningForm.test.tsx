@@ -341,3 +341,26 @@ describe('O-PERM permission-based', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
   })
 })
+
+describe('T-5604 the badge of the lines and the counter of the editor say the same', () => {
+  it('an empty document says 0 in the badge of the lines and 0 in the counter (a blank line is not a saved line)', async () => {
+    serve(OPENING({ lines: [] }))
+    renderAssets(`${LIST}/d1`, withImport)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    await screen.findByTestId('document-form')
+    const card = await screen.findByTestId('lines-card')
+    // The badge beside "Lines" of the card of the lines.
+    expect(card.querySelector('.lf-count')?.textContent).toBe('0')
+    // The counter of the editor says the same.
+    expect(screen.getByTestId('lines-editor').querySelector('.lf-le__count')?.textContent).toBe('0 of 100 lines')
+  })
+
+  it('a document with lines says their number in the badge of the lines', async () => {
+    serve(OPENING())
+    renderAssets(`${LIST}/d1`, withImport)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    await screen.findByTestId('document-form')
+    const card = await screen.findByTestId('lines-card')
+    expect(card.querySelector('.lf-count')?.textContent).toBe('2')
+  })
+})
