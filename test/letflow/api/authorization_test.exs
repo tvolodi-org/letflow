@@ -2485,6 +2485,7 @@ defmodule Letflow.Api.AuthorizationTest do
         {"POST", "/modules/exam/exam-sessions/:id/certificate", :ExamCertificateIssue},
         {"GET", "/modules/exam/exam-sessions/:id/certificate/download", :ExamCertificateIssue},
         {"POST", "/public-read-handles", :PublicReadHandlesIssue},
+        {"POST", "/public-read-handles/revoke", :PublicReadHandlesIssue},
         {"GET", "/help/resolved", :HelpRead},
         {"GET", "/me/memberships", :MembershipsRead},
         {"POST", "/definitions/:id/validate", :Unknown},
