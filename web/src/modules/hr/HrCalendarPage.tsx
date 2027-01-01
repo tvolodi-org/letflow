@@ -525,7 +525,7 @@ function HrCalendarInner() {
                 <>
                   <DetailHeader
                     title={day.name}
-                    path={day.date}
+                    path={formatDate(day.date, undefined, intl.locale) || day.date}
                     actions={
                       day.source === 'company' ? (
                         <>
