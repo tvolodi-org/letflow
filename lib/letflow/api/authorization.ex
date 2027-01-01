@@ -1398,6 +1398,7 @@ defmodule Letflow.Api.Authorization do
   # (Letflow.Routers.PublicReadHandles), mounted at /public-read-handles.
   # See design lib/letflow/design/req352-unauthenticated-read-platform.md §13.1.
   def endpoint_policy_key("POST", "/public-read-handles"), do: :PublicReadHandlesIssue
+  def endpoint_policy_key("POST", "/public-read-handles/revoke"), do: :PublicReadHandlesIssue
 
   # REQ-366 §1 — Letflow.Routers.Help's single route, mounted at /help. See
   # this module's moduledoc "HelpRead" section and

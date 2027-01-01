@@ -178,6 +178,23 @@ defmodule Letflow.Oidc.ProviderRegistryMultiRealmTest do
       assert claims["iss"] == fixtures[realm_a].issuer
     end
 
+    test "T-5450: a genuinely signed ID token is not an API bearer token" do
+      realm = unique_realm("t5450-id")
+      %{base_url: base_url, realms: fixtures} = MockOidcProvider.start([realm])
+      point_at_real_verifier(base_url)
+      insert_tenant!(realm)
+      assert {:ok, _via} = ProviderRegistry.ensure_started(realm)
+
+      for typ <- ["ID", "Refresh", nil] do
+        token = MockOidcProvider.sign_token(fixtures, realm, typ: typ)
+        assert {:error, :not_an_access_token} = Oidcc.verify_bearer_token(token)
+        assert call_pipeline([{"authorization", "Bearer " <> token}]).status == 401
+      end
+
+      assert {:ok, _claims} =
+               Oidcc.verify_bearer_token(MockOidcProvider.sign_token(fixtures, realm))
+    end
+
     test "negative cross-accept/forgery check: iss claims realm A but the signature was produced with realm B's own key" do
       realm_a = unique_realm("ac2-forge-a")
       realm_b = unique_realm("ac2-forge-b")

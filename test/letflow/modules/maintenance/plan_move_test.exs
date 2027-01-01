@@ -189,6 +189,70 @@ defmodule Letflow.Modules.Maintenance.PlanMoveTest do
 
   defp d(date), do: Date.to_iso8601(date)
 
+  defp refuse_move_audit!(schema) do
+    Repo.query!(~s|CREATE FUNCTION "#{schema}".t5450_refuse() RETURNS trigger LANGUAGE plpgsql
+      AS 'BEGIN RAISE EXCEPTION ''t5450''; END'|)
+
+    Repo.query!(~s|CREATE TRIGGER t5450_refuse BEFORE INSERT ON "#{schema}".audit_entries
+      FOR EACH ROW WHEN (NEW.action = 'maintenance_plan.due_moved')
+      EXECUTE FUNCTION "#{schema}".t5450_refuse()|)
+  end
+
+  describe "T-5450: a move never happens without its audit row" do
+    test "no order yet: when the audit row cannot be written no order is made", ctx do
+      {card, _c, anchor} = setup_card(ctx)
+      due = Date.shift(anchor, month: 1)
+      refuse_move_audit!(ctx.a.schema_name)
+
+      conn =
+        move(ctx, card, %{
+          "work_key" => "w",
+          "due_date" => d(due),
+          "new_date" => d(Date.shift(due, day: 3))
+        })
+
+      assert conn.status >= 400, conn.resp_body
+      assert orders(ctx, card) == []
+      assert due_rows(ctx, card) == []
+    end
+
+    test "a reason with a NUL byte is refused before anything moves", ctx do
+      {card, _c, anchor} = setup_card(ctx)
+      due = Date.shift(anchor, month: 1)
+      {:ok, _} = run!(ctx, due)
+
+      conn =
+        move(ctx, card, %{
+          "work_key" => "w",
+          "due_date" => d(due),
+          "new_date" => d(Date.shift(due, day: 3)),
+          "reason" => "a" <> <<0>> <> "b"
+        })
+
+      assert conn.status == 422, conn.resp_body
+      assert Enum.any?(orders(ctx, card), &(&1["planned_date"] == d(due)))
+      assert audits(ctx, "maintenance_plan.due_moved") == []
+    end
+
+    test "when the audit row cannot be written the order keeps its date", ctx do
+      {card, _c, anchor} = setup_card(ctx)
+      due = Date.shift(anchor, month: 1)
+      {:ok, _} = run!(ctx, due)
+      refuse_move_audit!(ctx.a.schema_name)
+
+      conn =
+        move(ctx, card, %{
+          "work_key" => "w",
+          "due_date" => d(due),
+          "new_date" => d(Date.shift(due, day: 3))
+        })
+
+      assert conn.status >= 400, conn.resp_body
+      assert Enum.any?(orders(ctx, card), &(&1["planned_date"] == d(due)))
+      refute Enum.any?(orders(ctx, card), &(&1["planned_date"] == d(Date.shift(due, day: 3))))
+    end
+  end
+
   describe "MV: the move" do
     test "MV-1/MV-4 this_date, no order yet: one order on the new date, one audit row, later dates stay",
          ctx do

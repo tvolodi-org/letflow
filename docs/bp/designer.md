@@ -754,7 +754,9 @@ An administrator issues a handle for one record kind and id; the outside person 
 
 1. **TENANT_ADMIN**: call `POST /api/v1/public-read-handles`
    Result: a handle is issued
-2. **anyone with the handle**: call `GET /api/public/:kind/:handle`
+2. **TENANT_ADMIN**: call `POST /api/v1/public-read-handles/revoke`
+   Result: the link stops working
+3. **anyone with the handle**: call `GET /api/public/:kind/:handle`
    Result: the public projection (no login; no store, no referrer, no index; rate limited)
 
 **Refusals.**
