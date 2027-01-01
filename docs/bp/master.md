@@ -20,7 +20,7 @@ The area `master` has 21 process(es): 17 implemented, 3 partial, 1 planned. Exec
 | BP-MASTER-07 | Load org units, locations and codes from a file | To seed a new tenant the administrator loads units, location nodes, code tags and code assignments with the same generic import, in depen... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-08 | Maintain lots of an item | The tenant administrator records a lot (batch) of an active item with a code, a producer, a mark, an expiry date and a quality status, co... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-MASTER-09 | Receive, assign, release and retire a code | Barcodes, QR codes and RFID tags are first received into the tenant (a batch of values with a kind), then assigned to one place, item or... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
-| BP-MASTER-10 | Print code labels | A tenant administrator picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
+| BP-MASTER-10 | Print code labels | A tenant administrator or a storekeeper picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 12... | TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | no | see report |
 | BP-MASTER-11 | Security: permission matrix of the master data routes | Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-12 | Security: another tenant's data is never reachable (uniform 404) | A token of tenant A used on an id that belongs to tenant B, on every master route that takes an id, answers the same 404 as an id that do... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-MASTER-13 | Security: crafted write requests are refused and change nothing | Bodies that no screen sends: an unknown key or a tenant id, no idempotency key, a bad option, an unknown id, the same idempotency key wit... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
@@ -356,12 +356,12 @@ Barcodes, QR codes and RFID tags are first received into the tenant (a batch of 
 
 ## BP-MASTER-10 -- Print code labels
 
-A tenant administrator picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in the order chosen). Nothing is written. The route itself needs only CodesRead, so the STOREKEEPER may call it through the API, but no screen lets that role in: the Codes screen needs CodesWrite.
+A tenant administrator or a storekeeper picks up to 1000 received codes on the Codes screen and prints their labels as one PDF (a Code 128 label each, in the order chosen). Nothing is written. The screen, its menu item, the ticks and the label button need CodesRead; receive, assign, release, retire and change of value need CodesWrite and are not shown without it.
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- CodesWrite (screen), CodesRead (route)
-- `STOREKEEPER` -- CodesRead (API only, no screen)
+- `TENANT_ADMIN` -- CodesRead
+- `STOREKEEPER` -- CodesRead
 
 **Steps.**
 
@@ -387,7 +387,7 @@ A tenant administrator picks up to 1000 received codes on the Codes screen and p
 
 ## BP-MASTER-11 -- Security: permission matrix of the master data routes
 
-Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API and the mobile scan screen) and gets 403 on every write; roles without these permissions get 403 as well.
+Who may do what in org, locations, catalog items, catalog lots and codes, and who is refused. The administrator holds every write permission; the STOREKEEPER holds only CodesRead (scan lookup and label print, through the API, the mobile scan screen and the web Codes screen) and gets 403 on every write; roles without these permissions get 403 as well.
 
 **Actors and their permissions.**
 

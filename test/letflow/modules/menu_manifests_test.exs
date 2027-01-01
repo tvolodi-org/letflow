@@ -65,7 +65,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
       {"/admin/locations", :LocationsWrite},
       {"/admin/locations/links", :LocationsWrite}
     ],
-    "codes" => [{"/admin/codes", :CodesWrite}],
+    "codes" => [{"/admin/codes", :CodesRead}],
     "procurement" => [{"/admin/procurement/requests", :ProcurementRequestRead}],
     # T-4711: stock joins the baseline, so every module with a menu is checked here (the web lists are deleted).
     "stock" => [
