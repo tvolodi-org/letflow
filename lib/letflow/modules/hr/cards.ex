@@ -65,6 +65,7 @@ defmodule Letflow.Modules.Hr.Cards do
   alias Letflow.Entities.Records
   alias Letflow.Instances
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.TenantDay
   alias Letflow.Modules.Org
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
@@ -313,7 +314,7 @@ defmodule Letflow.Modules.Hr.Cards do
         |> Map.drop(["record_id", "entity_type"])
         |> Map.merge(%{
           "archived" => true,
-          "archived_at" => Date.to_iso8601(Date.utc_today()),
+          "archived_at" => Date.to_iso8601(TenantDay.today(prefix)),
           "archived_by" => actor,
           "archive_reason" => reason
         })
@@ -393,7 +394,7 @@ defmodule Letflow.Modules.Hr.Cards do
         card
         |> Map.drop(["record_id", "entity_type"])
         |> Map.merge(%{
-          "probation_passed_date" => Date.to_iso8601(Date.utc_today()),
+          "probation_passed_date" => Date.to_iso8601(TenantDay.today(prefix)),
           "probation_passed_by" => actor
         })
 
