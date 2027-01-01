@@ -7,7 +7,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { API, READ_ONLY, bodiesOf, renderMaintenance, type ClientMock } from './maintenanceTestKit'
 import type { AccessState } from '@/auth/access/types'
-import { choose } from './maintenancePickerDriver'
+import { choose, openPicker, shownRows } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -154,6 +154,15 @@ describe('the meters of an equipment card', () => {
     // the name of the counter is not in the mono style: only the code is
     expect(code?.textContent).not.toContain('Run hours')
     expect(cell).toHaveTextContent('Run hours')
+  })
+
+  it('names the unit of the meter in the picker, so a person knows it before typing the value', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    await openPicker('meters-picker')
+    // the option of the meter carries its unit next to its name ('Run hours (h)'); the code stays small
+    await waitFor(() => expect(shownRows('meters-picker')).toContain('Run hours (h)–HOURS'))
   })
 
   it('shows the placeholder of a meter without a reading in the normal style', async () => {

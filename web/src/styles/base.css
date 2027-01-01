@@ -879,6 +879,14 @@ samp {
 @media (max-width: 640px) {
   .lf-refpicker__anchor { flex: 1 1 auto; }
 }
+/* REQ-970 slice D (the design of 1 Jan 2027): a picker that stands in a ROW of a form takes the whole width
+   of the row on a phone, like the pickers that stand alone in a form section do. The picker keeps the width of
+   its content inside a row (the row is a flex row), so the meter of a reading and the class of the card were
+   narrower than the fields beside them. */
+@media (max-width: 640px) {
+  .lf-meters .lf-form__row > .lf-refpicker,
+  .lf-cardclass .lf-form__row > .lf-refpicker { width: 100%; }
+}
 
 /* T-5364: the how-to steps of the official forms are a sequence, so they show their numbers. */
 .lf-of-howto { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); }

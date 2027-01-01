@@ -106,12 +106,19 @@ const FILTERED_DUE = [
 
 export const maintenanceCalendarScreens: HarnessScreen[] = [
   {
-    // REQ-970: the class filter of the calendar, the list of the picker open (a shot cannot click).
+    // REQ-970: the class filter of the calendar, the list of the picker open (a shot cannot click). On a
+    // phone the filters stand behind the button of the bar, so the sheet opens first and the list of the
+    // class opens in it (the design of 1 Jan 2027: the calendar at 390 px with the filters open and the
+    // list of the classes open).
     name: 'maintenance-calendar-class',
     initialPath: '/calendar',
     routePattern: '/calendar',
     routes: routes(ORDERS, DUE, false),
-    render: () => <OpenPicker picker="calendar-filter-class">{page()}</OpenPicker>,
+    render: () => (
+      <OpenPicker picker="calendar-filter-class" click="filter-bar-filters">
+        {page()}
+      </OpenPicker>
+    ),
   },
   { name: 'maintenance-calendar', ...base, routes: routes(ORDERS, DUE, false) },
   { name: 'maintenance-calendar-empty', ...base, routes: routes([], [], false) },

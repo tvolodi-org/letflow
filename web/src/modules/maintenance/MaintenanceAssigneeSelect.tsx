@@ -5,7 +5,10 @@
  *  REQ-970: the picker is the shared search-and-choose field. The list of the people is not loaded by the
  *  screen, so the picker asks the server as the user types (the route the screen already reads) and says that
  *  the list it shows is partial. The person is shown with the display name first and the user name small. The
- *  person is optional: the field carries a cross, and a clear answer empties it. */
+ *  person is optional: the field carries a cross, and a clear answer empties it.
+ *
+ *  The word of the empty field (the design of 1 Jan 2027): a field that chooses a PERSON says what it
+ *  searches. The person here is an account of the tenant, so the second word of the search is the login. */
 import { useIntl } from 'react-intl'
 import { useAdminUsers } from '@/hooks/useAdminUsers'
 import { RefPicker } from '@/components/ui/RefPicker'
@@ -40,6 +43,7 @@ export function MaintenanceAssigneeSelect(props: {
       name="assignee_user_id"
       data-testid="maintenance-assignee"
       label={t('maintenance.orders.assigneeLabel')}
+      placeholder={t('maintenance.orders.assigneeSearch')}
       width="l"
       value={props.value === '' ? null : props.value}
       loadOptions={loader}

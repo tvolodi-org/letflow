@@ -302,6 +302,9 @@ const en: Record<string, string> = {
   'maintenance.orders.assignBody': 'The person gets the task in My maintenance orders.',
   'maintenance.orders.assigneeLabel': 'Assignee',
   'maintenance.orders.assigneeNone': 'Not assigned',
+  // REQ-970 slice D (the design of 1 Jan 2027): a field that chooses a PERSON says what it searches (the
+  // person is an account of the tenant, so the login is the second word of the search).
+  'maintenance.orders.assigneeSearch': 'Search by name or login',
   'maintenance.orders.assignRequired': 'Choose a person.',
   'maintenance.orders.assigned': 'The work order {number} is given to {name}.',
   'maintenance.orders.newTitle': 'New work order',
@@ -738,6 +741,7 @@ const ru: Record<string, string> = {
   'maintenance.orders.assignBody': 'Человек получит задачу в разделе «Мои наряды на обслуживание».',
   'maintenance.orders.assigneeLabel': 'Исполнитель',
   'maintenance.orders.assigneeNone': 'Не назначен',
+  'maintenance.orders.assigneeSearch': 'Поиск по имени или логину',
   'maintenance.orders.assignRequired': 'Выберите человека.',
   'maintenance.orders.assigned': 'Наряд {number} поручен: {name}.',
   'maintenance.orders.newTitle': 'Новый наряд',
@@ -1174,6 +1178,7 @@ const kk: Record<string, string> = {
   'maintenance.orders.assignBody': 'Адам тапсырманы «Менің қызмет көрсету тапсырмаларым» бөлімінде алады.',
   'maintenance.orders.assigneeLabel': 'Орындаушы',
   'maintenance.orders.assigneeNone': 'Тағайындалмаған',
+  'maintenance.orders.assigneeSearch': 'Аты немесе логині бойынша іздеу',
   'maintenance.orders.assignRequired': 'Адамды таңдаңыз.',
   'maintenance.orders.assigned': '{number} жұмыс тапсырмасы {name} адамына тапсырылды.',
   'maintenance.orders.newTitle': 'Жаңа жұмыс тапсырмасы',

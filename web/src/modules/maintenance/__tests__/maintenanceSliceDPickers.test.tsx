@@ -8,6 +8,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { noUuidOnScreen } from '@/test-utils/noUuidInDom'
 import { API, CARDS, WITH_ALL, renderMaintenance, type ClientMock } from './maintenanceTestKit'
 import { choose, openPicker, pickerInput, shownRows } from './maintenancePickerDriver'
+import { maintenanceMessages } from '../maintenanceMessages'
 
 expect.extend(jestDomMatchers)
 
@@ -115,5 +116,13 @@ describe('the pickers of the maintenance screens (REQ-970 slice D)', () => {
     await waitFor(() => expect(shownRows('maintenance-assignee')).toEqual(['Ann Planner–ann', 'Cy Tech–cy']))
     // the inactive account is not offered
     expect(shownRows('maintenance-assignee')).not.toContain('Bob Gone–bob')
+  })
+
+  it('the field of the person says what it searches: a name or a login (the person is an account)', async () => {
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    // the word of the empty field is the screen's own (maintenanceMessages.ts::maintenance.orders.assigneeSearch)
+    expect(pickerInput('maintenance-assignee').placeholder).toBe('Search by name or login')
+    expect(maintenanceMessages.ru['maintenance.orders.assigneeSearch']).toBe('Поиск по имени или логину')
+    expect(maintenanceMessages.kk['maintenance.orders.assigneeSearch']).toBe('Аты немесе логині бойынша іздеу')
   })
 })

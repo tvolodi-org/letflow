@@ -64,9 +64,14 @@ export function classText(c: { code: string | null; name: string | null }): stri
   return `${name} – ${code}`
 }
 
-/** The meter of a reading: the name first and the code small; the unit is searched, never shown. */
+/** The meter of a reading: the name first and the code small. The UNIT is part of the name ('Run hours (h)'):
+ *  a person types the value into the field beside it and must know the unit before typing it (the design of
+ *  1 Jan 2027). A meter without a name shows its unit alone. */
 export function meterOption(m: MeterRow): RefPickerOption {
-  return { value: m.id, name: m.name ?? '', code: m.code, searchText: m.unit }
+  const name = (m.name ?? '').trim()
+  const unit = (m.unit ?? '').trim()
+  const title = name === '' ? unit : unit === '' ? name : `${name} (${unit})`
+  return { value: m.id, name: title, code: m.code }
 }
 
 /** The person who does the work: the display name first and the user name small (the way the Organization
