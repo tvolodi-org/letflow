@@ -2,7 +2,7 @@
 import type { RouteObject } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
 import CodesPage from './CodesPage'
-import { CODES_WRITE } from './codesPermissions'
+import { CODES_READ } from './codesPermissions'
 
 export const codesRouteObjects: RouteObject[] = [
   {
@@ -11,7 +11,7 @@ export const codesRouteObjects: RouteObject[] = [
       {
         index: true,
         element: (
-          <RequirePermission permission={CODES_WRITE}>
+          <RequirePermission permission={CODES_READ}>
             <CodesPage />
           </RequirePermission>
         ),
