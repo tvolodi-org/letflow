@@ -1,0 +1,65 @@
+{
+  "country": "KZ",
+  "year": 2027,
+  "source": "Official sources read on 2027-01-01, listed in `sources`; what they do not confirm is listed in `unconfirmed`. Not checked against the owner's sample timesheet workbook (docs/bp/hr/README.md A-10, A-11).",
+  "sources": [
+    {
+      "title": "Закон Республики Казахстан «О праздниках в Республике Казахстан», статьи 2, 3, 5",
+      "number": "267-II",
+      "date": "2001-12-13",
+      "url": "https://old.adilet.zan.kz/rus/docs/Z010000267_",
+      "read": "2027-01-01",
+      "gives": "the national and state holidays; a holiday on a day off moves the day off to the next working day"
+    },
+    {
+      "title": "Закон Республики Казахстан «О внесении изменений и дополнений в некоторые законодательные акты Республики Казахстан по вопросам приведения их в соответствие с Конституцией Республики Казахстан, совершенствования законодательства Республики Казахстан о выборах, прокуратуре и социальном обеспечении», пункт 26",
+      "number": "306-VIII",
+      "date": "2026-06-11",
+      "url": "https://old.adilet.zan.kz/rus/docs/Z2600000306",
+      "read": "2027-01-01",
+      "gives": "from 2026-07-01 Constitution Day is 15 March and 30 August is no longer a holiday"
+    },
+    {
+      "title": "Трудовой кодекс Республики Казахстан, статья 84 пункт 5, статья 85 пункт 3",
+      "number": "414-V",
+      "date": "2015-11-23",
+      "url": "https://old.adilet.zan.kz/rus/docs/K1500000414",
+      "read": "2027-01-01",
+      "gives": "the first day of Kurban ait and 7 January are days off; the labour authority may move days off"
+    },
+    {
+      "title": "Производственный календарь на 2027 год, Министерство труда и социальной защиты населения Республики Казахстан",
+      "number": "none (gov.kz document 1119065)",
+      "date": "2026-12-25",
+      "url": "https://www.gov.kz/org/enbek/documents/details/1119065?lang=ru",
+      "read": "2027-01-01",
+      "gives": "the moves 2 to 4 January, 21 to 24 March, 1 to 3 May, 9 to 10 May; Kurban ait on 16 May; 247 working days and 1976 hours with the month norms (attached spreadsheet)"
+    }
+  ],
+  "unconfirmed": [
+    "The moves of the day off from Saturday 3 July to Monday 5 July and from Saturday 11 December to Friday 17 December (five-day week) are NOT in `days`: no signed order of the Minister was found (the draft was open for comment until 21 December 2026), although the Ministry calendar of 25 December lists both. The month norms are the same with or without them. If the signed order exists, add `worked_instead` rows for 07-03 and 12-11 and `day_off_moved` rows for 07-05 and 12-17.",
+    "7 January and 16 May are stored as `public_holiday`, as in the 2026 file. The Labour Code calls them days off, not holidays, and the Ministry calendar does not count them as holiday calendar days, so a leave that spans one of them is one day longer by those sources than the platform counts.",
+    "The English names of the days are the platform's wording, not a legal text."
+  ],
+  "days": [
+    { "date": "2027-01-01", "kind": "public_holiday", "name": "New Year" },
+    { "date": "2027-01-02", "kind": "public_holiday", "name": "New Year (second day)" },
+    { "date": "2027-01-04", "kind": "day_off_moved", "name": "Day off moved from Saturday 2 January" },
+    { "date": "2027-01-07", "kind": "public_holiday", "name": "Orthodox Christmas" },
+    { "date": "2027-03-08", "kind": "public_holiday", "name": "International Women's Day" },
+    { "date": "2027-03-15", "kind": "public_holiday", "name": "Constitution Day" },
+    { "date": "2027-03-21", "kind": "public_holiday", "name": "Nauryz" },
+    { "date": "2027-03-22", "kind": "public_holiday", "name": "Nauryz" },
+    { "date": "2027-03-23", "kind": "public_holiday", "name": "Nauryz" },
+    { "date": "2027-03-24", "kind": "day_off_moved", "name": "Day off moved from Sunday 21 March" },
+    { "date": "2027-05-01", "kind": "public_holiday", "name": "Unity Day" },
+    { "date": "2027-05-03", "kind": "day_off_moved", "name": "Day off moved from Saturday 1 May" },
+    { "date": "2027-05-07", "kind": "public_holiday", "name": "Defender of the Fatherland Day" },
+    { "date": "2027-05-09", "kind": "public_holiday", "name": "Victory Day" },
+    { "date": "2027-05-10", "kind": "day_off_moved", "name": "Day off moved from Sunday 9 May" },
+    { "date": "2027-05-16", "kind": "public_holiday", "name": "Eid al-Adha (Kurban Ait)" },
+    { "date": "2027-07-06", "kind": "public_holiday", "name": "Capital Day" },
+    { "date": "2027-10-25", "kind": "public_holiday", "name": "Republic Day" },
+    { "date": "2027-12-16", "kind": "public_holiday", "name": "Independence Day" }
+  ]
+}

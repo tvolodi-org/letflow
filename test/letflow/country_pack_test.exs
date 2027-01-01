@@ -63,7 +63,13 @@ defmodule Letflow.CountryPackTest do
   test "D-4: the working calendar is the first table of the pack" do
     s = CountryPack.summary("KZ")
     assert 2026 in s["working_calendar"]["years"]
-    assert s["working_calendar"]["rows"] == length(WorkingCalendar.rows("KZ", 2026))
+    assert 2027 in s["working_calendar"]["years"]
+
+    assert s["working_calendar"]["rows"] ==
+             Enum.sum(
+               Enum.map(s["working_calendar"]["years"], &length(WorkingCalendar.rows("KZ", &1)))
+             )
+
     assert CountryPack.summary("XX") == nil
   end
 

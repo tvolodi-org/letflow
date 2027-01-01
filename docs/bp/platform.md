@@ -1492,7 +1492,7 @@ A table per country and year: each row is a date and its kind (public holiday, w
 **Steps.**
 
 1. **CHIEF_HR_OFFICER**: function `Letflow.CountryPack.WorkingCalendar.rows/2`
-   Result: BUILT (T-4217, function level): the Kazakhstan 2026 table is read by date and kind through rows/2; no route yet
+   Result: BUILT (T-4217, function level): the Kazakhstan 2026 table is read by date and kind through rows/2; no route yet. T-5635: the 2027 table is in the pack with its sources, and a scheduled check reports from 1 December when next year's file is missing
 2. **CHIEF_HR_OFFICER**.
    Result: PLANNED: add a company day off and then remove it; every change writes an audit line (NOT BUILT: no tenant rows, no edit permission, no route) (code_ref: the platform table this task would extend)
 3. **CHIEF_HR_OFFICER**: function `Letflow.CountryPack.WorkingCalendar.working_days_in_month/3`, `Letflow.CountryPack.WorkingCalendar.add_working_days/3`

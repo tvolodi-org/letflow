@@ -1,0 +1,27 @@
+# T-5635: the yearly check that the next working calendar is in the country pack. A report, never a
+# gate: it runs on a schedule only, so the date alone cannot turn a pull request, the merge queue or
+# the CI run of main red. From 1 December it fails while next year's calendar is missing.
+name: Working calendar check
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  working_calendar:
+    name: Working calendar of this and next year
+    if: github.repository == 'tvolodi-org/letflow'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check the working calendars
+        run: bash scripts/check_working_calendar.sh
