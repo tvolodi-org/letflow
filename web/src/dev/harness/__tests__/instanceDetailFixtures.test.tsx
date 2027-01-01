@@ -92,7 +92,11 @@ describe('T-5459 — the harness screens of the page of a running process', () =
     expect(await screen.findAllByRole('columnheader', { name: 'Тип' })).toHaveLength(1)
     expect(screen.queryByRole('columnheader', { name: 'Type' })).toBeNull()
     // The events of the fixture stand in the screen: the word of the event, and its code beside it.
-    expect(await screen.findByText('Процесс запущен')).toBeTruthy()
+    // The filter of the panel names the events in the same words (T-5459), so the word of an event
+    // is read in the row of the table and not in the whole page.
+    const cells = await screen.findAllByRole('cell', { name: /Процесс запущен/ })
+    expect(cells).toHaveLength(1)
+    expect(cells[0].textContent).toContain('INSTANCE_STARTED')
     expect(screen.getAllByText('INSTANCE_STARTED').length).toBeGreaterThan(0)
   })
 })

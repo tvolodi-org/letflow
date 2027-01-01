@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** T-1705 (REQ-812) the "Waiting since" block (C-W1, C-W4, C-W5, C-W6 states, C-W8, C-W9). The data hook is mocked with
+/** T-1705 (REQ-812) the "Waiting steps" block (C-W1, C-W4, C-W5, C-W6 states, C-W8, C-W9). The data hook is mocked with
  *  its real shape, so no polling exists and the block's own timer is tested alone; the real hook (paging, requests, retry)
  *  is covered by InstanceWaitingSince.hook.test.tsx. Times are pinned to UTC. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

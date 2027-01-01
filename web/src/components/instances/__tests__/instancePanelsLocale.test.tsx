@@ -269,6 +269,22 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
     expect(screen.getByText('Қадам басталды')).toBeInTheDocument()
   })
 
+  it('names the events of the filter of the history in the language of the screen', () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    renderPanel(<EventHistoryPanel instanceId="inst-1" />)
+
+    // The filter names the events in words, as the rows below it do (T-5459); the code of the
+    // event stays the VALUE of the option, so the query of the filter sends the code.
+    const select = screen.getByTestId('event-history-filter-bar').querySelector('select')
+    if (!select) throw new Error('the filter of the event history has no select')
+    const options = Array.from(select.querySelectorAll('option')).map((option) => ({
+      label: option.textContent ?? '',
+      value: option.value,
+    }))
+    expect(options).toContainEqual({ label: 'Процесс запущен', value: 'INSTANCE_STARTED' })
+    expect(options).toContainEqual({ label: 'Задача выполнена', value: 'TASK_COMPLETED' })
+  })
+
   it('shows the count of the problems of the release check in the plural form of the language', () => {
     useUiLocaleStore.getState().setLocaleTransient('ru')
     render(

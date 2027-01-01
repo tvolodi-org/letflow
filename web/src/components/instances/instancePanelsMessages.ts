@@ -128,12 +128,6 @@ const UI: Record<string, Triple> = {
   'instances.timeline.node': ['Step {id}', 'Шаг {id}', 'Қадам {id}'],
   'instances.timeline.task': ['Task {id}', 'Задача {id}', 'Тапсырма {id}'],
   'instances.timeline.relative.unknown': ['unknown time', 'время неизвестно', 'уақыт белгісіз'],
-  // The fact the server's English sentence carries, named in the language of the screen (T-5459).
-  'instances.timeline.detail.file': ['File: {value}', 'Файл: {value}', 'Файл: {value}'],
-  'instances.timeline.detail.error': ['Error: {value}', 'Ошибка: {value}', 'Қате: {value}'],
-  'instances.timeline.detail.timer': ['Timer {value}', 'Таймер {value}', 'Таймер {value}'],
-  'instances.timeline.detail.process': ['Process {value}', 'Процесс {value}', 'Процесс {value}'],
-  'instances.timeline.detail.unknown': ['unknown', 'неизвестно', 'белгісіз'],
   'instances.timeline.relative.now': ['just now', 'только что', 'жаңа'],
   'instances.timeline.relative.minutes': [
     '{count, plural, one {# minute ago} other {# minutes ago}}',
@@ -150,6 +144,13 @@ const UI: Record<string, Triple> = {
     '{count, plural, one {# день назад} few {# дня назад} many {# дней назад} other {# дня назад}}',
     '{count, plural, one {# күн бұрын} other {# күн бұрын}}',
   ],
+
+  // The fact the server's English sentence carries, named in the language of the screen (T-5459).
+  'instances.timeline.detail.file': ['File: {value}', 'Файл: {value}', 'Файл: {value}'],
+  'instances.timeline.detail.error': ['Error: {value}', 'Ошибка: {value}', 'Қате: {value}'],
+  'instances.timeline.detail.timer': ['Timer {value}', 'Таймер {value}', 'Таймер {value}'],
+  'instances.timeline.detail.process': ['Process {value}', 'Процесс {value}', 'Процесс {value}'],
+  'instances.timeline.detail.unknown': ['unknown', 'неизвестно', 'белгісіз'],
 
   // --- the history scrubber ---
   'instances.scrubber.position': ['Event {n} of {m}', 'Событие {n} из {m}', '{m} оқиғаның {n}-сі'],

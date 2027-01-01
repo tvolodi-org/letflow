@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** T-1705 (REQ-812) the "Waiting since" block with the REAL data hook (C-W6-loading-paging, C-W6-error retry, C-W7-requests).
+/** T-1705 (REQ-812) the "Waiting steps" block with the REAL data hook (C-W6-loading-paging, C-W6-error retry, C-W7-requests).
  *  Only the API client is mocked. Real timers. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'

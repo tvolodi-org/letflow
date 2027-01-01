@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** T-1705 (REQ-812) P-W1 / P-W10: the instance page shows "Waiting since" for an ACTIVE instance only, directly below the
+/** T-1705 (REQ-812) P-W1 / P-W10: the instance page shows "Waiting steps" for an ACTIVE instance only, directly below the
  *  unchanged "Active tokens" line. The APIs are mocked. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -106,7 +106,7 @@ function open() {
   )
 }
 
-describe('T-1705 InstanceDetailPage: Waiting since', () => {
+describe('T-1705 InstanceDetailPage: Waiting steps', () => {
   it('P-W1 / P-W10 an ACTIVE instance shows the block below the unchanged Active tokens line', async () => {
     STATUS.value = 'ACTIVE'
     open()
