@@ -1278,6 +1278,36 @@ defmodule Letflow.Entities.Query.Compiler do
     dynamic([r], %{^key => ^value_dyn})
   end
 
+  @doc """
+  Whether a caller with `scope` may query the entity type `entity_type` at all, by the rule
+  this module applies to a query's primary binding (`binding_scope_kind`): the shaping of a
+  read that names a type but returns no record of it (IMPL-526-A, SEC-526-R01). `:all` is
+  `true` with no read; `:none` is `false`; a node set is `false` for an undeclared type and
+  for a `{:column, c}` declaration that cannot be applied (no per-type table, or no column).
+  An undeclared type returns before the type's table is looked up, so an existing one costs
+  the statements of a nonexistent name.
+  """
+  @spec type_queryable?(Types.scope_set(), entity_type :: String.t(), prefix :: String.t()) ::
+          boolean()
+  def type_queryable?(scope, entity_type, prefix)
+      when is_binary(entity_type) and is_binary(prefix) do
+    case normalize_scope!(scope) do
+      :all -> true
+      :none -> false
+      {:nodes, _ids} -> declared_type_queryable?(entity_type, prefix)
+    end
+  end
+
+  defp declared_type_queryable?(entity_type, prefix) do
+    with declaration when declaration != :undeclared <-
+           ScopeDeclaration.for_type(entity_type, prefix),
+         {:ok, source} <- resolve_binding_source(entity_type, prefix) do
+      binding_scope_kind(declaration, source, prefix) != :closed
+    else
+      _not_queryable -> false
+    end
+  end
+
   # ---------------------------------------------------------------------------------
   # Private: per-clause pipeline + fold/assemble (design §5.1 steps 2-5).
   # ---------------------------------------------------------------------------------

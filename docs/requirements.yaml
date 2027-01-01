@@ -37278,8 +37278,8 @@ requirements:
   - id: REQ-526
     title: "Follow-up to REQ-519 (SEC RA-6): rule the type-definition catalogue reads (GET .../definitions*) into :self_service (design and SEC ruling first)"
     owner: CODE-DESIGNER
-    status: in_progress
-    # synced 2026-12-29: merged: 74f807d7b; not built: AC4 the implementation requirement IMPL-526-A (ruled by SEC-526-R01) is not filed in docs/requirements.yaml, so AC3 and AC5 are not carried either; the route still is not :self_service. Design record and rulings R01-R04 exist.
+    status: done
+    # 2027-01-01: the design record and rulings R01-R04 (section 4 of the record, where this team records them) exist; IMPL-526-A is filed as REQ-973 and built in the same change.
     stage: S7
     gh: 2535
     # Source: GH #2535; SEC ruling RA-6 of the REQ-519 design (verbatim text in the REQ-525 header); route census lib/letflow/design/req519-enforced-writers-and-flag-on.md section 5, row EntitiesDefinitionsRead. Part of the RA-6 follow-up that 2f-b may not merge before (see the REQ-525 header). Split from REQ-525 because the entity-definition routes have a different permission and a different leak surface (the column catalogue of a type).
@@ -63693,3 +63693,31 @@ requirements:
       - "13. Nothing else: the diff of this slice shows no file under lib/ or priv/ (no route, no permission, no setting, no store, no migration), no change of the server, no change of the value a picker stores (the id of the record stays the id of the record), no change of the lists that hold a fixed word, no change of the employee picker of the order line, no change of the rules of the module (the positions offered are still the positions of the chosen unit, a retired unit or position is still not offered, the save of the create form is still blocked while the units or the positions could not be read), no change of the words of a failed read and of a cut list, no new prop on the shared picker (REQ-964 owns its contract), no change of the required-field rule (REQ-961 owns the mark), no date field, no multi-select, no inline style and no colour that is not a token; the checks of the web application (npm run check) are green."
       - "14. The gates: cd web && npm run check passes with its real output quoted (the type check, the lint, the unit tests and the guards), the tests of the family pass (the five page test files named above), the REVIEWER verdict is recorded, the state table of the task carries a row for every changed rendering surface (the four screens are already in the harness), and the Kazakh words touched by this slice are listed in the summary as a machine draft for the native check."
     depends_on: [REQ-964]
+
+  - id: REQ-973
+    title: "GET /entities/definitions/active/:name becomes a :self_service read for scoped readers, shaped before the fetch (IMPL-526-A of REQ-526; SEC-526-R01)"
+    owner: ELIXIR-DEV
+    status: done
+    stage: S7
+    gh: 2535
+    # Source: GH #2535; lib/letflow/design/req526-entity-definitions-self-service.md section 4 (ruling SEC-526-R01), section 5 (the criteria below, items 1-12) and section 6. The prefix edit the design calls IMPL-526-0 is part of this entry.
+    description: >
+      Route E1 only. The route is classed :self_service and its handler shapes by the caller's
+      EntitiesQuery scope set before any row is read (SEC-526-Q1 = Q1-a, SEC-526-Q2 = Q2-a): a
+      name the caller may not query answers the same 404 as a name with no definition. The three
+      other entity-definition reads stay :tenant_wide (SEC-526-R02 to R04). No new permission, no
+      response field, no seed, no migration.
+    acceptance_criteria:
+      - "1. SelfServiceEntry admits the prefix /entities/definitions (/entities/records stays rejected; the walk's @self_service_prefixes stays /me, /help), and @self_service_routes gains exactly {route: \"GET /entities/definitions/active/:name\", key: :EntitiesDefinitionsRead, class: :self_service, ruling: \"SEC-526-R01\"}."
+      - "2. The authz_get declaration of that route changes scope: :tenant_wide to scope: :self_service; no other declaration changes."
+      - "3. The route walk and RouteScope.audit_routes/3 are green and the tenant-wide default snapshot is byte-unchanged (the route is declared, so it never had a line)."
+      - "4. Under on, a scoped holder of EntitiesDefinitionsRead gets 200 with the body shape of a tenant-wide holder for a type it may query (declared, EntitiesQuery set not :none, not hidden by TypeAccess or a module read gate)."
+      - "5. Under on, for a type the scoped caller may not query the response is byte-identical to that of a nonexistent name: existing undeclared type, EntitiesQuery set :none, TypeAccess-hidden type, absent name; a principal without the coarse permission still gets the uniform 403."
+      - "6. An existing undeclared type and a nonexistent name run the same database statements, and the definition row is not read."
+      - "7. Under off and shadow, and for tenant-wide holders, the answer is unchanged and no scope declaration is read; shadow produces no denial evidence."
+      - "8. Another tenant's definition name answers the same 404 as an absent one (INV-1)."
+      - "9. The response gains no field derived from a record, task, instance or attachment."
+      - "10. Own SECURITY-REVIEWER code verdict (INV-1, INV-2, INV-5, INV-6) cited in the PR body; the PR says Refs #2535, never Closes."
+      - "11. docs/roles.md and the scope-enforcement runbook are updated (item 5 of the on list and a LIMIT- line saying which types a scoped user gets 404 for), with the router moduledoc and the route list."
+      - "12. A {:column, c} declaration with a missing column or a :latest source answers 404, matching the compiler's binding_scope_kind, and a test pins it."
+    depends_on: [REQ-526]
