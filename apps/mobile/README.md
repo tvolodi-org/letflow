@@ -233,9 +233,13 @@ Every step is online only; nothing is stored on the device.
 A refusal that leads to a step opens that step by itself (REQ-745 AC4): the
 surplus line form opens after `scan_no_line`, with the place and the scanned
 item filled, and the line list, where the quantity of a line is typed, opens
-after `scan_ambiguous`. Neither of them waits for a button. A scan that fits
-no line is the way to a surplus line, so the way back to the form is another
-scan of the same code.
+after `scan_ambiguous`. Neither of them waits for a button. The sentence of
+the refusal is on the screen behind the form, so the form carries it as its
+first line under the title (the text of `scan_no_line` itself, no new text).
+A scan that fits no line is the way to a surplus line, so the way back to the
+form is another scan of the same code, after `Cancel`. One form at a time: a
+scan that comes while the form is open puts no code into the quantity and
+opens no second form.
 
 ## Web / PWA (M1)
 

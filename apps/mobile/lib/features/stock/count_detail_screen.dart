@@ -47,6 +47,10 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
   /// once, not on every notification of the controller.
   CountRefusal? _answered;
 
+  /// The surplus line form is open. A scan that comes while it is open
+  /// answers no second form (REQ-745 AC4).
+  bool _surplusOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -89,7 +93,7 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
       // The sheet opens after the frame: the dialog is not built while the
       // screen builds.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_openSurplus(context));
+        if (mounted) unawaited(_openSurplus(context, reason: refusal));
       });
     } else if (refusal == CountRefusal.scanAmbiguous) {
       // The quantity of a line is typed on the line list: the list opens.
@@ -411,21 +415,40 @@ class _CountDetailScreenState extends ConsumerState<CountDetailScreen> {
     if (value != null) await _c.setCount(line.lineNo, value);
   }
 
-  Future<void> _openSurplus(BuildContext context) async {
-    final draft = await _c.prepareSurplus();
-    if (!context.mounted) return;
-    final result = await showDialog<SurplusResult>(
-      context: context,
-      builder: (context) => SurplusLineSheet(draft: draft, pickers: _pickers),
-    );
-    if (result == null) return;
-    await _c.addSurplus(
-      locationId: result.locationId,
-      catalogItemId: result.catalogItemId,
-      unitRef: result.unitRef,
-      quantity: result.quantity,
-      catalogLotId: result.catalogLotId,
-    );
+  /// Opens the surplus line form. [reason] is the refusal that led to it:
+  /// the form carries the sentence of the refusal, because the sentence on
+  /// the screen is hidden behind the form (REQ-745 AC4).
+  ///
+  /// One form at a time: a scan that comes while the form is open opens no
+  /// second form and puts no code into the quantity of the open one.
+  Future<void> _openSurplus(
+    BuildContext context, {
+    CountRefusal? reason,
+  }) async {
+    if (_surplusOpen) return;
+    _surplusOpen = true;
+    try {
+      final draft = await _c.prepareSurplus();
+      if (!context.mounted) return;
+      final result = await showDialog<SurplusResult>(
+        context: context,
+        builder: (context) => SurplusLineSheet(
+          draft: draft,
+          pickers: _pickers,
+          refusalKey: reason?.messageKey,
+        ),
+      );
+      if (result == null) return;
+      await _c.addSurplus(
+        locationId: result.locationId,
+        catalogItemId: result.catalogItemId,
+        unitRef: result.unitRef,
+        quantity: result.quantity,
+        catalogLotId: result.catalogLotId,
+      );
+    } finally {
+      _surplusOpen = false;
+    }
   }
 }
 

@@ -98,6 +98,43 @@ Map<String, dynamic> _answer(Map<String, dynamic> data) {
   };
 }
 
+/// The gateway of the count screen with one counted line: every code but
+/// the place resolves to the item of the line, and every scan is refused with
+/// [reason]. The place is the code 'L'; every other code is an item code.
+FakePutCapableHttpGateway _refusedGateway(String reason) =>
+    FakePutCapableHttpGateway((c) {
+      if (c.path == _query) return _answer(c.data as Map<String, dynamic>);
+      if (c.path.endsWith('/codes/resolve')) {
+        final value = (c.data as Map)['value'];
+        return value == 'L'
+            ? {
+                'status': 'assigned',
+                'value': 'L',
+                'target_type': 'location_node',
+                'target_id': _loc,
+              }
+            : {
+                'status': 'assigned',
+                'value': value,
+                'target_type': 'catalog_item',
+                'target_id': _item,
+              };
+      }
+      if (c.path.endsWith('/scan')) {
+        throw ValidationError(fieldErrors: const [], reason: reason);
+      }
+      if (c.path.endsWith('/surplus-lines')) {
+        return {..._line(), 'line_no': 2, 'counted_quantity': '4'};
+      }
+      if (c.path.endsWith('/lines')) {
+        return {
+          'rows': [_line()],
+          'next_cursor': null,
+        };
+      }
+      return {'id': 'c1', 'status': 'counting', 'number': 'N-7'};
+    });
+
 void main() {
   setUpAll(loadTestMessageCatalogue);
   setUp(() => source = FakeScanSource());
@@ -359,11 +396,137 @@ void main() {
     // The line list is open: the quantity of a line is typed there, and no
     // button was tapped to open it.
     expect(
-      tester.widget<ChoiceChip>(find.byKey(const Key('stock-tab-lines'))).selected,
+      tester
+          .widget<ChoiceChip>(find.byKey(const Key('stock-tab-lines')))
+          .selected,
       isTrue,
     );
     expect(find.byKey(const Key('stock-entry-1')), findsNothing);
     expect(find.byKey(const Key('stock-type-quantity')), findsNothing);
+  });
+
+  // REQ-745 AC4: the sentence that explains the refusal is on the screen
+  // behind the form, so the form carries it: it is the first line under the
+  // title, and it is the sentence of scan_no_line itself (no new text).
+  testWidgets('AC4c: the refusal sentence is the first line of the form', (
+    tester,
+  ) async {
+    final g = _refusedGateway('scan_no_line');
+    await tester.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1')));
+    await tester.pumpAndSettle();
+    // The place first, then a code of an item that is on no line.
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'L');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'I');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    final sheet = find.byKey(const Key('stock-surplus-sheet'));
+    expect(sheet, findsOneWidget);
+    final title = find.descendant(
+      of: sheet,
+      matching: find.text('Add a surplus line'),
+    );
+    expect(title, findsOneWidget);
+    final refusal = find.descendant(
+      of: sheet,
+      matching: find.byKey(const Key('stock-surplus-refusal')),
+    );
+    expect(refusal, findsOneWidget);
+    // The sentence of the refusal itself, not a new text.
+    expect(
+      tester.widget<Text>(refusal).data,
+      'No line for this code in this place; add a surplus line',
+    );
+    // It stands under the title and above the first row of the form.
+    expect(
+      tester.getTopLeft(refusal).dy,
+      greaterThan(tester.getTopLeft(title).dy),
+    );
+    expect(
+      tester.getTopLeft(refusal).dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const Key('stock-surplus-item'))).dy,
+      ),
+    );
+  });
+
+  // REQ-745 AC4: the way back to the form is another scan. After 'Cancel' the
+  // next unlisted scan opens the form again, and so does the same item.
+  testWidgets('AC4d: after Cancel the next unlisted scan opens the form', (
+    tester,
+  ) async {
+    final g = _refusedGateway('scan_no_line');
+    await tester.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'L');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'I');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-surplus-sheet')), findsOneWidget);
+    // Cancel closes the form.
+    await tester.tap(find.byKey(const Key('stock-surplus-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-surplus-sheet')), findsNothing);
+    // The same item again: the form opens again, with the item filled.
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'I');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-surplus-sheet')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('stock-surplus-sheet')),
+        matching: find.textContaining('IT-1'),
+      ),
+      findsOneWidget,
+    );
+    // Cancel, then another unlisted code: the form opens again too.
+    await tester.tap(find.byKey(const Key('stock-surplus-cancel')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'J');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-surplus-sheet')), findsOneWidget);
+  });
+
+  // REQ-745 AC4: a scan that comes while the form is open puts no code into
+  // the quantity and opens no second form.
+  testWidgets('AC4e: a scan while the form is open opens no second form', (
+    tester,
+  ) async {
+    final g = _refusedGateway('scan_no_line');
+    await tester.pumpWidget(_app(g, const CountDetailScreen(countId: 'c1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'L');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('stock-typed')), 'I');
+    await tester.tap(find.byKey(const Key('stock-send')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stock-surplus-sheet')), findsOneWidget);
+    // A scan comes while the form is open. The barrier of the form covers the
+    // screen, so the callback of the send button is called directly: the
+    // scan reaches the controller the way a scan of the camera reaches it.
+    final typed = tester.widget<TextField>(
+      find.byKey(const Key('stock-typed')),
+    );
+    typed.controller!.text = 'K';
+    final send = tester.widget<ButtonStyleButton>(
+      find.byKey(const Key('stock-send')),
+    );
+    send.onPressed!();
+    await tester.pumpAndSettle();
+    // One form, not two.
+    expect(find.byKey(const Key('stock-surplus-sheet')), findsOneWidget);
+    // The code of the scan is in no quantity: the quantity of the form is
+    // what the user typed, and the user typed nothing.
+    final qty = tester.widget<TextField>(
+      find.byKey(const Key('stock-surplus-qty')),
+    );
+    expect(qty.controller!.text, isNot(contains('K')));
+    expect(qty.controller!.text, isEmpty);
   });
 
   // REQ-745 AC5: the names of the masters a page of lines points at, one
