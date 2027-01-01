@@ -18,12 +18,14 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { maintenanceApi, type ClassException, type MaintenanceClass, type WorkType } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_PLAN_MANAGE } from './maintenancePermissions'
 import { errorMessageId } from './maintenanceModel'
+import { classOption } from './maintenancePickers'
 
 /** What the editor holds for one work type of the class. */
 type Choice = 'class' | 'excluded' | 'own'
@@ -155,13 +157,19 @@ export default function MaintenanceCardClassSection({ cardId }: { cardId: string
     return undefined
   }, [activeClasses, picked, linkedId, linked.data])
 
+  // The class of the card (REQ-970): the shared search-and-choose picker. The screen reads EVERY active class
+  // (the pages are read until the cursor of the server is gone), so the picker filters the list it has and asks
+  // the server for nothing. The empty choice is the word of the screen ('Not linked').
   const classOptions = useMemo(() => {
-    const options = activeClasses.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))
+    const options = [
+      { value: '', name: t('maintenance.plan.classSelectNone') },
+      ...activeClasses.map((c) => classOption(c)),
+    ]
     if (linkedId != null && linked.data != null && !options.some((o) => o.value === linkedId)) {
-      options.push({ value: linkedId, label: `${linked.data.code} · ${linked.data.name}` })
+      options.push(classOption(linked.data))
     }
     return options
-  }, [activeClasses, linkedId, linked.data])
+  }, [activeClasses, linkedId, linked.data, t])
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.plan(tenantId, cardId) })
@@ -250,14 +258,13 @@ export default function MaintenanceCardClassSection({ cardId }: { cardId: string
       <FormSection title={t('maintenance.plan.classSection')}>
         <QueryStateBoundary state={state} onRetry={retry}>
         <FormRow>
-          <Select
+          <RefPicker
             name="card-class"
             label={t('maintenance.plan.classSelect')}
             width="m"
             value={picked}
-            placeholder={t('maintenance.plan.classSelectNone')}
             options={classOptions}
-            onChange={choose}
+            onChange={(v) => choose(v ?? '')}
             data-testid="card-class-select"
           />
         </FormRow>

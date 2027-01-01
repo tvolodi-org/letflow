@@ -7,6 +7,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { API, READ_ONLY, bodiesOf, renderMaintenance, type ClientMock } from './maintenanceTestKit'
 import type { AccessState } from '@/auth/access/types'
+import { choose } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -417,7 +418,7 @@ describe('the meters of an equipment card', () => {
     await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(1))
     // the same body on another meter of the same card: the key of one meter is not the key of another
     // (the server scopes an idempotency key to the tenant, not to the meter)
-    fireEvent.change(document.querySelector('select[name="meter"]') as HTMLSelectElement, { target: { value: 'm-2' } })
+    await choose('meters-picker', 'm-2')
     fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
     fireEvent.click(screen.getByTestId('meters-submit'))
     await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-2/readings`)).toHaveLength(1))
@@ -426,7 +427,7 @@ describe('the meters of an equipment card', () => {
     expect(first['idempotency_key']).not.toBe(second['idempotency_key'])
 
     // the entry is done: the next entry of the same meter starts with a new key
-    fireEvent.change(document.querySelector('select[name="meter"]') as HTMLSelectElement, { target: { value: 'm-1' } })
+    await choose('meters-picker', 'm-1')
     fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
     fireEvent.click(screen.getByTestId('meters-submit'))
     await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(2))

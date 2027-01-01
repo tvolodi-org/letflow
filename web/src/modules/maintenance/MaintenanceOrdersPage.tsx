@@ -14,7 +14,6 @@ import { Plus } from 'lucide-react'
 import { useAccess } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
 import { useToast } from '@/hooks/useToast'
-import { ACTIVE_TRUE, DELETED_FALSE, fetchCardsPage } from '@/modules/assets/assets.api'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Dialog } from '@/components/ui/Dialog'
@@ -23,6 +22,7 @@ import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { ProcessBindingStrip } from '@/components/processBindings/ProcessBindingStrip'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { classifyError } from '@/utils/classifyError'
@@ -34,6 +34,7 @@ import { maintenanceApi, ORDER_STATUSES, ORDER_TYPES, type MaintenanceOrder } fr
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
 import { formatDate } from '@/i18n/format'
+import { useEquipmentLoader } from './maintenancePickers'
 import {
   errorMessageId,
   formatWhen,
@@ -121,12 +122,9 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
     return (classes.data?.rows ?? []).find((c) => c.id === planId)?.code ?? null
   }
 
-  const cards = useQuery({
-    queryKey: maintenanceQueryKeys.list(tenantId, 'cards|orders-filter'),
-    queryFn: async () => (await fetchCardsPage('assets_card', [DELETED_FALSE, ACTIVE_TRUE], undefined, 200)).items,
-    enabled: canRead,
-    retry: false,
-  })
+  // The filter of the equipment (REQ-970): the shared search-and-choose picker. The list of the equipment is
+  // not loaded by the screen, so the picker asks the server as the user types and says that the list is partial.
+  const equipmentLoader = useEquipmentLoader(card, t('maintenance.orders.filterAll'))
 
   const order = useQuery({
     queryKey: maintenanceQueryKeys.order(tenantId, selectedId ?? ''),
@@ -347,18 +345,15 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
                 placeholder={t('maintenance.orders.type.all')}
                 onChange={(v) => setFilter('type', v)}
               />
-              <Select
+              <RefPicker
                 name="card"
+                data-testid="orders-filter-equipment"
                 label={t('maintenance.orders.filterCard')}
                 width="m"
                 value={card}
-                options={(cards.data ?? []).map((c) => {
-                  const number = String(c.field_values['inventory_number'] ?? '')
-                  const name = String(c.field_values['name'] ?? '')
-                  return { value: c.record_id, label: name === '' ? number : `${number} · ${name}` }
-                })}
-                placeholder={t('maintenance.orders.filterAll')}
-                onChange={(v) => setFilter('card', v)}
+                loadOptions={equipmentLoader}
+                display="codeName"
+                onChange={(v) => setFilter('card', v ?? '')}
               />
             </div>
           }
@@ -396,8 +391,6 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
         <MaintenanceAssigneeSelect
           value={assignee}
           onChange={setAssignee}
-          users={assignees.users}
-          isError={assignees.isError}
           error={assigneeError ?? undefined}
         />
       </Dialog>

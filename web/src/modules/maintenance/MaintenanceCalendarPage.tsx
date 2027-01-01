@@ -20,6 +20,7 @@ import { CalendarGrid, monthCells, shiftMonth, shiftWeek, weekCells } from '@/co
 import { FilterBar, type FilterChip } from '@/components/ui/FilterBar'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
@@ -27,6 +28,7 @@ import { maintenanceApi, type ClassPage, type DueView, type MaintenanceOrder } f
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_READ } from './maintenancePermissions'
 import { formatPeriod } from '@/i18n/format'
+import { classText, useClassLoader } from './maintenancePickers'
 
 const WEEKDAY_IDS = [0, 1, 2, 3, 4, 5, 6].map((n) => `maintenance.calendar.wd${n}`)
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -43,10 +45,6 @@ interface CalendarData {
   orders: MaintenanceOrder[]
   due: DueView
 }
-
-/** The readable name of a class: its code and its name, never its id alone. */
-const classLabel = (c: { code: string | null; name: string | null }): string =>
-  [c.code, c.name].filter(Boolean).join(' · ')
 
 export default function MaintenanceCalendarPage() {
   return (
@@ -106,9 +104,13 @@ function MaintenanceCalendarScreen() {
     retry: false,
   })
 
-  // The pick of the class filter: the active classes of the tenant (the list of the module, M-6). A list that does
-  // not come leaves the calendar working with no class filter (the screen does not fail on it). Its own cache
-  // key: the list of the classes reads the same rows with a paged shape, and one entry holds one shape.
+  // The pick of the class filter (REQ-970): the shared search-and-choose picker. The list of the classes is not
+  // loaded by the screen, so the picker asks the server as the user types, through the route of the module, and
+  // says that the list it shows is partial.
+  const classLoader = useClassLoader(t('maintenance.calendar.classAll'), classFilter, t('maintenance.calendar.classUnknown'))
+  // The classes of the tenant (the list of the module, M-6): the chip of the filter names the chosen class the
+  // way the picker shows it. Its own cache key: the list of the classes reads the same rows with a paged shape,
+  // and one entry holds one shape. The picker reads the same key, so the list is read once.
   const classes = useQuery<ClassPage>({
     queryKey: maintenanceQueryKeys.calendarClasses(tenantId),
     queryFn: () => maintenanceApi.listClasses(true),
@@ -116,15 +118,6 @@ function MaintenanceCalendarScreen() {
     retry: false,
   })
   const classRows = classes.data?.rows ?? []
-  // A class of the address that the list does not offer (it has not come yet, it failed, or the class was retired)
-  // gets an option of its own, so the pick always shows the filter that is in force and never an empty control.
-  const classOptions = [
-    { value: '', label: t('maintenance.calendar.classAll') },
-    ...classRows.map((c) => ({ value: c.id, label: classLabel(c) })),
-    ...(classFilter !== '' && !classRows.some((c) => c.id === classFilter)
-      ? [{ value: classFilter, label: t('maintenance.calendar.classUnknown') }]
-      : []),
-  ]
 
   const orders = data.data?.orders ?? []
   const due = data.data?.due.rows ?? []
@@ -166,7 +159,7 @@ function MaintenanceCalendarScreen() {
   }
   if (classFilter !== '') {
     const picked = classRows.find((c) => c.id === classFilter)
-    chips.push({ id: 'class', label: picked ? classLabel(picked) : t('maintenance.calendar.classUnknown') })
+    chips.push({ id: 'class', label: picked ? classText(picked) : t('maintenance.calendar.classUnknown') })
   }
 
   return (
@@ -190,14 +183,14 @@ function MaintenanceCalendarScreen() {
           ]}
           onChange={setType}
         />
-        <Select
+        <RefPicker
           name="class"
           label={t('maintenance.calendar.filterClass')}
           width="m"
           data-testid="calendar-filter-class"
           value={classFilter}
-          options={classOptions}
-          onChange={setClass}
+          loadOptions={classLoader}
+          onChange={(v) => setClass(v ?? '')}
         />
       </FilterBar>
       <div className="lf-calendar-bar">

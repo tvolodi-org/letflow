@@ -7,29 +7,29 @@
  *  The form is the detail pane of the list of the work orders (the rule 2a of the design system: one record is
  *  written in the pane of the list, never on a page of its own). The address `admin/maintenance/orders/new`
  *  opens it in that pane; the list stays on the screen while it is open. */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
 import { useToast } from '@/hooks/useToast'
-import { ACTIVE_TRUE, DELETED_FALSE, fetchCardsPage } from '@/modules/assets/assets.api'
 import { Button } from '@/components/ui/Button'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
 import { FormActions, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { classifyError } from '@/utils/classifyError'
-import { MaintenanceAssigneeSelect, useAssignees } from './MaintenanceAssigneeSelect'
+import { MaintenanceAssigneeSelect } from './MaintenanceAssigneeSelect'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, URGENCIES, type CreateOrderBody, type Urgency } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_ORDER_MANAGE } from './maintenancePermissions'
 import { MAX_DESCRIPTION, codePoints, errorMessageId } from './maintenanceModel'
+import { useEquipmentLoader } from './maintenancePickers'
 
-const ASSET_CARD = 'assets_card'
 
 function newKey(): string {
   return globalThis.crypto?.randomUUID?.() ?? `k-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -90,23 +90,9 @@ function MaintenanceOrderForm({
     enabled: canManage && fromRequest,
     retry: false,
   })
-  const cards = useQuery({
-    queryKey: maintenanceQueryKeys.list(tenantId, 'cards|order'),
-    queryFn: async () => (await fetchCardsPage(ASSET_CARD, [DELETED_FALSE, ACTIVE_TRUE], undefined, 200)).items,
-    enabled: canManage && !fromRequest,
-    retry: false,
-  })
-  const assignees = useAssignees()
-
-  const cardOptions = useMemo(
-    () =>
-      (cards.data ?? []).map((c) => {
-        const number = String(c.field_values['inventory_number'] ?? '')
-        const name = String(c.field_values['name'] ?? '')
-        return { value: c.record_id, label: name === '' ? number : `${number} · ${name}` }
-      }),
-    [cards.data],
-  )
+  // The equipment of the order (REQ-970): the shared search-and-choose picker. The list of the equipment is not
+  // loaded by the screen, so the picker asks the server as the user types and says that the list is partial.
+  const equipmentLoader = useEquipmentLoader(cardId)
 
   const save = useMutation({
     mutationFn: () => {
@@ -146,7 +132,7 @@ function MaintenanceOrderForm({
   }
 
   const source = request.data
-  const sourceError = request.isError ? classifyError(request.error) : cards.isError ? classifyError(cards.error) : 'success'
+  const sourceError = request.isError ? classifyError(request.error) : 'success'
   const assetLabel =
     source != null
       ? `${source.asset.inventory_number ?? ''}${source.asset.name != null && source.asset.name !== '' ? ` · ${source.asset.name}` : ''}`
@@ -177,7 +163,7 @@ function MaintenanceOrderForm({
       <DetailHeader title={t('maintenance.orders.newTitle')} />
       <QueryStateBoundary
         state={sourceError}
-        onRetry={() => void (fromRequest ? request.refetch() : cards.refetch())}
+        onRetry={() => void request.refetch()}
       >
         <form
           className="lf-form"
@@ -214,16 +200,18 @@ function MaintenanceOrderForm({
               </>
             ) : (
               <>
-                <Select
+                <RefPicker
                   name="asset_card_id"
+                  data-testid="order-equipment"
                   label={t('maintenance.orders.card')}
                   width="l"
                   value={cardId}
-                  options={cardOptions}
-                  placeholder={t('maintenance.requests.cardPlaceholder')}
+                  loadOptions={equipmentLoader}
+                  display="codeName"
+                  required
                   error={cardError ?? undefined}
                   onChange={(v) => {
-                    setCardId(v)
+                    setCardId(v ?? '')
                     setCardError(null)
                   }}
                 />
@@ -254,12 +242,7 @@ function MaintenanceOrderForm({
                 />
               </>
             )}
-            <MaintenanceAssigneeSelect
-              value={assignee}
-              onChange={setAssignee}
-              users={assignees.users}
-              isError={assignees.isError}
-            />
+            <MaintenanceAssigneeSelect value={assignee} onChange={setAssignee} />
           </FormSection>
           <FormActions
             dirty={dirty}

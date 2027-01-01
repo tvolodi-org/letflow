@@ -7,30 +7,27 @@
  *  The form is the detail pane of the list of the requests (the rule 2a of the design system: one record is
  *  written in the pane of the list, never on a page of its own). The address `admin/maintenance/requests/new`
  *  opens it in that pane; the list stays on the screen while it is open. */
-import { useEffect, useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useAccess } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
 import { useToast } from '@/hooks/useToast'
 import { useObjectUrl } from '@/hooks/useObjectUrl'
-import { ACTIVE_TRUE, DELETED_FALSE, fetchCardsPage } from '@/modules/assets/assets.api'
 import { Button } from '@/components/ui/Button'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
 import { FormActions, FormSection } from '@/components/ui/FormSection'
 import { PhotoUploadPicker } from '@/components/ui/PhotoUploadPicker'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { Select } from '@/components/ui/Select'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, URGENCIES, type Urgency } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
-import { MAINTENANCE_REQUEST_CREATE } from './maintenancePermissions'
 import { MAX_DESCRIPTION, MAX_PHOTOS, codePoints, errorMessageId, photoErrorId } from './maintenanceModel'
-
-const ASSET_CARD = 'assets_card'
+import { cardText, useEquipmentCard, useEquipmentLoader } from './maintenancePickers'
 
 interface StagedPhoto {
   key: string
@@ -100,7 +97,6 @@ function MaintenanceRequestForm({
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const { can } = useAccess()
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
   const navigate = useNavigate()
@@ -117,27 +113,12 @@ function MaintenanceRequestForm({
   const [cardError, setCardError] = useState<string | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
 
-  const canCreate = can(MAINTENANCE_REQUEST_CREATE)
-
-  const cards = useQuery({
-    queryKey: maintenanceQueryKeys.list(tenantId, `cards|${presetCard}`),
-    queryFn: async () => {
-      const page = await fetchCardsPage(ASSET_CARD, [DELETED_FALSE, ACTIVE_TRUE], undefined, 200)
-      return page.items
-    },
-    enabled: canCreate,
-    retry: false,
-  })
-
-  const cardOptions = useMemo(
-    () =>
-      (cards.data ?? []).map((c) => {
-        const number = String(c.field_values['inventory_number'] ?? '')
-        const name = String(c.field_values['name'] ?? '')
-        return { value: c.record_id, label: name === '' ? number : `${number} · ${name}` }
-      }),
-    [cards.data],
-  )
+  // The equipment of the request (REQ-970): the shared search-and-choose picker. The list of the equipment is
+  // not loaded by the screen, so the picker asks the server as the user types and says that the list it shows is
+  // partial.
+  const equipmentLoader = useEquipmentLoader(cardId)
+  // The equipment the address preset: the field is read-only then, and the screen reads that one record.
+  const preset = useEquipmentCard(presetCard)
 
   const save = useMutation({
     mutationFn: async () => {
@@ -193,7 +174,7 @@ function MaintenanceRequestForm({
     setPhotos(next)
   }
 
-  const chosen = cardOptions.find((o) => o.value === cardId)
+  const chosenText = preset.card == null ? '' : cardText(preset.card)
 
   /** The form holds a change while a field differs from the value it started with: the pane of the list keeps
    *  the Escape key then, so a key pressed to leave a field does not drop what the user wrote. Every field the
@@ -219,8 +200,8 @@ function MaintenanceRequestForm({
     <>
       <DetailHeader title={t('maintenance.requests.newTitle')} />
       <QueryStateBoundary
-        state={cards.isError ? classifyError(cards.error) : 'success'}
-        onRetry={() => void cards.refetch()}
+        state={presetCard !== '' && preset.isError ? classifyError(preset.error) : 'success'}
+        onRetry={() => void preset.refetch()}
       >
         <form
             className="lf-form"
@@ -240,18 +221,20 @@ function MaintenanceRequestForm({
             )}
             {presetCard !== '' ? (
               <Field label={t('maintenance.requests.card')} readOnly data-testid="request-card-readonly">
-                <input name="asset_card_id" value={chosen?.label ?? presetCard} readOnly />
+                <input name="asset_card_id" value={chosenText} readOnly />
               </Field>
             ) : (
-              <Select
+              <RefPicker
                 name="asset_card_id"
+                data-testid="request-equipment"
                 label={t('maintenance.requests.card')}
                 width="l"
                 value={cardId}
-                options={cardOptions}
-                placeholder={t('maintenance.requests.cardPlaceholder')}
+                loadOptions={equipmentLoader}
+                display="codeName"
+                required
                 onChange={(v) => {
-                  setCardId(v)
+                  setCardId(v ?? '')
                   setCardError(null)
                 }}
               />

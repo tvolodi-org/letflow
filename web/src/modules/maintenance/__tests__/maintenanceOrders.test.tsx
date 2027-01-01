@@ -11,6 +11,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { MaintenanceOrder } from '../maintenance.api'
 import { API, CARDS, READ_ONLY, WITH_ALL, WITH_MANAGE, bodiesOf, request, renderMaintenance, type ClientMock } from './maintenanceTestKit'
+import { choose, openPicker, pickerInput, shownRows } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -120,14 +121,11 @@ describe('AC1 the order form', () => {
 
   it('direct it sends asset_card_id, description and urgency, with the chosen assignee', async () => {
     renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
     // the option of the form, not the one of the filter of the list beside it
-    await within(card).findByRole('option', { name: /FA-1/ })
-    fireEvent.change(card, { target: { value: 'c-1' } })
+    await choose('order-equipment', 'c-1')
     fireEvent.change(screen.getByTestId('order-description'), { target: { value: 'Belt is torn' } })
     fireEvent.change(screen.getByLabelText('Urgency'), { target: { value: 'urgent' } })
-    await screen.findByRole('option', { name: 'Cy Tech' })
-    fireEvent.change(screen.getByLabelText('Assignee'), { target: { value: 'u-3' } })
+    await choose('maintenance-assignee', 'u-3')
     fireEvent.click(screen.getByTestId('order-save'))
     await waitFor(() => expect(bodiesOf(client, `${API}/orders`)).toHaveLength(1))
     const body = bodiesOf(client, `${API}/orders`)[0]!
@@ -137,10 +135,8 @@ describe('AC1 the order form', () => {
 
   it('direct without a description sends nothing', async () => {
     renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
     // the option of the form, not the one of the filter of the list beside it
-    await within(card).findByRole('option', { name: /FA-1/ })
-    fireEvent.change(card, { target: { value: 'c-1' } })
+    await choose('order-equipment', 'c-1')
     fireEvent.click(screen.getByTestId('order-save'))
     await waitFor(() => expect(screen.getByText('Describe the fault.')).toBeInTheDocument())
     expect(bodiesOf(client, `${API}/orders`)).toHaveLength(0)
@@ -148,15 +144,14 @@ describe('AC1 the order form', () => {
 
   it('the assignee picker lists only active users', async () => {
     renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
-    await screen.findByRole('option', { name: 'Ann Planner' })
-    const names = within(screen.getByLabelText('Assignee')).getAllByRole('option').map((o) => o.textContent)
-    expect(names).toEqual(['Choose a person', 'Ann Planner', 'Cy Tech'])
+    await openPicker('maintenance-assignee')
+    await waitFor(() => expect(shownRows('maintenance-assignee')).toEqual(['Ann Planner–ann', 'Cy Tech–cy']))
   })
 
   it('a refused list of users says so and Save still works without an assignee', async () => {
     server({ usersFail: true })
     renderMaintenance('/admin/maintenance/orders/new?request=r-1', WITH_ALL)
-    expect(await screen.findByTestId('assignee-load-error')).toBeInTheDocument()
+    expect(await screen.findByTestId('maintenance-assignee-error')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('order-save')).not.toBeDisabled())
     fireEvent.click(screen.getByTestId('order-save'))
     await waitFor(() => expect(bodiesOf(client, `${API}/orders`)).toHaveLength(1))
@@ -217,12 +212,10 @@ describe('the form of a new order is the pane of the list of the orders', () => 
   it('a chosen equipment keeps the Escape key: the pane does not close', async () => {
     renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
     await screen.findByTestId('order-description')
-    const card = screen.getByLabelText('Equipment')
-    await within(card).findByRole('option', { name: /FA-1/ })
-    fireEvent.change(card, { target: { value: 'c-1' } })
+    await choose('order-equipment', 'c-1')
     fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
     // the equipment is a required field: the choice is not dropped by a key pressed to leave the field
-    expect((screen.getByLabelText('Equipment') as HTMLSelectElement).value).toBe('c-1')
+    expect(pickerInput('order-equipment').value).toBe('FA-1 – Press machine')
   })
 
   it('a changed urgency keeps the Escape key: the pane does not close', async () => {
@@ -328,8 +321,7 @@ describe('AC2 the list and the page', () => {
     renderMaintenance('/admin/maintenance/orders/o-1', WITH_MANAGE)
     fireEvent.click(await screen.findByTestId('order-assign'))
     const dialog = await screen.findByTestId('assign-dialog')
-    await within(dialog).findByRole('option', { name: 'Cy Tech' })
-    fireEvent.change(within(dialog).getByLabelText('Assignee'), { target: { value: 'u-3' } })
+    await choose('maintenance-assignee', 'u-3')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Assign' }))
     await waitFor(() => expect(bodiesOf(client, `${API}/orders/o-1/assign`)).toEqual([{ user_id: 'u-3' }]))
   })

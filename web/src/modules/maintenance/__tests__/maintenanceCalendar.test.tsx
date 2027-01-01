@@ -9,6 +9,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { monthCells, shiftMonth, shiftWeek, weekCells } from '@/components/ui/CalendarGrid'
 import { maintenanceRouteObjects } from '../maintenanceRoutes'
 import { API, READ_ONLY, renderMaintenance, type ClientMock } from './maintenanceTestKit'
+import { choose, pickerInput } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -259,9 +260,7 @@ describe('maintenance calendar filters', () => {
     serve()
     renderCalendarWithAddress('/admin/maintenance/calendar')
     expect(await screen.findByTestId('calendar-empty')).toBeInTheDocument()
-    const pick = document.querySelector('select[name="class"]') as HTMLSelectElement
-    expect(pick.options).toHaveLength(3)
-    fireEvent.change(pick, { target: { value: 'k-2' } })
+    await choose('calendar-filter-class', 'k-2')
     await waitFor(() => expect(screen.getByTestId('probe-url').textContent).toContain('class_id=k-2'))
     await waitFor(() => expect(paths().some((p) => p.includes('plan_id=k-2'))).toBe(true))
   })
@@ -299,8 +298,7 @@ describe('maintenance calendar filters', () => {
     renderCalendarWithAddress('/admin/maintenance/calendar')
     expect(await screen.findByTestId('calendar-order')).toHaveTextContent('WO-1')
     // The pick of the class has no class to offer, and the calendar still works.
-    const pick = document.querySelector('select[name="class"]') as HTMLSelectElement
-    expect(pick.options).toHaveLength(1)
+    expect(await screen.findByTestId('calendar-filter-class-error')).toBeInTheDocument()
     expect(screen.getByTestId('calendar-due-overdue')).toBeInTheDocument()
   })
 
@@ -308,10 +306,8 @@ describe('maintenance calendar filters', () => {
     serve()
     renderCalendarWithAddress('/admin/maintenance/calendar?class_id=k-9')
     expect(await screen.findByTestId('calendar-filtered-empty')).toBeInTheDocument()
-    const pick = document.querySelector('select[name="class"]') as HTMLSelectElement
     // The pick shows the filter that is in force, never an empty control.
-    expect(pick.value).toBe('k-9')
-    expect(pick.selectedOptions[0].textContent).toBe('Class not in the list')
+    await waitFor(() => expect(pickerInput('calendar-filter-class').value).toBe('Class not in the list'))
   })
 
   it('keeps its class list out of the cache of the classes screen: one key, one shape', async () => {

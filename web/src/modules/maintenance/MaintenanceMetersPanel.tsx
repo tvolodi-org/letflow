@@ -26,7 +26,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Field } from '@/components/ui/Field'
 import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
-import { Select } from '@/components/ui/Select'
+import { RefPicker } from '@/components/ui/RefPicker'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { useToast } from '@/hooks/useToast'
 import { localToIsoInZone } from '@/i18n/format'
@@ -34,6 +34,7 @@ import { classifyError } from '@/utils/classifyError'
 import { maintenanceApi, type MeterRow } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { formatWhenInZone, meterErrorId } from './maintenanceModel'
+import { meterOption } from './maintenancePickers'
 
 /** The value text the server accepts: an integer or a decimal with at most three decimals (a JSON float is refused
  *  there, so the value travels as a string). The same rule as the phone sheet of the meter reading. */
@@ -74,8 +75,8 @@ function meterLabel(meter: MeterRow): string {
   return `${meter.code}${meterName(meter)}`
 }
 
-/** The name of a meter as the picker shows it: the code, the name and the unit. */
-function meterOption(meter: MeterRow): string {
+/** The text of a meter as a message shows it: the code, the name and the unit. */
+function meterText(meter: MeterRow): string {
   return `${meterLabel(meter)} (${meter.unit})`
 }
 
@@ -122,7 +123,9 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
   })
 
   const rows = useMemo(() => meters.data?.meters ?? [], [meters.data])
-  const options = useMemo(() => rows.map((m) => ({ value: m.id, label: meterOption(m) })), [rows])
+  // The meter of the reading (REQ-970): the shared search-and-choose picker. The screen reads every meter of
+  // the card, so the picker filters the list it has and asks the server for nothing.
+  const options = useMemo(() => rows.map((m) => meterOption(m)), [rows])
   const chosen = meterId === '' ? (rows[0]?.id ?? '') : meterId
   const chosenMeter = rows.find((m) => m.id === chosen)
 
@@ -143,7 +146,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
       return maintenanceApi.enterReading(body.meterId, payload, entryKey.current.key)
     },
     onSuccess: (reading) => {
-      toast.success(t('maintenance.meters.entered', { meter: chosenMeter ? meterOption(chosenMeter) : reading.meter_id }))
+      toast.success(t('maintenance.meters.entered', { meter: chosenMeter ? meterText(chosenMeter) : reading.meter_id }))
       setValue('')
       setNote('')
       setCorrection(false)
@@ -272,14 +275,15 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                 </div>
               )}
               <FormRow>
-                <Select
+                <RefPicker
                   name="meter"
+                  data-testid="meters-picker"
                   label={t('maintenance.meters.meter')}
                   width="m"
                   value={chosen}
                   options={options}
                   onChange={(next) => {
-                    setMeterId(next)
+                    setMeterId(next ?? '')
                     // The refusal of the last entry is about the meter and the value that were sent: it does not
                     // belong to the next one.
                     resetEnter()

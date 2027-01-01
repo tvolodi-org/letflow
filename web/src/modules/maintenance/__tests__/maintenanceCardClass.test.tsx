@@ -8,6 +8,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { API, READ_ONLY, renderMaintenance } from './maintenanceTestKit'
 import type { AccessState } from '@/auth/access/types'
 import type { ClassException, PlanWork, WorkType } from '../maintenance.api'
+import { choose } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)
 
@@ -156,8 +157,7 @@ describe('maintenance card class section', () => {
     serve(UNLINKED, { link: NOT_LINKED })
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-select')
-    await screen.findByRole('option', { name: 'PRESS · Presses' })
-    fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-1' } })
+    await choose('card-class-select', 'k-1')
     fireEvent.click(screen.getByTestId('card-class-save'))
     await waitFor(() => expect(linkBodies()).toHaveLength(1))
     expect(linkBodies()[0]).toEqual({ class_id: 'k-1', exceptions: {} })
@@ -193,8 +193,7 @@ describe('maintenance card class section', () => {
     serve(UNLINKED, { link: NOT_LINKED, put: () => ({ status: 409, details: { reason: 'card_has_class' } }) })
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-select')
-    await screen.findByRole('option', { name: 'PRESS · Presses' })
-    fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-1' } })
+    await choose('card-class-select', 'k-1')
     fireEvent.click(screen.getByTestId('card-class-save'))
     const error = await screen.findByTestId('card-class-error')
     expect(error).toHaveTextContent('This equipment already has another class.')
@@ -253,10 +252,10 @@ describe('maintenance card class section', () => {
     serve()
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-work-oil')
-    fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-2' } })
+    await choose('card-class-select', 'k-2')
     await screen.findByTestId('card-class-work-tyre')
     fireEvent.change(selectOf('card-class-work-tyre'), { target: { value: 'excluded' } })
-    fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-1' } })
+    await choose('card-class-select', 'k-1')
     fireEvent.click(screen.getByTestId('card-class-save'))
     await waitFor(() => expect(linkBodies()).toHaveLength(1))
     expect(linkBodies()[0]).toEqual({ class_id: 'k-1', exceptions: {} })

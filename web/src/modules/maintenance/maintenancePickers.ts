@@ -1,0 +1,217 @@
+/** maintenancePickers — REQ-970 slice D. The options and the loaders of the shared search-and-choose picker
+ *  (web/src/components/ui/RefPicker.tsx) for the screens of the maintenance module.
+ *
+ *  The lists of this module are NOT the list of the product: the equipment is read by the query route of the
+ *  assets module (one page of 200 cards), the classes by the route of the module (`GET /classes`) and the people
+ *  by the route of the identity (`GET /identity/users`). So the pickers of the module ask the server as the user
+ *  types, through the route the screen already reads: the list they show is then partial, and the picker says so
+ *  (the shared line of the partial list, the design's point 3).
+ *
+ *  The display of each kind (rule 17 of the design system, the display of the family of REQ-970):
+ *  - the EQUIPMENT is `CODE – Title`: its inventory number is what people type and read aloud;
+ *  - the CLASS, the METER and the PERSON are the translated name first and the code small;
+ *  - the METER keeps its unit in the extra text of the option: it is searched and never shown (the picker shows
+ *    the name and the code only).
+ *  Never an id and never a UUID: the name and the code are the only two things a picker shows. */
+import { useCallback } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '@/auth/AuthContext'
+import { usersApi } from '@/api/identity'
+import { entitiesApi } from '@/api/entities'
+import { ACTIVE_TRUE, DELETED_FALSE, fetchCardsPage, searchCards } from '@/modules/assets/assets.api'
+import type { RefPickerLoader, RefPickerOption } from '@/components/ui/RefPicker'
+import { matchReference } from '@/lib/references/refMatch'
+import type { EntityRecord, User } from '@/types/api'
+import { maintenanceApi, type MaintenanceClass, type MeterRow } from './maintenance.api'
+import { maintenanceQueryKeys } from './maintenanceQueryKeys'
+
+/** The type of the equipment card (the assets module). */
+export const ASSET_CARD = 'assets_card'
+
+/** The size of the page of the equipment: the same one the screen read before the picker. */
+export const EQUIPMENT_PAGE_SIZE = 200
+
+/** The size of the page of the people: the same one the screen read before the picker. */
+export const PEOPLE_PAGE_SIZE = 200
+
+/** The equipment as the picker shows it: `CODE – Title`. */
+export function cardOption(card: EntityRecord): RefPickerOption {
+  const number = String(card.field_values['inventory_number'] ?? '')
+  const name = String(card.field_values['name'] ?? '')
+  return { value: card.record_id, name, code: number === '' ? undefined : number }
+}
+
+/** The text of an equipment, for a screen that shows it outside a picker (the read-only field of a form
+ *  that opens with an equipment). */
+export function cardText(card: EntityRecord): string {
+  const number = String(card.field_values['inventory_number'] ?? '')
+  const name = String(card.field_values['name'] ?? '')
+  return name === '' ? number : `${number} · ${name}`
+}
+
+/** The class of the equipment: the name first and the code small. */
+export function classOption(c: MaintenanceClass): RefPickerOption {
+  return { value: c.id, name: c.name, code: c.code }
+}
+
+/** The text of a class, for a screen that shows it outside a picker (the chip of the filter of the
+ *  calendar): the name first and the code small, the way the picker shows it. */
+export function classText(c: { code: string | null; name: string | null }): string {
+  const name = c.name ?? ''
+  const code = c.code ?? ''
+  if (name === '') return code
+  if (code === '' || code === name) return name
+  return `${name} – ${code}`
+}
+
+/** The meter of a reading: the name first and the code small; the unit is searched, never shown. */
+export function meterOption(m: MeterRow): RefPickerOption {
+  return { value: m.id, name: m.name ?? '', code: m.code, searchText: m.unit }
+}
+
+/** The person who does the work: the display name first and the user name small (the way the Organization
+ *  family shows a user account, REQ-966). */
+export function userOption(u: Pick<User, 'id' | 'username' | 'display_name'>): RefPickerOption {
+  return { value: u.id, name: u.display_name !== '' ? u.display_name : u.username, code: u.username }
+}
+
+/** The one equipment of the address: the form that opens with an equipment reads it by its id, so the field
+ *  shows its number and its name and never the id. */
+export function useEquipmentCard(id: string): {
+  card: EntityRecord | null
+  error: unknown
+  isError: boolean
+  isPending: boolean
+  refetch: () => void
+} {
+  const { session } = useAuth()
+  const tenantId = session?.tenant_id ?? ''
+  const query = useQuery({
+    queryKey: ['maintenance', 'equipment', tenantId, id],
+    queryFn: async () => {
+      const res = await entitiesApi.queryRecords(ASSET_CARD, {
+        filters: [{ field: 'record_id', op: 'in' as const, value: [id] }],
+        page_size: 1,
+      })
+      return res.items.find((r) => r.record_id === id) ?? null
+    },
+    enabled: id !== '',
+    retry: false,
+  })
+  return {
+    card: query.data ?? null,
+    error: query.error,
+    isError: query.isError,
+    isPending: query.isPending,
+    refetch: () => void query.refetch(),
+  }
+}
+
+/** The loader of the equipment picker: the server is asked as the user types, through the query route the
+ *  screen already reads (the number of the card and its name are two searches there). The list it shows is
+ *  partial, and the picker says so.
+ *
+ *  `currentId` is the equipment the field holds: an equipment that the list does not hold (retired, or past
+ *  the page) is read by its id and stays visible by its name. */
+export function useEquipmentLoader(currentId = '', emptyChoice = ''): RefPickerLoader {
+  const { session } = useAuth()
+  const tenantId = session?.tenant_id ?? ''
+  const queryClient = useQueryClient()
+  return useCallback(
+    async (term: string) => {
+      const q = term.trim()
+      const page =
+        q === ''
+          ? await fetchCardsPage(ASSET_CARD, [DELETED_FALSE, ACTIVE_TRUE], undefined, EQUIPMENT_PAGE_SIZE)
+          : await searchCards(ASSET_CARD, [DELETED_FALSE, ACTIVE_TRUE], q)
+      const options = page.items.map(cardOption)
+      if (emptyChoice !== '') options.unshift({ value: '', name: emptyChoice })
+      const truncated = 'truncated' in page ? page.truncated : page.next_cursor !== null
+      let current: RefPickerOption | undefined
+      if (currentId !== '' && !options.some((o) => o.value === currentId)) {
+        // The equipment of the field is not in the list: it is read by its id, so it stays visible by its name.
+        current = await queryClient
+          .fetchQuery({
+            queryKey: ['maintenance', 'equipment', tenantId, currentId],
+            queryFn: async () => {
+              const res = await entitiesApi.queryRecords(ASSET_CARD, {
+                filters: [{ field: 'record_id', op: 'in' as const, value: [currentId] }],
+                page_size: 1,
+              })
+              return res.items.find((r) => r.record_id === currentId) ?? null
+            },
+            retry: false,
+          })
+          .then((card) => (card == null ? undefined : cardOption(card)), () => undefined)
+      }
+      return { options, truncated, current }
+    },
+    [currentId, emptyChoice, queryClient, tenantId],
+  )
+}
+
+/** The loader of the class picker: the route of the module has no search of its own, so the list it answers is
+ *  narrowed by the term on the screen. The list is partial (the route answers one page), and the picker says
+ *  so. The empty choice of a filter stands first in the list. */
+export function useClassLoader(emptyChoice: string, currentId = '', unknownWord = ''): RefPickerLoader {
+  const { session } = useAuth()
+  const tenantId = session?.tenant_id ?? ''
+  const queryClient = useQueryClient()
+  return useCallback(
+    async (term: string) => {
+      const page = await queryClient.fetchQuery({
+        queryKey: maintenanceQueryKeys.calendarClasses(tenantId),
+        queryFn: () => maintenanceApi.listClasses(true),
+        retry: false,
+      })
+      const rows = page.rows.filter((c) => matchReference({ name: c.name, code: c.code }, term))
+      const options = [{ value: '', name: emptyChoice }, ...rows.map(classOption)]
+      let current: RefPickerOption | undefined
+      if (currentId !== '' && !page.rows.some((c) => c.id === currentId)) {
+        // The class of the filter is not in the list: it is read by its id, so it stays visible by its name. A
+        // class the server does not know any more keeps the word of the screen (never its id).
+        current = await queryClient
+          .fetchQuery({
+            queryKey: ['maintenance', 'class', tenantId, currentId],
+            queryFn: () => maintenanceApi.getClass(currentId),
+            retry: false,
+          })
+          .then(
+            (c) =>
+              c != null && typeof c.id === 'string'
+                ? classOption(c)
+                : unknownWord === ''
+                  ? undefined
+                  : { value: currentId, name: unknownWord },
+            () => (unknownWord === '' ? undefined : { value: currentId, name: unknownWord }),
+          )
+      }
+      return { options, truncated: page.next_cursor !== null, current }
+    },
+    [currentId, emptyChoice, queryClient, tenantId, unknownWord],
+  )
+}
+
+/** The loader of the person picker: the server matches the user name, the display name and the e-mail of the
+ *  active accounts of the tenant (the route the screen already reads). The list is partial, and the picker
+ *  says so. */
+export function usePeopleLoader(): RefPickerLoader {
+  const { session } = useAuth()
+  const tenantId = session?.tenant_id ?? ''
+  const queryClient = useQueryClient()
+  return useCallback(
+    async (term: string) => {
+      const search = term.trim()
+      const page = await queryClient.fetchQuery({
+        queryKey: ['maintenance', 'people', tenantId, search],
+        queryFn: () => usersApi.list({ search: search === '' ? undefined : search, status: 'active', page_size: PEOPLE_PAGE_SIZE }),
+        retry: false,
+      })
+      return {
+        options: page.items.filter((u) => u.status === 'active').map(userOption),
+        truncated: page.next_cursor != null,
+      }
+    },
+    [queryClient, tenantId],
+  )
+}
