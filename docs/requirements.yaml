@@ -36442,6 +36442,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: 31c5aae15; built; only missing: ratification of decision 0074 by the owner or REVIEWER (AC1), its Sign-off and status still read pending/PROPOSED. REVIEWER and CODE-DESIGN-VALIDATOR verdicts for AC13 are in the PR #3451 Gates block. REQ-603 part A was merged despite this.
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: ratification of 0074 (AC1) and its P5 shared-bytes list (F-509-1).
     stage: S7
     gh: 2677
     # Source: GH #2677 (filed by letflow-2). Blocked on GH #2675; NOT validated by REQ-VALIDATOR (failed twice 2026-10-16; a design stub that must be split). Id allocated by letflow-2.
@@ -39138,6 +39139,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: cc1630ece; built; only missing: SECURITY-REVIEWER verdict on decision 0067 x_ layer (AC10); PR #3213 Gates says N/A and the Sign-off reads pending. REVIEWER PASS_WITH_FINDINGS is recorded.
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): REVIEWER FAIL, SECURITY-REVIEWER PASS, not closed; left: F-550-1, F-550-2 and the Sign-off (AC10).
     stage: S7
     gh: 3174
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "tenant extensions to module entities": an x_ tenant layer that module upgrades never overwrite; "its own follow-up record (0055 D4 keeps only the constraints an upgrade imposes)"); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D4 (DIRECTION only) and open point 9; docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates", candidate (b). Written by the business analyst (T-0464) 2026-10-25. Not yet validated.
@@ -39432,8 +39434,9 @@ requirements:
   - id: REQ-546
     title: "GET /definitions/:id and GET /definitions/active/:name become :self_service reads (IMPL-525-B of REQ-525; SEC-525-R02 and SEC-525-R03)"
     owner: ELIXIR-DEV
-    status: in_progress
+    status: done
     # synced 2026-12-29: merged: 7ee14a1a4; built; only missing: recorded SECURITY-REVIEWER code verdict and REVIEWER verdict (AC13); PR #3193 body is a stray file path with no Gates block (and says Closes #3169, not Refs #2535). AC1-12 found on main.
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): REVIEWER PASS and SECURITY-REVIEWER PASS; AC13 tests and static checks pass (output quoted in that file). Not met: AC13's PR-body line (merged #3193 says Closes and cites no verdict); this review's PR carries the verdicts with Refs #2535 instead.
     stage: S7
     gh: 3169
     # Source: GH #2535; lib/letflow/design/req525-definitions-services-self-service.md section 6 row IMPL-525-B, section 4 rulings SEC-525-R02 and SEC-525-R03 (RECORDED by SECURITY-REVIEWER, T-0427), section 5 acceptance criteria 1 to 8, section 7 documentation table row IMPL-525-B; code read: lib/letflow/routers/definitions.ex (authz_get "/active/:name" and authz_get "/:id") and test/fixtures/route_scope/tenant_wide_default_routes.txt (the lines "GET /definitions/:id DefinitionsRead" and "GET /definitions/active/:name DefinitionsRead"). Written by the business analyst (T-0439) 2026-10-25. Not yet validated.
@@ -39545,6 +39548,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: 150745923; built; only missing: SECURITY-REVIEWER verdict on decision 0069 (AC9); PR #3234 Gates says N/A and the Sign-off reads pending. REVIEWER PASS is recorded (caveat: D8 slice plan has no separate reasons/sources lines).
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: F-562-1 to F-562-3 and the Sign-off (AC9).
     stage: S7
     gh: 3197
     # Source: docs/migration/core-roadmap-20261014.md section "Wave 3: breadth of configuration", row "Solution versioning and per-tenant overrides" (decision record needed: yes, amends 0039 D7); docs/migration/decisions/0039-platform-module-solution-layering.md D7 ("Tenant configuration is additive only": the 3-way pack-update machinery "remains the fallback, not the normal path"); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D1 (the unit of upgrade is the module version; per-artefact versions stay); code read: lib/letflow/definitions/solution_pack.ex (@default_pack_version "1.0.0", pack_version/1, export/4, install/3, apply_pack_update/6), lib/letflow/definitions.ex (compute_pack_update_plan/5), lib/letflow/definitions/solution_pack_install.ex (table solution_pack_installs: pack_id, installed_version, status), lib/letflow/definitions/solution_pack_artefact_base.ex (table solution_pack_artefact_bases), lib/letflow/definitions/pack_update_resolution.ex (table pack_update_resolutions), lib/letflow/routers/solution_packs.ex (POST /:pack_id/update-review, POST /:pack_id/update-apply). Written by the business analyst (T-0465) 2026-10-25. Not yet validated.
@@ -40043,6 +40047,7 @@ requirements:
     owner: CODE-DESIGNER
     status: in_progress
     # synced 2026-12-29: merged: 943d1d95d; built; only missing: SECURITY-REVIEWER verdict on decision 0070 (AC9); PR #3235 Gates says N/A and the Sign-off reads pending. REVIEWER PASS_WITH_FINDINGS is recorded (caveat: D6 slice list has no separate reasons/sources lines).
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): PASS_WITH_FINDINGS, not closed; left: F-566-1 and the Sign-off (AC9).
     stage: S7
     gh: 3205
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "tenant-owned entity types"); docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates" (a); decisions 0050 (D3 reference contract, D6, D8) and 0051 (D1, D5, D6, D7, D11, D12); code read: lib/letflow/entities/type_access.ex (moduledoc: restriction rows govern access to a type and carry no read/write distinction; authorized?/3), lib/letflow/entities/definition_access.ex (create/3, activate/3), lib/letflow/entities/step_writes.ex (check_type_access/2), lib/letflow/entities/scope_declaration.ex (moduledoc: a declaration is owned by a module, "never read from a tenant definition"; a type no manifest names is :undeclared and returns no data to a scoped caller), lib/letflow/entities/managed_types.ex. Written by the business analyst (T-0493) 2026-10-25. Not yet validated.
@@ -41828,9 +41833,11 @@ requirements:
   - id: REQ-585
     title: "Tenant branding palette beyond the primary colour: secondary brand colour in the server allowlist, both tenant-config responses and web theming (BilimBaga retirement criterion 9, T9a)"
     owner: ELIXIR-DEV
-    status: in_progress
+    status: done
     # synced 2026-12-22: merged: abd8ca495, d6fa948e9; not built: the web consumer components, the admin-screen field and the mobile half of REQ-585 (the remainder the web half names)
-    # PM decision 2027-01-01: the web half of REQ-585 is DROPPED, not to be built - the web consumer components and the admin-screen field. The reason is the design system's own: the secondary brand colour is an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give it one defined use; right now it is an unused promise"; web/src/styles/legacy-bridge.css carries the platform default with the note "unused promise (NOTES.md 3.4)"; docs/design-system/README.md: "`secondary` stays in the allowlist but is unused"). What is still open after this decision is the mobile half alone: the Flutter client under apps/mobile/ does not read branding.secondary_color (TenantBranding.fromJson in apps/mobile/lib/api/api_client.dart parses app_name, logo_url and primary_color only, and the mobile theme applies no tenant colour at all - apps/mobile/lib/design_system/letflow_theme.dart). The mobile half is left as it is and is not built here; the status stays in_progress for it.
+    # PM decision 2027-01-01: the web half of REQ-585 is DROPPED, not to be built - the web consumer components and the admin-screen field. The reason is the design system's own: the secondary brand colour is an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give it one defined use; right now it is an unused promise"; web/src/styles/legacy-bridge.css carries the platform default with the note "unused promise (NOTES.md 3.4)"; docs/design-system/README.md: "`secondary` stays in the allowlist but is unused"). What is still open after this decision is the mobile half alone: the Flutter client under apps/mobile/ does not read branding.secondary_color (TenantBranding.fromJson in apps/mobile/lib/api/api_client.dart parses app_name, logo_url and primary_color only, and the mobile theme applies no tenant colour at all - apps/mobile/lib/design_system/letflow_theme.dart). The mobile half alone was still open after that decision; the PM decision of 2027-01-01 that follows drops it too, so nothing of this requirement is left to build and the status is done.
+    # PM decision 2027-01-01 (the mobile half, T-5659): the mobile half of REQ-585 is DROPPED, not to be built - the Flutter client reading branding.secondary_color - for the same reason as the web half: the design system marks the secondary brand colour an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give it one defined use; right now it is an unused promise"; docs/design-system/README.md: "`secondary` stays in the allowlist but is unused"). The client parses app_name, logo_url and primary_color only (TenantBranding.fromJson in apps/mobile/lib/api/api_client.dart) and the phone theme applies no tenant colour at all (apps/mobile/lib/design_system/letflow_theme.dart). The server half stays as built: the allowlist of lib/letflow/identity/tenant.ex and the route of lib/letflow/routers/mobile_tenant_config.ex, whose response carries the optional branding.secondary_color key that no client reads. Merged: abd8ca495, d6fa948e9 (the server half and the web half of the build); every acceptance line of this entry is proved by them (the per-line proofs are in docs/status/requirement-sync-batch2.md), and with both halves dropped no part of the entry is missing.
+    # synced 2027-01-01 (T-5659): status done - merged: abd8ca495, d6fa948e9; every acceptance line of this entry is proved by them (per-line proofs: the REQ-585 row of docs/status/requirement-sync-batch2.md); checked on the merged tree: lib/letflow/identity/tenant.ex, lib/letflow/routers/tenant_config.ex, lib/letflow/routers/mobile_tenant_config.ex, lib/letflow/tenant_config_bundle.ex, web/src/theming/brandingDefaults.ts, web/src/styles/tokens.css, apps/mobile/lib/api/api_client.dart, apps/mobile/lib/design_system/letflow_theme.dart
     stage: S8
     gh: 3313
     # Source: docs/migration/bilimbaga-retirement-status.md section 9 ("Branding, missing" items 1 and 4); docs/migration/decisions/0020-frontend-architecture.md (branding row: "a small fixed set of brand colours", allowlist stays closed); lib/letflow/identity/tenant.ex (@brand_colors_allowed_keys, validate_brand_colors/2, brand_colors_allowed_keys/0); lib/letflow/identity/color_contrast.ex (meets_wcag_aa_normal_text?/2); lib/letflow/routers/tenant_settings.ex (partition_brand_colors/1); lib/letflow/routers/tenant_config.ex (branding_from_settings/1); lib/letflow/routers/mobile_tenant_config.ex (branding_from_settings/1, primary_color_from_settings/1); lib/letflow/tenant_config_bundle.ex (reads Tenant.brand_colors_allowed_keys/0); web/src/theming/brandingDefaults.ts (BRAND_COLOR_CSS_PROPERTY) and applyBranding.ts; web/src/auth/tenantConfig.ts; web/src/styles/tokens.css. Written by the business analyst (T-0671) 2026-10-26. Not yet validated.
@@ -41895,14 +41902,26 @@ requirements:
       PATCH /api/v1/tenant/settings. A secondary field on that admin screen is not a later slice any
       more: the PM decision of 2027-01-01 drops it with the web consumer components, so the secondary
       colour is set through the API only.
+      NO MOBILE CONSUMER, AND NONE PLANNED. The Flutter client under apps/mobile/ does not read
+      branding.secondary_color and will not: TenantBranding.fromJson in
+      apps/mobile/lib/api/api_client.dart parses app_name, logo_url and primary_color only, and the
+      phone theme applies no tenant colour at all (apps/mobile/lib/design_system/letflow_theme.dart:
+      "The colour a company may set on the web is not applied here"). PM decision 2027-01-01: the
+      mobile half of this requirement - the client reading the secondary colour - is DROPPED, not to
+      be built, for the same reason as the web half: the design system marks the secondary brand
+      colour an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give
+      it one defined use; right now it is an unused promise"; docs/design-system/README.md:
+      "`secondary` stays in the allowlist but is unused"). The server half stays as built: the
+      mobile tenant-config response of lib/letflow/routers/mobile_tenant_config.ex carries the
+      optional branding.secondary_color key, and no client reads it.
       OUT OF SCOPE, SEPARATE LATER SLICES. Logo upload (item 4 of the retirement status section 9: an
       upload path replacing the logo_url string) is NOT built here and gets its own requirement;
       logo_url stays an absolute http(s) URL string. Also not here: further colour keys (background,
-      font), login-page and e-mail branding, custom domains, and the Flutter client reading
-      secondary_color - the mobile half, which stays open after the PM decision of 2027-01-01 and is
-      left as it is (the Flutter client parses app_name, logo_url and primary_color only). A secondary
-      field on the admin screen is not a later slice any more: the PM decision of 2027-01-01 drops it
-      with the web consumer components.
+      font), login-page and e-mail branding, and custom domains. The Flutter client reading
+      secondary_color - the mobile half - is not a later slice any more: the PM decision of 2027-01-01
+      drops it, so the client is left as it is (it parses app_name, logo_url and primary_color only).
+      A secondary field on the admin screen is not a later slice any more: the PM decision of
+      2027-01-01 drops it with the web consumer components.
     acceptance_criteria:
       - "Letflow.Identity.Tenant.brand_colors_allowed_keys/0 returns exactly [\"primary\", \"secondary\"]; a unit test in test/letflow/identity/tenant_test.exs pins the list"
       - "settings_changeset/2 accepts brand_colors %{\"secondary\" => \"#1971C2\"} (a 6-digit hex meeting 4.5:1 against both #F8F9FA and #FFFFFF) with no error, and accepts primary and secondary together"
@@ -43535,6 +43554,7 @@ requirements:
     owner: ELIXIR-DEV
     status: in_progress
     # synced 2026-12-29: merged: ba0627bb5; built; only missing: a SECURITY-REVIEWER and a REVIEWER verdict recorded in the repository or the merged PR body (AC10); that body carries no Gates block. Caveat: the PR body says Closes where AC10 wants Refs while later slices remain.
+    # after-merge review 2027-01-01 (T-5649, docs/status/after-merge-review-t5649.md): SECURITY-REVIEWER FAIL, REVIEWER PASS_WITH_FINDINGS, not closed; left: F-609-1, F-609-2 and AC10.
     stage: S7
     gh: 3417
     # Source: docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md section D4 (the two refusals, the DB check and identifier format, INV-5 uniform 404), D5 (permission, TENANT_ADMIN, audit entry with actor, type, name, before and after), D3 ("Remove": retire keeps the row and reserves the key; "Retype": not allowed in place), D1 (which types), "Expected implementation requirements" I2 ("security review mandatory; INV-10 cross-tenant negative test"), "Threat cases for SECURITY-REVIEWER" 1, 2, 3, 6, 7, open points OP-4 and OP-5; the note of REQ-576 (open_questions: the cap per type is stated at the write path of I2); the delivered I1 files lib/letflow/entities/entity_type_extension.ex, priv/repo/migrations/20261027300001_create_entity_type_extensions.exs and test/letflow/entities/entity_type_extension_test.exs; the neighbouring permission and route slice REQ-575 (lib/letflow/routers/number_sequences.ex, lib/letflow/number_sequences.ex create_definition_audited/3, test/letflow/api/number_sequences_route_classes_test.exs); lib/letflow/api/authorization.ex (endpoint_policy_key/2, required_permission/1); lib/letflow/entities/definitions.ex get_active_definition_by_name/2; lib/letflow/entities/type_access.ex authorized?/3; lib/letflow/entities/definition/ddl.ex valid_identifier?/1; docs/migration/decisions/0006 D2; docs/agents/instructions/security-invariants.md INV-1, INV-2, INV-5, INV-7, INV-10. Written by the business analyst (T-0814) 2026-10-28. Not yet validated.
