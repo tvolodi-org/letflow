@@ -10,17 +10,18 @@ command it quotes, at the revision named in the Inputs section.
 ## Inputs
 
 The revision this note was measured on: `origin/main` at
-`bc245ed3e6949c3640548362b68aef4e99a2f8c2` (2027-01-01), the revision this branch carries (the
-merge commit `8e0683fe8`). The counts below are the counts of the tree of that commit; this note
+`30f50396e12e69198d76e2d1898f875dd0941fc7` (2027-01-01), the revision this branch carries (the
+merge commit `aabdbcc9d`). The counts below are the counts of the tree of that commit; this note
 is the only file the branch adds to it, and a note is not a test file, so it moves no count.
 
 The trunk moved on while the note was written, and the counts were re-read at the new head
-before this revision was finalised. The commits after the revision above are
+before this revision was finalised. The two commits after the revision this note was first
+measured on (`bc245ed3e6949c3640548362b68aef4e99a2f8c2`) are
 `180ea2e93d37de35643101b743aa293e7966470c` and `30f50396e12e69198d76e2d1898f875dd0941fc7`
 (2027-01-01); they add one design page each (`docs/design/process-designer-slice-3c.md` and
 `docs/design/req-528-unit-master.md`) and change no test file
 (`git diff --name-only bc245ed3e origin/main -- test/ web/tests/ web/src/ apps/mobile/test/`
-prints nothing), so every count below is the same there. Measured at
+prints nothing), so the file counts are the same on both revisions. Measured at
 `30f50396e12e69198d76e2d1898f875dd0941fc7`: 3230 executable test files, the families 425, 31, 5,
 30, 36, 49 and 39, the union 472 and the docs-only 299.
 
@@ -77,23 +78,31 @@ path is measured separately below and is two orders of magnitude smaller than th
 files that merely name one.
 
 How the readers were counted, so a reader can re-run it: a file "reads" a path of a family when
-the path appears on a code line (not in a comment and not inside a `@moduledoc`/`@doc` block) and
-a file-reading call (`File.read`, `File.ls`, `readFileSync`, `Directory.list`, ...) takes that
-path or a name bound to it. Per family, on the same revision:
+the path - or a segment of it, as in `Path.join(["docs", "runbooks", "x.md"])` - is bound to a
+name on a code line (not in a comment and not inside a `@moduledoc`/`@doc` block) and a
+file-reading call (`File.read`, `File.ls`, `readFileSync`, `Directory.list`,
+`YamlElixir.read_from_file`, ...) takes that name, wherever the read sits in the file: the
+binding may be hundreds of lines above the read, and the name may be the source of a pipe
+(`@runbook |> File.read!()`). A path that is the argument of a read call counts too, and so
+does a path that a helper reads (the status-history helper opens the index). Three cases are NOT
+a read, and each of them is named in the per-file table below: a path that appears only as text
+in the file's own fixture, a path that appears only in a failure message, and an existence check
+(`File.exists?/1`, `File.regular?/1`) - the content is not read. Per family, on the same
+revision:
 
 | Family | Files naming it | Files that read one | ExUnit | vitest | flutter |
 |---|---:|---:|---:|---:|---:|
-| docs | 425 | 40 | 36 | 4 | 0 |
-| handoffs | 31 | 0 | 0 | 0 | 0 |
+| docs | 425 | 62 | 58 | 4 | 0 |
+| handoffs | 31 | 1 | 1 | 0 | 0 |
 | claude | 5 | 1 | 1 | 0 | 0 |
 | requirements_yaml | 30 | 6 | 6 | 0 | 0 |
 | decisions | 36 | 0 | 0 | 0 | 0 |
-| runbooks | 49 | 21 | 21 | 0 | 0 |
-| uat_fixtures | 39 | 4 | 4 | 0 | 0 |
+| runbooks | 49 | 40 | 40 | 0 | 0 |
+| uat_fixtures | 39 | 10 | 10 | 0 | 0 |
 
-The `handoffs` and `decisions` rows are zero readers because the files that read those paths are
-not tests: the lint that reads `handoffs/` is `mix letflow.lint_handoffs` (retired with
-`handoffs/`, T-1599 6.2), and the files that name a decision record name it in prose.
+The `handoffs` row has exactly one reader: the test of the lint that reads `handoffs/`
+(`mix letflow.lint_handoffs`, retired with `handoffs/`, T-1599 6.2) - that test goes with the
+lint. The `decisions` row has none: the files that name a decision record name it in prose.
 
 ## Tag rule per family
 
@@ -105,13 +114,21 @@ a source test.
 
 | Family | Files | Tag rule | Stays a source test when | Per-file read needed |
 |---|---:|---|---|---|
-| handoffs | 31 | Tag all. Kept from the inventory note, unchanged: `handoffs/` is the old pipeline's own record and no source behaviour depends on it. | never (no test reads it; the lint that does is retired with it) | no |
-| claude | 5 | Tag all, except the tests whose subject is a path filter that merely lists `.claude/` patterns (for example `test/letflow/ci_backend_path_filter_test.exs`, `test/letflow/risk_tier/risk_tier_test.exs`): those stay source and get a literal fixture. Kept from the inventory note, unchanged. | the file names `.claude/` as one pattern among many in a path-rule test | yes (1 file reads a role file) |
+| handoffs | 31 | Tag the one file that reads a handoff path - the test of the lint that is retired with `handoffs/`. The other 30 stay source: the inventory note's "tag all" was provisional, and it says so itself ("the path may be a fixture string, not an input"). | always, today: no test reads a handoff path | yes (1 file reads a handoff registry) |
+| claude | 5 | Tag the one file that reads an agent role file. The other four stay source: two of them - `test/letflow/ci_backend_path_filter_test.exs` and `test/letflow/risk_tier/risk_tier_test.exs` - are path-rule tests whose subject is a filter that lists `.claude/` patterns among many, so they stay source and get a literal fixture; the other two (`test/letflow/simulation/runner_template_and_outcomes_test.exs` and `test/mix/tasks/letflow_check_uat_scenario_schema_test.exs`) name the role file in a moduledoc. | the file names `.claude/` as one pattern among many in a path-rule test, or names it in prose | yes (1 file reads a role file) |
 | requirements_yaml | 30 | Tag when the test opens `docs/requirements.yaml`; keep when the literal is only an id or a message. Kept from the inventory note. The register lints that read it (`mix letflow.check_requirements_registration`, `letflow.check_req_id_collision`, `letflow.check_deferral_staleness`, `letflow.check_issue_refs`) move with it; where they run after the move is not decided here. | the file mentions a `REQ-nnn` id, not the file | yes (6 files read it) |
 | decisions | 36 | Tag when a test greps a decision record's text; keep when it only cites a record number in a moduledoc or a comment. Kept from the inventory note, unchanged. | always, today: no test reads a record | no |
-| runbooks | 49 | Tag all. Kept from the inventory note, unchanged: the runbook tests match exact lines of `docs/runbooks/*` (CRLF sensitive) and are pure documentation checks. | never | yes (21 files read one) |
-| uat_fixtures | 39 | Tag when the test loads files from `test/fixtures/uat` or `docs/uat`; the UAT scenario schema lint and the simulation runner tests follow the fixtures. Kept from the inventory note, unchanged. | the file names a fixture path but reads its own copy | yes (4 files read one) |
-| docs | 425 | Two steps, kept from the inventory note. (1) The files that also hit a narrower family take that family's rule. (2) The 299 files that hit no other family are classified by subtree (the table below). The generic `docs/` match is the noisiest and is never tagged wholesale. | always, unless the subtree rule below says tag | yes (40 files read one) |
+| runbooks | 49 | Tag the 40 files that read a runbook: the runbook is their subject, they match its exact lines (CRLF sensitive) and they are pure documentation checks. The other 9 stay source - they name a runbook in a failure message, in a fixture or in a directory listing of a secret scan. The inventory note's "tag all" was provisional. | the file names a runbook but reads no runbook | yes (40 files read one) |
+| uat_fixtures | 39 | Tag when the test loads files from `test/fixtures/uat` or `docs/uat`; the UAT scenario schema lint and the simulation runner tests follow the fixtures. Kept from the inventory note, unchanged. | the file names a fixture path but reads its own copy | yes (10 files read one) |
+| docs | 425 | Two steps, kept from the inventory note. (1) The files that also hit a narrower family take that family's rule. (2) The 299 files that hit no other family are classified by subtree (the table below). The generic `docs/` match is the noisiest and is never tagged wholesale. | always, unless the subtree rule below says tag | yes (62 files read one) |
+
+### Which table governs
+
+The per-file call table below governs. Where a family rule and a per-file row could be read
+differently, the per-file row wins; the family rule is the rule the per-file row applies, and
+the order-of-the-PRs table counts the per-file calls, not the family rules. A family rule that
+no per-file row contradicts is the rule for the files of that family that the per-file table
+does not name.
 
 ### A file that matches several families
 
@@ -133,26 +150,27 @@ name two), so the rows do not add up to 299.
 | `docs/` subtree | Files naming it | Of which read one | Tag call |
 |---|---:|---:|---|
 | `docs/guides/` | 92 | 1 | tag only the reader (`web/src/components/layout/__tests__/navGuardParity.test.tsx`); the other 91 stay source (a prose citation of the guide) |
-| `docs/issues/` | 26 | 0 | tag the files that read the issue records (`test/mix/tasks/letflow.audit_issue_closures_test.exs`, `test/mix/tasks/letflow_work_board_gates_test.exs`); the rest stay source |
-| `docs/status/` | 8 | 0 | tag the reader (`test/mix/tasks/letflow_work_board_gates_test.exs`); the rest stay source |
+| `docs/issues/` | 26 | 2 | tag the files that read the issue records (`test/mix/tasks/letflow.audit_issue_closures_test.exs`, `test/mix/tasks/letflow_check_issue_refs_test.exs`); the rest stay source |
+| `docs/status/` | 8 | 1 | tag the reader (`test/docs/requirement_status_invariants_test.exs`, which opens the index through the status-history helper); the rest stay source |
 | `docs/migration/` | 6 | 0 | tag when the file reads a decision record (none today); the rest stay source |
-| `docs/agents/` | 5 | 0 | tag when the file reads an agent instruction (`test/letflow/docs/name_citations_test.exs`); the rest stay source |
+| `docs/agents/` | 5 | 0 | stays source (a citation): the file that reads an agent instruction (`test/letflow/docs/name_citations_test.exs`) also names a runbook, so it is a runbook test and the runbook PR carries it |
 | `docs/bp/` | 58 | 1 | stays source: the business-process map stays in the public tree (the product's own tooling reads it), so `test/letflow/platform_processes/definition_v6_test.exs` keeps reading it in the checkout |
 | `docs/design/` | 14 | 1 | tag when the file reads a design page (`web/src/components/diagram/__tests__/processDesignerNote.test.ts`); the rest stay source |
-| `docs/security-probes/` | 15 | 1 | stays source with a literal fixture: the probe must keep running where the tree has no companion, so the class statement it asserts is copied into a fixture beside it |
-| `docs/frontend/` | 7 | 0 | stays source (a citation); the one file that reads the vocabulary file is decided in the table below |
+| `docs/security-probes/` | 15 | 2 | stays source with a literal fixture: the probe must keep running where the tree has no companion, so the class statement it asserts is copied into a fixture beside it (the two readers are `test/letflow/security_probe/g02_writer_start_inventory_test.exs` and `test/letflow/security_probe/g09_migration_impact_test.exs`) |
+| `docs/frontend/` | 7 | 0 | stays source (a citation): the file that names the vocabulary page (`web/tests/unit/xUiWidgetVocabulary.test.tsx`) names it in a comment and reads nothing |
 | `docs/assets/` | 4 | 1 | tag the reader (`test/letflow/modules/assets/form_count_inv8_test.exs`); the rest stay source |
 | `docs/testing/` | 4 | 0 | stays source (a citation) |
 | `docs/mobile/` | 2 | 0 | stays source (a citation in a Dart comment) |
 | `docs/open-source/` | 1 | 1 | stays source with a literal fixture: the OSS-1 report is companion material and is not on `main` at all, so the audit script keeps a fixture copy |
 | `docs/anti-patterns.md` | 13 | 0 | stays source (a citation, and the product's own allowlist already names it as "asserted on an in-memory description; never opened") |
 | `docs/roles.md` | 5 | 3 | tag the readers; the rest stay source |
-| `docs/platform-steps.md` | 1 | 1 | tag the reader (`test/letflow/qa_platform_step_runner_env_test.exs`) |
-| the other `docs/` pages (61 files, 13 of them mobile false positives: a Dart variable named `_docs` or a comment) | 61 | 0 | stays source |
+| `docs/platform-steps.md` | 1 | 0 | stays source: the file that reads the page (`test/letflow/qa_platform_step_runner_env_test.exs`) also reads two runbooks, so it is a runbook test and the runbook PR carries it |
+| the other `docs/` pages (61 files, 10 of them mobile false positives: a Dart variable named `_docs` or a comment) | 61 | 3 | tag the readers (`test/letflow/security_advisories_test.exs`, `web/src/__tests__/designerGuide.test.ts`, `web/src/__tests__/glossary-ui.test.ts`); the rest stay source |
 
 The 13 `apps/mobile/test/` files of the `docs` family are false positives of the `docs/` pattern:
-they name a Dart variable `_docs` or a comment. No mobile test reads a companion path, so no
-mobile test is tagged (see the runner section).
+9 of them name a Dart variable `_docs` (a URL prefix, as in
+`apps/mobile/test/features/stock/document_post_test.dart`) and 4 cite a guide page in a comment.
+No mobile test reads a companion path, so no mobile test is tagged (see the runner section).
 
 ### The files that name a path of `BACKEND_PATHS_RE`
 
@@ -183,7 +201,7 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 
 | Test file | Backend path it names | Call | Reason |
 |---|---|---|---|
-| `test/docs/requirement_status_invariants_test.exs` | docs/status/requirement_status*.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/docs/requirement_status_invariants_test.exs` | docs/status/requirement_status*.yaml | tag | the test reads the status index through the status-history helper; the index becomes companion material, so the test follows it |
 | `test/letflow/admission_test.exs` | handoffs/**/step* | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/android_release_build_test.exs` | docs/runbooks/mobile-android-release.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
 | `test/letflow/api/authorization_enforcement_test.exs` | handoffs/**/step* | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
@@ -192,7 +210,7 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/letflow/audit_capture_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/audit_dispositions_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/audit_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/letflow/ci_backend_path_filter_test.exs` | .claude/agents/uat-runner.md, docs/agents/shared/HANDOFF_PROTOCOL.md, docs/design/four-eyes-switch.md, docs/frontend/x-ui-widget-vocabulary.md, docs/issues/*.yaml, docs/migration/stage-7-simulation-uat-parity.md, docs/open-source/audit-report.md, docs/platform-steps.md, docs/requirements.yaml, docs/roles.md, docs/runbooks/**, docs/security-advisories.md, docs/status/requirement_status*.yaml, docs/status/work_board_cutover.yaml, handoffs/**/step*, handoffs/registry.json | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/letflow/ci_backend_path_filter_test.exs` | .claude/agents/uat-runner.md, docs/agents/shared/HANDOFF_PROTOCOL.md, docs/design/four-eyes-switch.md, docs/frontend/x-ui-widget-vocabulary.md, docs/issues/*.yaml, docs/migration/stage-7-simulation-uat-parity.md, docs/open-source/audit-report.md, docs/platform-steps.md, docs/requirements.yaml, docs/roles.md, docs/runbooks/**, docs/security-advisories.md, docs/status/requirement_status*.yaml, docs/status/work_board_cutover.yaml, handoffs/**/step*, handoffs/registry.json | stays source with a literal fixture | the allow-list of paths that are only quoted as text is the subject of the test; the paths it names leave the tree, so the list is copied into a fixture beside the test |
 | `test/letflow/ci_docs_only_test.exs` | docs/requirements.yaml, docs/roles.md, docs/runbooks/**, docs/guides/** | stays source | the paths are fixture strings the test feeds to the script; no document is read, so the test stays a source test |
 | `test/letflow/ci_select_tests_test.exs` | docs/requirements.yaml, docs/roles.md | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/definitions/export_import_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
@@ -269,7 +287,7 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/letflow/iss0979_audit_chain_lock_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/letflow_case_test.exs` | docs/requirements.yaml | tag | the test reads the requirement register; the register moves to the companion and the register lints move with it (where they run afterwards is not decided here) |
 | `test/letflow/login_directory/key_rotation_test.exs` | docs/runbooks/login-directory-pepper-rotation.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
-| `test/letflow/login_directory/no_secret_in_repo_test.exs` | docs/runbooks/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/letflow/login_directory/no_secret_in_repo_test.exs` | docs/runbooks/** | stays source | `docs/runbooks/` is one of the roots of the secret scan; the subject is the scan, not the runbook, so the file stays a source test - the scan covers less once the runbooks move out of the tree (a stage-5 question) |
 | `test/letflow/login_discovery/enablement_runbook_test.exs` | docs/runbooks/login-directory-enablement.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
 | `test/letflow/migration_filenames_test.exs` | docs/guides/**, docs/issues/*.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/module_upgrade/boot_test.exs` | docs/runbooks/module-write-handlers-manifest-hash.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
@@ -278,7 +296,7 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/letflow/modules/assets/runbook_test.exs` | docs/runbooks/wms-foundation.md, docs/roles.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
 | `test/letflow/modules/catalog_items/runbook_test.exs` | docs/runbooks/wms-foundation.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
 | `test/letflow/modules/codes/runbook_test.exs` | docs/runbooks/wms-foundation.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
-| `test/letflow/modules/exam/exam_edit_live_session_report_test.exs` | docs/runbooks/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/letflow/modules/exam/exam_edit_live_session_report_test.exs` | docs/runbooks/** | tag | the runbook is the subject: the test runs the report it names, so it becomes a companion test that reads the report through `companion_path/1` |
 | `test/letflow/modules/exam/exam_sessions_test.exs` | docs/issues/*.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/modules/locations/runbook_test.exs` | docs/runbooks/wms-foundation.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
 | `test/letflow/modules/mes_core/registration_test.exs` | docs/roles.md | tag | the test asserts the role matrix in `docs/roles.md`; that file becomes companion material (T-1599 4.3), so the test follows it |
@@ -320,7 +338,7 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/letflow/repository/entity_attachments_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/repository_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/req064_tenant_id_removal_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/letflow/risk_tier/risk_tier_test.exs` | docs/agents/ORCHESTRATOR.md, docs/agents/instructions/security-invariants.md, docs/agents/protocols/GIT_MERGE.md, docs/agents/shared/HANDOFF_PROTOCOL.md, docs/assets/asset-register.md, docs/assets/asset-xlsx.md, docs/assets/kz-forms-mapping.md, docs/assets/stock-workflow-documents.md, docs/bp/platform.json, docs/design/four-eyes-switch.md, docs/frontend/x-ui-widget-vocabulary.md, docs/guides/**, docs/issues/*.yaml, docs/migration/decisions/0061*.md, docs/migration/decisions/0073*.md, docs/migration/decisions/0082*.md, docs/migration/stage-7-simulation-uat-parity.md, docs/open-source/audit-report.md, docs/platform-steps.md, docs/requirements.yaml, docs/roles.md, docs/runbooks/**, docs/security-advisories.md, docs/security-probes/**, docs/status/requirement_status*.yaml, docs/status/work_board_cutover.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/letflow/risk_tier/risk_tier_test.exs` | docs/agents/ORCHESTRATOR.md, docs/agents/instructions/security-invariants.md, docs/agents/protocols/GIT_MERGE.md, docs/agents/shared/HANDOFF_PROTOCOL.md, docs/assets/asset-register.md, docs/assets/asset-xlsx.md, docs/assets/kz-forms-mapping.md, docs/assets/stock-workflow-documents.md, docs/bp/platform.json, docs/design/four-eyes-switch.md, docs/frontend/x-ui-widget-vocabulary.md, docs/guides/**, docs/issues/*.yaml, docs/migration/decisions/0061*.md, docs/migration/decisions/0073*.md, docs/migration/decisions/0082*.md, docs/migration/stage-7-simulation-uat-parity.md, docs/open-source/audit-report.md, docs/platform-steps.md, docs/requirements.yaml, docs/roles.md, docs/runbooks/**, docs/security-advisories.md, docs/security-probes/**, docs/status/requirement_status*.yaml, docs/status/work_board_cutover.yaml | stays source with a literal fixture | the paths the risk tier classifies are its data; the ones that leave the tree are copied into a fixture beside the test |
 | `test/letflow/role_registry_test.exs` | docs/guides/**, docs/issues/*.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/router_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/routers/admin_services_publish_retire_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
@@ -333,7 +351,7 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/letflow/routers/instances_test.exs` | docs/requirements.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/routers/metrics_exposition_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/routers/mobile_tenant_config_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/letflow/routers/onboarding_administrator_fields_test.exs` | docs/runbooks/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/letflow/routers/onboarding_administrator_fields_test.exs` | docs/runbooks/** | stays source | the runbook is checked for presence (`File.regular?/1`) and named in a step; no content is read, so the file stays a source test - the existence assertion moves to the companion path in stage 4 or 5 |
 | `test/letflow/routers/promotions_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/routers/req077_promotion_pipeline_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/routers/req078_supporting_routes_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
@@ -355,10 +373,10 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/letflow/scheduler_req188_test.exs` | docs/guides/**, handoffs/**/step* | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/scheduler_test.exs` | docs/guides/**, handoffs/**/step* | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/scope_enforcement/shadow_window_test.exs` | docs/roles.md | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/letflow/scope_enforcement_last_resort_sql_test.exs` | docs/runbooks/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/letflow/scope_enforcement_last_resort_sql_test.exs` | docs/runbooks/** | tag | the runbook is the subject: the test parses the SQL block quoted in it, so it becomes a companion test that reads the runbook through `companion_path/1` |
 | `test/letflow/scripts/seed_swiftroute_persona_actors_test.exs` | .claude/agents/uat-runner.md | tag | the test reads the agent role file; `.claude/` moves to the companion, so the test follows it |
 | `test/letflow/secrets_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/letflow/security_advisories_test.exs` | docs/security-advisories.md | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/letflow/security_advisories_test.exs` | docs/security-advisories.md | tag | the test reads the advisory register; that file becomes companion material, so the test follows it |
 | `test/letflow/security_probe/g01_matrix_shard_0_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/security_probe/g01_matrix_shard_1_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/security_probe/g01_matrix_shard_2_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
@@ -369,7 +387,7 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/letflow/security_probe/g04_canary_detector_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/security_probe/g04_http_surfaces_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/security_probe/g04_outbound_surfaces_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/letflow/security_probe/g09_migration_impact_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/letflow/security_probe/g09_migration_impact_test.exs` | docs/security-probes/** | stays source with a literal fixture | the probe's own class table leaves the tree, but the probe must keep running in the public repo: the class table it asserts on is copied into a fixture beside the probe |
 | `test/letflow/security_probe/g12_advisory_gate_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/security_probe/g13_malformed_input_matrix_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/security_probe/g14_refusal_mapping_matrix_test.exs` | docs/security-probes/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
@@ -377,7 +395,7 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/letflow/simulation/req206_swiftroute_test.exs` | handoffs/**/step* | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/simulation/req207_vortex_test.exs` | docs/requirements.yaml | tag | the test reads the requirement register; the register moves to the companion and the register lints move with it (where they run afterwards is not decided here) |
 | `test/letflow/simulation/req208_meridian_test.exs` | docs/requirements.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/letflow/simulation/runner_template_and_outcomes_test.exs` | .claude/agents/uat-runner.md | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/letflow/simulation/runner_template_and_outcomes_test.exs` | .claude/agents/uat-runner.md | stays source | the role file is named in a moduledoc; nothing is read, so the file stays a source test |
 | `test/letflow/support/tenant_fixture_pool_test.exs` | docs/issues/*.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/letflow/tenant_provisioner/sweep_test.exs` | docs/runbooks/tenant-provisioner-credential.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
 | `test/letflow/tenant_provisioning/backfill_test.exs` | handoffs/**/step* | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
@@ -390,17 +408,17 @@ needs is copied into a fixture under `test/fixtures/`, so the assertion survives
 | `test/mix/tasks/letflow.lint_handoffs_test.exs` | handoffs/registry.json, handoffs/**/step* | tag | the lint that reads `handoffs/` is retired with `handoffs/`; its test goes with it |
 | `test/mix/tasks/letflow_check_async_sandbox_reachability_test.exs` | docs/issues/*.yaml, handoffs/**/step* | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/mix/tasks/letflow_check_deferral_staleness_test.exs` | docs/requirements.yaml | tag | the test reads the requirement register; the register moves to the companion and the register lints move with it (where they run afterwards is not decided here) |
-| `test/mix/tasks/letflow_check_issue_refs_test.exs` | docs/issues/*.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/mix/tasks/letflow_check_issue_refs_test.exs` | docs/issues/*.yaml | tag | the test reads the frozen issue records; they become companion material, so the test follows them |
 | `test/mix/tasks/letflow_check_req_id_collision_test.exs` | docs/requirements.yaml | tag | the test reads the requirement register; the register moves to the companion and the register lints move with it (where they run afterwards is not decided here) |
 | `test/mix/tasks/letflow_check_requirements_registration_test.exs` | docs/requirements.yaml | tag | the test reads the requirement register; the register moves to the companion and the register lints move with it (where they run afterwards is not decided here) |
-| `test/mix/tasks/letflow_check_uat_scenario_schema_test.exs` | .claude/agents/uat-runner.md | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/mix/tasks/letflow_check_uat_scenario_schema_test.exs` | .claude/agents/uat-runner.md | stays source | the role file is named in a moduledoc; nothing is read, so the file stays a source test |
 | `test/mix/tasks/letflow_work_board_gates_test.exs` | docs/requirements.yaml, docs/issues/*.yaml, docs/status/work_board_cutover.yaml | tag | the test reads the frozen issue records or the work-board cutover file; both are companion material, so the test follows them |
 | `test/scripts/backup_scripts_test.exs` | docs/runbooks/backup-restore.md | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
 | `test/scripts/check_realm_roles_test.exs` | docs/runbooks/onboarding-new-tenant-realm.md, docs/runbooks/demo-realm/ | tag | the runbook is the subject: the test parses its lines, so it becomes a companion test that reads the runbook through `companion_path/1` |
-| `test/scripts/demo_operator_inputs_test.exs` | docs/runbooks/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/scripts/demo_showroom_seed_test.exs` | docs/runbooks/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/scripts/demo_upgrade_chain_test.exs` | docs/runbooks/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
-| `test/scripts/demo_upgrade_check_test.exs` | docs/runbooks/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
+| `test/scripts/demo_operator_inputs_test.exs` | docs/runbooks/** | tag | the runbooks are the subject: the test reads the operator inputs, the showroom and the platform files, so it becomes a companion test that reads them through `companion_path/1` |
+| `test/scripts/demo_showroom_seed_test.exs` | docs/runbooks/** | tag | the runbook is the subject: the test reads the runbook it names, so it becomes a companion test that reads it through `companion_path/1` |
+| `test/scripts/demo_upgrade_chain_test.exs` | docs/runbooks/** | tag | the runbook is the subject: the test reads the upgrade notes, so it becomes a companion test that reads them through `companion_path/1` |
+| `test/scripts/demo_upgrade_check_test.exs` | docs/runbooks/** | tag | the runbook is the subject: the test reads the upgrade notes, so it becomes a companion test that reads them through `companion_path/1` |
 | `test/scripts/oss_audit_test.exs` | docs/open-source/audit-report.md | stays source with a literal fixture | the OSS-1 report is companion material and is not on `main` at all; the audit script keeps a fixture copy of what it asserts on |
 | `test/support/bpm_default_realm_displacement_test.exs` | docs/issues/*.yaml | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
 | `test/support/service_catalog_reaper_test.exs` | docs/guides/** | stays source | the path is a citation in prose or a comment; nothing is read, so the file stays a source test |
@@ -454,8 +472,8 @@ nothing there, and the stage-2 task must keep it that way (a guard that stops ru
 than a guard that never existed).
 
 **flutter test (`apps/mobile/test/`).** The 13 files of the `docs` family in this runner name no
-companion path (13 prose citations and one Dart variable named `_docs`), so no mobile test is
-tagged and the runner needs no exclusion today. The mechanism, for the first mobile test that
+companion path (9 of them name the Dart variable `_docs`, a URL prefix, and 4 cite a guide page
+in a comment), so no mobile test is tagged and the runner needs no exclusion today. The mechanism, for the first mobile test that
 does read a companion path: the `companion` tag is declared in `apps/mobile/dart_test.yaml`
 (planned, not yet on main; the file does not exist in the tree) with its skip reason, and the
 test applies the tag itself, because a Dart test config cannot read an environment variable: the
@@ -595,24 +613,26 @@ keeps the blast radius of a mistake to one PR.
 The largest number of test files per PR is **120**, the analyst's estimate (a tagging PR touches
 one family, its tag and its tests; a larger PR mixes families and cannot be reviewed against one
 rule). One family is above it — `docs`, 425 files — and is split into four slices below; the
-other families are one PR each. The slices overlap (a file may name two subtrees), so their
-counts do not add up to 425.
+other families are one PR each. Every row carries two numbers: how many files name the family or
+the slice, and how many of them read a document. The second number is what the PR tags; the
+first is the blast radius of the family, because a file that only names a path still has to keep
+working when the path leaves the tree. The slices overlap (a file may name two subtrees), so
+their counts do not add up to 425.
 
 | Order | Content | Families and file count | Depends on | Gate to proceed | Rollback |
 |---|---|---|---|---|---|
 | 1 | the exclusion and the canaries; **no test is tagged** | none (0 files tagged) | S1-prep B, already merged (`test/support/letflow_case.ex`) | the backend gate green in both modes on one PR; the canary (a) fails when the variable is set and the directory is unreadable; the source mode's job summary names the skipped count | revert the PR |
-| 2 | tag the runbook tests | `runbooks`: 49 files name a runbook, 21 read one | row 1 | full CI green in both modes; the canary (b) sees at least one companion test in the companion mode | revert the PR |
-| 3 | tag the register tests | `requirements_yaml`: 30 files name `docs/requirements.yaml`, 6 read it | row 1 | as row 2 | revert the PR |
-| 4 | tag the issue-record readers | `docs/issues/`: 26 files name an issue record, 2 read one | row 1 | as row 2 | revert the PR |
-| 5 | tag the handoff tests | `handoffs`: 31 files name `handoffs/`, 0 read one | row 1 | as row 2 | revert the PR |
-| 6 | tag the agent-instruction tests | `claude`: 5 files name `.claude/`, 1 reads one | row 1 | as row 2 | revert the PR |
-| 7 | tag the decision-record tests | `decisions`: 36 files name a decision record, 0 read one | row 1 | as row 2 | revert the PR |
-| 8 | tag the UAT-fixture tests | `uat_fixtures`: 39 files name a UAT fixture, 4 read one | row 1 | as row 2 | revert the PR |
-| 9 | the `docs` family, slice 1: the guides, the mobile and the testing pages | `docs` (425 in the family), 105 files in this slice | rows 2 to 8 | as row 2 | revert the PR |
-| 10 | the `docs` family, slice 2: the business-process map, the design pages, the security-probe documents, the open-source report | `docs`, 88 files in this slice | row 9 | as row 2 | revert the PR |
-| 11 | the `docs` family, slice 3: the agent instructions, the migration pages, the issue and status records | `docs`, 45 files in this slice | row 10 | as row 2 | revert the PR |
-| 12 | the `docs` family, slice 4: the roles page, the anti-patterns, the assets pages, the platform steps and the remaining pages | `docs`, 84 files in this slice | row 11 | as row 2 | revert the PR |
-| 13 | the stage-4 check of T-1599: a CI run that hides the in-tree companion paths **in the checkout, not in git**, and must stay green in the companion mode | none (no test is tagged) | rows 9 to 12 | the companion mode is green with the in-tree paths hidden | revert the PR |
+| 2 | tag the runbook tests | `runbooks`: 49 files name a runbook, 40 read one; the 40 are tagged and the other 9 stay source | row 1 | full CI green in both modes; the canary (b) sees at least one companion test in the companion mode | revert the PR |
+| 3 | tag the register tests | `requirements_yaml`: 30 files name `docs/requirements.yaml`, 6 read it; the 6 are tagged | row 1 | as row 2 | revert the PR |
+| 4 | tag the agent-instruction tests | `claude`: 5 files name `.claude/`, 1 reads one; the reader is tagged, the two path-rule tests stay source with a literal fixture and the two that name it in prose stay source | row 1 | as row 2 | revert the PR |
+| 5 | tag the retired handoff lint's own test | `handoffs`: 31 files name `handoffs/`, 1 reads one; that test goes with the lint that is retired with `handoffs/`, the other 30 stay source | row 1 | as row 2 | revert the PR |
+| 6 | tag the UAT-fixture tests | `uat_fixtures`: 39 files name a UAT fixture, 10 read one; the 10 are tagged | row 1 | as row 2 | revert the PR |
+| 7 | the decision-record tests | `decisions`: 36 files name a decision record, 0 read one; no test is tagged today, so this row has no content - it is kept so that a test that starts to read a record is tagged | row 1 | as row 2 | revert the PR |
+| 8 | the `docs` family, slice 1: the guides, the frontend, the mobile and the testing pages | `docs` (425 in the family), 105 files name this slice, 1 of them reads a guide; that one is tagged | rows 2 to 7 | as row 2 | revert the PR |
+| 9 | the `docs` family, slice 2: the business-process map, the design pages, the security-probe documents, the open-source report | `docs`, 88 files name this slice, 5 of them read a document; the design page is tagged, the business-process map stays source and the other three stay source with a literal fixture | row 8 | as row 2 | revert the PR |
+| 10 | the `docs` family, slice 3: the agent instructions, the migration pages, the issue and status records | `docs`, 45 files name this slice, 3 of them read a document; the 3 are tagged | row 9 | as row 2 | revert the PR |
+| 11 | the `docs` family, slice 4: the roles page, the anti-patterns, the assets pages, the platform steps and the remaining pages | `docs`, 84 files name this slice, 7 of them read a document; the 7 are tagged | row 10 | as row 2 | revert the PR |
+| 12 | the stage-4 check of T-1599: a CI run that hides the in-tree companion paths **in the checkout, not in git**, and must stay green in the companion mode | none (no test is tagged) | rows 8 to 11 | the companion mode is green with the in-tree paths hidden | revert the PR |
 
 The hold rules of T-1599 section 10 apply to every row: no feature work in the same PR as a
 stage, and a stage PR is not merged while a functional PR is in CI (the product's own merge
@@ -636,15 +656,26 @@ the order of the queue.
   companion's own lint. The tests of those lints are tagged by row 3 above; where the lint
   itself lives afterwards is the owner's decision and is not this note's.
 * The per-file calls the writer could not make, each with its reason:
-  * The 195 of the 242 files in the table that only name a path in prose or in a comment have no
+  * The 181 of the 242 files in the table that name no document in a way that reads one have no
     per-file call to make: the rule of thumb (a mention is not a read) decides all of them at
-    once, and a per-file call would be a judgement without a fact behind it.
-  * The 13 mobile files of the `docs` family are false positives of the `docs/` pattern (a Dart
-    variable named `_docs`, or a comment); no mobile test reads a companion path, so no call.
+    once, and a per-file call would be a judgement without a fact behind it. The other 61 files
+    of the table are the 56 that read their document and are tagged, plus the 5 that read a
+    document and get a literal fixture.
+  * The 13 mobile files of the `docs` family are false positives of the `docs/` pattern (9 of
+    them name the Dart variable `_docs`, 4 cite a guide page in a comment); no mobile test reads a
+    companion path, so no call.
   * `test/letflow/modules/stock/voice_audio_regression_test.exs` names a runbook only in a
     failure message; no document is read, so it stays a source test.
   * `test/letflow/ci_docs_only_test.exs` uses the doc paths as fixture strings it feeds to
     `scripts/ci_docs_only.sh`; no document is read, so it stays a source test.
+  * `test/letflow/login_directory/no_secret_in_repo_test.exs` scans `docs/runbooks/` for a secret
+    along with the other roots of its scan; its subject is the scan, not the runbook, so it stays
+    a source test - but the scan covers less once the runbooks move out of the tree, which is a
+    stage-5 question.
+  * `test/letflow/routers/onboarding_administrator_fields_test.exs` asserts that the runbook file
+    EXISTS (`File.regular?/1`) and that a step names it; it reads no content, so it stays a
+    source test - but the existence assertion fails once the runbook leaves the tree, so the
+    assertion has to move to the companion path in stage 4 or 5.
   * `docs/bp/platform.json` and `docs/guides/**` are named by `BACKEND_PATHS_RE`, so whether the
     path itself stays in the public tree is stage 5's decision. The test-side call is given
     (stays source for the BP map, tag for the guide reader), the path-side call is not.
