@@ -17,12 +17,15 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const css = readFileSync(new URL('../../../styles/base.css', import.meta.url), 'utf8')
+/** The released copy of the design system: the rule of the toolbar of the editor lives there. */
+const design = readFileSync(new URL('../../../styles/components.css', import.meta.url), 'utf8')
 
-/** The declarations of the rule of `selector`, read out of the stylesheet. */
-const declarations = (selector: string): Record<string, string> => {
-  const at = css.indexOf(`${selector} {`)
+/** The declarations of the rule of `selector`, read out of the stylesheet (out of `source` when the rule is
+ *  searched in a part of it - a phone block, for a selector that a rule outside it names too). */
+const declarations = (selector: string, source = css): Record<string, string> => {
+  const at = source.indexOf(`${selector} {`)
   expect(at, `base.css has no rule of ${selector}`).toBeGreaterThan(-1)
-  const body = css.slice(at + selector.length + 2, css.indexOf('}', at))
+  const body = source.slice(at + selector.length + 2, source.indexOf('}', at))
   const out: Record<string, string> = {}
   for (const part of body.split(';')) {
     const colon = part.indexOf(':')
@@ -132,5 +135,25 @@ describe('T-5428 the blocks of the conclusions screen', () => {
   it('stand with a normal space between them', () => {
     expect(declarations('.lf-concl__filters')['margin-block']).toBe('var(--space-3)')
     expect(declarations('.lf-concl__count')['margin-bottom']).toBe('var(--space-3)')
+  })
+})
+
+describe('T-5470 the lines of a document on a phone', () => {
+  /** The rule of `selector` inside a phone block: the body of the editor is named by a list of selectors
+   *  outside the phone blocks too, so the search starts inside them. */
+  const phoneRule = (selector: string): Record<string, string> => {
+    for (const [from, to] of phoneRanges()) {
+      const block = css.slice(from, to)
+      if (block.includes(`${selector} {`)) return declarations(selector, block)
+    }
+    throw new Error(`base.css has no phone rule of ${selector}`)
+  }
+
+  it('the heading, "Add a line" and the cards keep the side space of the search field above them', () => {
+    // The search field above them keeps 12 px on every side (the rule of the released design system for the
+    // toolbar of the editor); the body of the editor keeps the same, so nothing of it touches the frame.
+    expect(design).toContain('.lf-le__toolbar { padding: var(--space-3); }')
+    expect(phoneRule('.lf-le__formwrap')['padding']).toBe('var(--space-3)')
+    expect(phoneRule('.lf-le__formwrap')['padding']).not.toBe('var(--space-3) 0')
   })
 })
