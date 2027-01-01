@@ -1066,7 +1066,10 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
   /* The panel of the lines has no height of its own on a phone: the page scrolls (no second scroll bar). */
   .lf-le, .lf-doc__lines .lf-le { height: auto; min-height: 0; overflow: visible; }
   .lf-le__body { overflow: visible; }
-  .lf-le__formwrap { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; }
+  /* T-5470 (the chief designer, 30 Dec): the heading of the saved lines, "Add a line" and the cards of the
+     lines keep the same 12 px side space as the search field above them - they touched the frame before.
+     The padding of the design system's own container query is the same 12 px on every side. */
+  .lf-le__formwrap { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); }
   .lf-le__formrow { grid-template-columns: minmax(0, 1fr); }
   .lf-le__table--saved { min-width: 0; }
   .lf-le__table--saved:has(th.is-col-bookQuantity) { min-width: 0; }

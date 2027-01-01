@@ -156,6 +156,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  "GET /definitions/search",
                  "GET /dictionaries/:dictionary",
                  "GET /dictionaries/:dictionary/:code",
+                 "GET /entities/definitions/active/:name",
                  "GET /help/resolved",
                  "GET /labels",
                  "GET /me",
@@ -549,7 +550,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # REQ-518 PR 2c-ii: seven explicit :tenant_wide declarations ...
                  {"POST", "/definitions/:name/activate", :tenant_wide},
                  {"POST", "/definitions", :tenant_wide},
-                 {"GET", "/definitions/active/:name", :tenant_wide},
+                 {"GET", "/definitions/active/:name", :self_service},
                  {"GET", "/definitions/by-name/:name", :tenant_wide},
                  {"GET", "/definitions/:id", :tenant_wide},
                  {"GET", "/definitions", :tenant_wide},

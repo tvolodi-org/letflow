@@ -142,7 +142,7 @@ export function withAuth(page: ReactElement): ReactElement {
 const REVERSE_LABELS = ['Reverse', 'Сторнировать', 'Сторнолау']
 
 /** Harness only: opens the reverse dialog of the loaded posted document (the dialog state is local, a shot cannot click). */
-function OpenReverse({ children }: { children: ReactElement }): ReactElement {
+export function OpenReverse({ children }: { children: ReactElement }): ReactElement {
   useEffect(() => {
     const id = window.setInterval(() => {
       const btn = Array.from(document.querySelectorAll('button')).find((b) => REVERSE_LABELS.includes(b.textContent?.trim() ?? ''))
