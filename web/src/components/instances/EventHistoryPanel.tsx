@@ -117,7 +117,7 @@ export function EventHistoryPanel({ instanceId }: EventHistoryPanelProps) {
 
           <DateTimeField label={t('instances.history.filter.to')} value={draftTo} onChange={setDraftTo} />
 
-          <Button variant="primary" size="sm" onClick={onApply}>
+          <Button variant="primary" size="sm" onClick={onApply} data-testid="event-history-apply">
             {t('instances.history.filter.apply')}
           </Button>
         </div>

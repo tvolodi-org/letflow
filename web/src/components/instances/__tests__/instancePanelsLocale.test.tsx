@@ -191,7 +191,7 @@ function renderEveryPanel() {
     'the cancel dialog',
   )
   collect(
-    <RebindPinDialog open instanceId="inst-1" pin={{ kind: 'catalog_entry', ref: 'service-1', version: '3', source: 'resolved' }} onClose={() => {}} onSuccess={() => {}} />,
+    <RebindPinDialog open instanceId="inst-1" pin={{ kind: 'catalog_entry', ref: 'service-1', resolved_id: null, version: '3', source: 'resolved' }} onClose={() => {}} onSuccess={() => {}} />,
     'the rebind dialog',
   )
   collect(
@@ -199,7 +199,7 @@ function renderEveryPanel() {
       state={{
         phase: 'blocked',
         checkedAt: '2026-12-30T09:00:00Z',
-        violations: [{ message: 'Step without an assignee', nodeId: 'submit' }],
+        violations: [{ message: 'Step without an assignee', nodeId: 'submit', severity: 'error' }],
       }}
     />,
     'the release check',
@@ -253,7 +253,7 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
     useUiLocaleStore.getState().setLocaleTransient('ru')
     render(
       <ReleaseCheckPanel
-        state={{ phase: 'blocked', checkedAt: '2026-12-30T09:00:00Z', violations: [{ message: 'x', nodeId: 'a' }] }}
+        state={{ phase: 'blocked', checkedAt: '2026-12-30T09:00:00Z', violations: [{ message: 'x', nodeId: 'a', severity: 'error' }] }}
       />,
     )
     expect(screen.getByText(/1 проблема/)).toBeInTheDocument()
@@ -262,7 +262,7 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
     useUiLocaleStore.getState().setLocaleTransient('ru')
     render(
       <ReleaseCheckPanel
-        state={{ phase: 'blocked', checkedAt: '2026-12-30T09:00:00Z', violations: [{ message: 'x', nodeId: 'a' }, { message: 'y', nodeId: 'b' }] }}
+        state={{ phase: 'blocked', checkedAt: '2026-12-30T09:00:00Z', violations: [{ message: 'x', nodeId: 'a', severity: 'error' }, { message: 'y', nodeId: 'b', severity: 'error' }] }}
       />,
     )
     expect(screen.getByText(/2 проблемы/)).toBeInTheDocument()
@@ -271,7 +271,7 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
     useUiLocaleStore.getState().setLocaleTransient('ru')
     render(
       <ReleaseCheckPanel
-        state={{ phase: 'blocked', checkedAt: '2026-12-30T09:00:00Z', violations: [{ message: 'x', nodeId: 'a' }, { message: 'y', nodeId: 'b' }, { message: 'z', nodeId: 'c' }] }}
+        state={{ phase: 'blocked', checkedAt: '2026-12-30T09:00:00Z', violations: [{ message: 'x', nodeId: 'a', severity: 'error' }, { message: 'y', nodeId: 'b', severity: 'error' }, { message: 'z', nodeId: 'c', severity: 'error' }] }}
       />,
     )
     expect(screen.getByText(/3 проблемы/)).toBeInTheDocument()

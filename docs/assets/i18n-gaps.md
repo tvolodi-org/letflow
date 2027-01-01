@@ -238,13 +238,36 @@ tab, button, empty text and error text hard-coded in English. Now `pages/instanc
 **kk machine draft for the owner's reading:** the whole `instanceDetailMessages.kk` table (note: "Сызба" for graph,
 "Уақыт шкаласы" for timeline, to avoid a Russian copy).
 
-Still English, on the page but in components not changed since 2026-11-09 (follow-up, not done here):
-- `EventHistoryPanel`: "All types", "Loading event history...", column headers Type / Actor / Time / Payload.
-- `TimelineFeed`: "Loading timeline...", "No timeline entries found."
-- `HistoryScrubber`: "Loading…".
-- `AttachmentPanel`: "No attachments yet." (and its other texts).
-- `InstancePinsPanel`: "No dependencies recorded for this case."
-- `CancelInstanceDialog`, `RebindPinDialog`: whole dialogs, no catalogue.
+## Kazakh machine drafts added by T-5459 (the panels of the page of a running process)
+
+The panels of the page took their words from the code, so a Russian or a Kazakh screen showed English
+sentences. They take them from a catalogue now: `web/src/components/instances/instancePanelsMessages.ts`
+(the event history, the timeline, the history scrubber, the attachments, the dependencies and the two
+dialogs) and `web/src/components/canvas/releaseCheckMessages.ts` (the release check of the designer).
+Both are en/ru/kk with the same id set, and `catalog-completeness.test.ts` holds them.
+
+The English wording the code carried is gone from all of them; the walk that proves it is
+`web/src/components/instances/__tests__/instancePanelsLocale.test.tsx`.
+
+**kk machine draft for the owner's reading:**
+- the filter of the event history: `Барлық түрлер`, `Басталуы`, `Аяқталуы`, `Қолдану`;
+- the event history: `Оқиға тарихы жүктелуде…`, `Оқиғаларды жүктеу мүмкін болмады.`, `Көрсетілген оқиға`, `Түр`,
+  `Орындаушы`, `Уақыт`, `Деректер`, `Ағымдағы сүзгілерге сәйкес оқиға жоқ.`, `Ауалуы: {from} – {to}`, `жүйе`;
+- the words of the events: `Процесс іске қосылды`, `Процесс тоқтатылды`, `Қадам басталды`,
+  `Тапсырма орындалды`, `Қызмет тапсырмасы орындалды`, `Скрипт тапсырмасы орындалды`, `Тіркеме қосылды`,
+  `Тіркеме жойылды`, `Таймер іске қосылды`, `Орындау қатесі`, `Анықтама жарияланды`, `Нұсқа қайтарылды`;
+- the timeline: `Уақыт шкаласы жүктелуде…`, `Уақыт шкаласында жазба жоқ.`, `Толығырақ жүктеу`, `Метадеректер`,
+  `Түйін {id}`, `Тапсырма {id}`, `жаңа`, `уақыт белгісіз`;
+- the history scrubber: `{m} оқиғаның {n}-сі`, `Нақты уақытта`, `Ағымдағы оқиғаларға оралу`;
+- the attachments: `Сақтау орны туралы мәлімет жүктелуде…`, `Файл атауы`, `Көлемі`, `Жүктеген`, `Жүктелген уақыты`,
+  `Көру`, `Жою`, `Жоюды растау?`, `Тіркемелер жоқ.`;
+- the dependencies: `Автоматты таңдалды`, `Нақты тапсырылды`, `Ата-баба процесінен мұраланды`,
+  `Қайта байланыстырумен өзгертілді`, `Қызмет`, `Модуль`, `Айнымалылар схемасы`, `Тәуелділік`, `Түр`, `Нұсқа`,
+  `Қалай таңдалды`, `Тіркемелер жоқ.`;
+- the two dialogs: `Процесті болдырмау?`, `Процесс ID:`, `Болдырмауды растау`, `Мақсатты нұсқа`,
+  `Қайта байланыстыруды растау`, `Тәуелділікті қайта байланыстыру мүмкін болмады.`;
+- the release check of the designer: `Барлық ережелер қайта тексерілуде…`, `Жариялау тоқталды`, `мәселе`;
+- the sentence of the asset card: `assets.error.asset_in_register` — `Актив әлі есепте тұр. Алдымен «Есептен шығару» құжатын өткізіңіз немесе оны есепке қойған құжатты сторнолаңыз, содан кейін карточканы шығарыңыз.`
 
 ## Kazakh machine drafts added by T-5107 (the Groups screen, GUI audit F31)
 
