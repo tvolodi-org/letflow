@@ -87,6 +87,17 @@ defmodule Letflow.Modules.Assets.KindChangePostingTest do
   defp qty(leg),
     do: leg["quantity"] |> Decimal.new() |> Decimal.normalize() |> Decimal.to_string(:normal)
 
+  defp stored_card_id(ctx, line_id) do
+    %{field_values: fv} =
+      Repo.get_by!(
+        Letflow.Entities.Record.Latest,
+        [record_id: line_id, entity_type: "assets_kind_change_line"],
+        prefix: ctx.schema
+      )
+
+    fv["asset_card_id"]
+  end
+
   defp two_lines(m) do
     [
       K.line(m, %{"quantity" => "20", "target_kind" => "low_value"}),
@@ -186,6 +197,8 @@ defmodule Letflow.Modules.Assets.KindChangePostingTest do
 
     for line <- posted["lines"] do
       assert line["asset_card_id"] == by_line[line["line_id"]]
+      # AC1: the id is stored on the line record too, not only derived by the read
+      assert stored_card_id(ctx, line["line_id"]) == by_line[line["line_id"]]
     end
 
     # stock: 25 received, 21 moved out; assets: 20 and 1 on hand at the new cards
@@ -218,6 +231,27 @@ defmodule Letflow.Modules.Assets.KindChangePostingTest do
       assert fv["org_unit_id"] == m.unit
       assert fv["active"] == true
       refute Map.has_key?(fv, "acquisition_cost") or Map.has_key?(fv, "acquisition_date")
+    end
+  end
+
+  # A handler call has 49 writes: the mark, a card and a line update per line and the entry fit 23 lines.
+  for {count, stored?} <- [{23, true}, {24, false}] do
+    @tag timeout: @tag_timeout
+    test "P4 #{count} lines post; the line records store their cards: #{stored?}", ctx do
+      m = ctx.ka
+      receive_stock!(ctx.schema, ctx.tok_a, m, "25")
+      lines = for _ <- 1..unquote(count), do: K.line(m, %{"quantity" => "1"})
+
+      posted = D.run_task!(ctx, issue!(ctx, m, lines)["id"])
+
+      assert posted["state"] == "posted"
+      assert length(posted["lines"]) == unquote(count)
+
+      for line <- posted["lines"] do
+        assert is_binary(line["asset_card_id"])
+        expected = if unquote(stored?), do: line["asset_card_id"]
+        assert stored_card_id(ctx, line["line_id"]) == expected
+      end
     end
   end
 
