@@ -218,7 +218,7 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "${previous_month_year}-01-01",
+          "order_date": "${run_year}-01-01",
           "title": "UAT-${run_id}-api",
           "basis": "UAT: план на квартал ${run_id}",
           "body": {
