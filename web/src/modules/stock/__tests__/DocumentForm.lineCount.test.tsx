@@ -26,13 +26,22 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); localStorage.clear(); useUiLoca
 const badge = () => screen.getByTestId('lines-card').querySelector('.lf-count')?.textContent ?? ''
 /** The count of the toolbar of the editor ("0 of 1000 lines"). */
 const count = () => document.querySelector('.lf-le__count')?.textContent ?? ''
+/** The number on the tab of the lines (the badge of the tab). */
+const tabBadge = () => screen.getByTestId('document-tab-lines').querySelector('.lf-count')?.textContent ?? ''
 
-async function openNewDocument() {
+/** Opens a new document. The layout of the form is the choice of the user (the preferences read);
+ *  the layout of tabs shows the badge of the tab of the lines. */
+async function openNewDocument(layout: 'row' | 'tabs' = 'row') {
   fakeMasters(clientMock, MASTERS)
-  clientMock.get.mockResolvedValue({ rows: [], next_cursor: null })
+  clientMock.get.mockImplementation(async (path: string) => {
+    if (path === '/api/v1/me/preferences') {
+      return { effective: { 'ui.document_layout': layout }, tenant_defaults: {} }
+    }
+    return { rows: [], next_cursor: null }
+  })
   renderStock(`${LIST}/new?kind=receipt`, withPost)
   await screen.findByTestId('document-form')
-  await screen.findByTestId('lines-card')
+  if (layout === 'row') await screen.findByTestId('lines-card')
 }
 
 describe('the badge of the lines and the count of the toolbar are one number', () => {
@@ -58,5 +67,11 @@ describe('the badge of the lines and the count of the toolbar are one number', (
     await pickItem(row, 'i1')
     await waitFor(() => expect(count()).toBe('1 of 1000 lines'))
     expect(badge()).toBe('1')
+  })
+
+  it('the badge of the tab of the lines says the same number as the badge of the card', async () => {
+    await openNewDocument('tabs')
+    await waitFor(() => expect(tabBadge()).not.toBe(''))
+    expect(tabBadge()).toBe('0')
   })
 })

@@ -122,7 +122,7 @@ expected_outcomes:
     description: The Quick count screen is fully in Russian and fits a phone width.
     verification:
       method: gui_screen
-      detail: Step 2 shows the navigation entry and the title "Быстрый пересчёт", the line "Пересчитайте одну позицию на складе и зафиксируйте фактическое количество.", the labels "Позиция", "Место хранения", "Подразделение", "Фактическое количество", "Причина", and the reasons "Пересчёт", "Найдено", "Недостача", "Повреждено", "Другое"; no English words, no raw keys such as "stock.qc.title"; the text is inside the 390 px width, with no horizontal scroll bar and no overlapping controls.
+      detail: Step 2 shows the navigation entry and the title "Быстрый пересчёт", the line "Пересчитайте одну позицию в месте хранения и зафиксируйте фактическое количество.", the labels "Позиция", "Место хранения", "Подразделение", "Фактическое количество", "Причина", and the reasons "Пересчёт", "Найдено", "Недостача", "Повреждено", "Другое"; no English words, no raw keys such as "stock.qc.title"; the text is inside the 390 px width, with no horizontal scroll bar and no overlapping controls.
       evidence: Screenshots of step 2 at 390 px.
     on_fail:
       severity: MAJOR

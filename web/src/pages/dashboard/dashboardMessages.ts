@@ -42,6 +42,6 @@ export const dashboardMessages: Record<UiLocale, DashboardMessages> = {
     recentDefinitions: 'Соңғы анықтамалар',
     openInstances: 'Тізімді ашу',
     noDefinitions: 'Анықтамалар әзірге жоқ.',
-    runningProcessesAtLeast: 'Кемінде {n} іске қосылған процестер',
+    runningProcessesAtLeast: 'Кемінде {n} іске қосылған процесс',
   },
 }

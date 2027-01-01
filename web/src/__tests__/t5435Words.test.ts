@@ -532,6 +532,47 @@ describe('T-5435: one name for a place and an error that says what is allowed', 
     expect(counts).toContain("'assets.count.form.locations': 'Түбірлік орындар',")
   })
 
+  it('the rule of the word of the storage place refuses the spelling with the vowel', () => {
+    // The review of 1 Jan 2027 found 18 strings that wrote «сақтау орыны» / «сақтау орынын»: the word
+    // of the storage place drops its vowel («сақтау орны»). The rule read the value, not a list of
+    // the words, and every value with «сақтау» was exempt, so it let them pass.
+    expect(placeWordWhy('kk', 'Бұл сақтау орыны шығарылған.', false)).not.toBe('')
+    expect(placeWordWhy('kk', 'Сақтау орынын құру', false)).not.toBe('')
+    // the spelling the design decided passes
+    expect(placeWordWhy('kk', 'Бұл сақтау орны шығарылған.', false)).toBe('')
+    expect(placeWordWhy('kk', 'Сақтау орнын құру', false)).toBe('')
+    // the verb of the assets area is another word
+    expect(placeWordWhy('kk', 'Релиз миграцияларын орындап, бетті қайта жүктеңіз.', true)).toBe('')
+  })
+
+  it('the catalogues of the branch say the word of the storage place the way the design decided', () => {
+    // The strings the review named, one by one: the word of the storage place is «орны».
+    const counts = catalogue(path.join('modules', 'stock', 'counts', 'countsMessages.ts'))
+    expect(counts).toContain("'counts.scan.place': 'Ағымдағы сақтау орны',")
+    expect(counts).toContain("'counts.scan.needPlace': 'Алдымен ағымдағы сақтау орнын таңдаңыз.',")
+    const documents = catalogue(path.join('modules', 'stock', 'documents', 'documentsMessages.ts'))
+    expect(documents).toContain("'stock.doc.picker.createPlace': 'Сақтау орнын құру',")
+    expect(documents).toContain("'stock.doc.picker.noPlaceReason': 'Қойма құжаты тауар жылжитын сақтау орнын көрсетеді.'")
+    const stock = catalogue(path.join('modules', 'stock', 'stockMessages.ts'))
+    expect(stock).toContain("'stock.balances.cardHint': 'Есепке алу карточкасын басып шығару үшін қорды және сақтау орнын таңдаңыз.',")
+    const low = catalogue(path.join('modules', 'stock', 'lowStock', 'lowStockMessages.ts'))
+    expect(low).toContain("'stock.low.err.inactive': 'Тауар немесе сақтау орны белсенді емес.',")
+    const help = catalogue(path.join('modules', 'stock', 'help', 'stockHelpMessages.ts'))
+    expect(help).toContain("'Журналды сүзгілермен тарылтыңыз: тауар, бөлімше, сақтау орны, кезең.',")
+    const items = catalogue(path.join('modules', 'catalog_items', 'catalogItemsItemsMessages.ts'))
+    expect(items).toContain("'catalog_items.items.form.error.locationInactive': 'Бұл сақтау орны шығарылған.',")
+    const locations = catalogue(path.join('modules', 'locations', 'locationsMessages.ts'))
+    expect(locations).toContain("'locations.common.parent': 'Аталық сақтау орны',")
+    // the count of the tree stands after a number: the Kazakh takes the singular there
+    expect(locations).toContain("'locations.tree.countUnit': 'сақтау орны',")
+  })
+
+  it('the tile of the dashboard names the process in the singular after a number', () => {
+    // The number stands before the word: «Кемінде 3 іске қосылған процесс», not «процестер».
+    const dashboard = catalogue(path.join('pages', 'dashboard', 'dashboardMessages.ts'))
+    expect(dashboard).toContain("runningProcessesAtLeast: 'Кемінде {n} іске қосылған процесс',")
+  })
+
   it('the module of places is called what its menu entry says', () => {
     const locations = catalogue(path.join('modules', 'locations', 'locationsMessages.ts'))
     expect(locations).toContain("'locations.tree.title': 'Storage places',")

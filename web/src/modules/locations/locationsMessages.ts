@@ -308,7 +308,7 @@ const kk: Record<string, string> = {
   'locations.tree.eyebrow': 'Әкімшілік · Сақтау орындары',
   'locations.tree.lede': 'Қоймалар, аймақтар, сөрелер мен ұяшықтар бір ағашта. Сақтау орнын көру және өзгерту үшін таңдаңыз.',
   'locations.tree.treeLabel': 'Сақтау орындары ағашы',
-  'locations.tree.countUnit': 'сақтау орындары',
+  'locations.tree.countUnit': 'сақтау орны',
   'locations.tree.expand': 'Ашу',
   'locations.tree.collapse': 'Жию',
   'locations.tree.loading': 'Жүктелуде…',

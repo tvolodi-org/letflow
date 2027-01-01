@@ -84,11 +84,11 @@ const en: Topics = {
   },
   longLists: {
     title: 'Help: long lists and the "showing the first" notice',
-    purpose: 'Screens with many records (asset cards, codes, items, locations, departments, stock documents) load them in parts. When a list is longer than the screen loads, a notice says how many records are shown.',
+    purpose: 'Screens with many records (asset cards, codes, items, storage places, departments, stock documents) load them in parts. When a list is longer than the screen loads, a notice says how many records are shown.',
     tasks: [
       'Press "Load more" under the list to bring the next part, until the record you need appears.',
       'Narrow the list with the filters, or type more of the number or name in the search, instead of scrolling a long list.',
-      'In a picker (item, location, employee) all records are offered, up to 10 000 of a kind; a notice appears on the screen only when the list is cut.',
+      'In a picker (item, storage place, employee) all records are offered, up to 10 000 of a kind; a notice appears on the screen only when the list is cut.',
     ],
     refusals: [
       { title: 'A notice says "Showing the first ..."', body: 'The list is longer than what is shown. Nothing is lost: use "Load more", the filters or the search to reach the other records.' },
@@ -175,7 +175,7 @@ const ru: Topics = {
     tasks: [
       'Нажимайте «Загрузить ещё» под списком, пока не появится нужная запись.',
       'Вместо прокрутки длинного списка сузьте его фильтрами или введите в поиск больше символов номера или названия.',
-      'В выпадающем списке (позиция, место, сотрудник) доступны все записи, до 10 000 каждого вида; сообщение на экране появляется, только если список обрезан.',
+      'В выпадающем списке (позиция, место хранения, сотрудник) доступны все записи, до 10 000 каждого вида; сообщение на экране появляется, только если список обрезан.',
     ],
     refusals: [
       { title: 'Сообщение «Показаны первые ...»', body: 'Список длиннее показанного. Ничего не потеряно: «Загрузить ещё», фильтры или поиск помогут добраться до остальных записей.' },
@@ -262,7 +262,7 @@ const kk: Topics = {
     tasks: [
       'Қажет жазба шыққанша тізім астындағы «Тағы жүктеу» түймесін басыңыз.',
       'Ұзын тізімді айналдырудың орнына оны сүзгілермен тарылтыңыз немесе іздеуге нөмірдің не атаудың көбірек әрпін енгізіңіз.',
-      'Ашылмалы тізімде (позиция, орын, қызметкер) барлық жазба қолжетімді, әр түрден 10 000-ға дейін; хабар экранда тек тізім қысқартылғанда шығады.',
+      'Ашылмалы тізімде (позиция, сақтау орны, қызметкер) барлық жазба қолжетімді, әр түрден 10 000-ға дейін; хабар экранда тек тізім қысқартылғанда шығады.',
     ],
     refusals: [
       { title: '«Алғашқы ... көрсетілді» хабары', body: 'Тізім көрсетілгеннен ұзын. Ештеңе жоғалған жоқ: қалған жазбаларға «Тағы жүктеу», сүзгілер немесе іздеу арқылы жетуге болады.' },

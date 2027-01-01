@@ -284,9 +284,9 @@ export function LinesEditor(props: {
   const total = withValue ? sumDecimals(lines.map((l) => l.lineValue)) : null
 
   /* T-5435: the badge of the card shows the number of the lines the editor shows (a document that was not
-   *  touched has no line yet), so the badge and the count of the toolbar are one number. The editor owns
-   *  the rule and reports its number; the number below is what the badge shows before that report. */
-
+   *  touched has no line yet), so the badge and the count of the toolbar are one number. T-5604: the number
+   *  is the number of the saved lines (a blank line nobody has filled is not one), the same number the
+   *  editor reports to the caller. */
   return (
     <DocCard area="lines" title={t('stock.doc.lines')} count={stockSavedLineCount(lines)} data-testid="lines-card">
       {anyPickerTruncated(itemOpts, uoms, locations, employees) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
