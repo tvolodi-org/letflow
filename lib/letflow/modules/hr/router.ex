@@ -51,9 +51,9 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Ok |
   |---|---|
-  | `GET /orders?series=&state=&year=` | 200 `{"items": [...], "truncated": bool}` |
+  | `GET /orders?series=&state=&year=` | 200 `{"items": [...], "truncated": bool}`; an approved order carries its `number` |
   | `POST /orders` | 201 the order |
-  | `GET /orders/:id` | 200 the order; 404 for any id that is not an order of this tenant (INV-5) |
+  | `GET /orders/:id` | 200 the order (with its `number` once approved); 404 for any id that is not an order of this tenant (INV-5) |
   | `PATCH /orders/:id` | 200 the order; 422 `order_not_draft` |
   | `DELETE /orders/:id` | 204; 422 `order_not_draft` |
   | `GET /orders/:id/history` | 200 `{"items": [...], "truncated": bool}` (the facts of the order's life); 404 for any id that is not an order of this tenant (INV-5) |
@@ -509,6 +509,7 @@ defmodule Letflow.Modules.Hr.Router do
   authz_get "/orders/:id", :HrAccess, scope: :tenant_wide do
     case Orders.get(prefix(conn), id) do
       {:ok, order} ->
+        [order] = Orders.with_numbers(prefix(conn), [order])
         view = Leave.order_view(prefix(conn), order)
         Response.ok(conn, DocumentSigner.with_name(prefix(conn), view))
 
