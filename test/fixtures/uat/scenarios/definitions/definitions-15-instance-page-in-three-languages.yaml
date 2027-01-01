@@ -3,11 +3,12 @@
 # the "Definition Snapshot" block, "Variables", "Active Tasks", the three tabs and the graph heading); web/src/pages/instances/InstanceDetailPage.tsx (which block shows which text);
 # docs/assets/i18n-gaps.md section "ru/kk completeness sweep of screens changed since 2026-11-09 (T-1753)" (the kk table is a machine draft until the owner's native check; the list of panels that are still English).
 # Instance: I-new of scenario definitions-12 (running; "Prepare" completed, "Approve" open). Other company: actor-bilimbaga-admin, as in definitions-13.
-# KNOWN, NOT A FAILURE HERE (the gaps file lists them as follow-up, not changed since 2026-11-09): the History tab's panel (filter "All types", "Loading event history...", column headers Type, Actor, Time, Payload),
-# the Timeline tab's texts ("Loading timeline...", "No timeline entries found."), the loading text of the history slider, the attachments panel texts ("No attachments yet.") and the dependency panel ("No dependencies recorded for this case.").
+# KNOWN, NOT A FAILURE HERE: none. T-5459 (the follow-up of T-5425) took the words of the panels below the tabs out of the code: the History tab's panel
+# (filter "All types", "Loading event history...", the column headers Type, Actor, Time, Payload), the Timeline tab's texts ("Loading timeline...", "No timeline entries"),
+# the loading text of the history slider, the attachments panel ("No attachments yet.") and the dependency panel ("No dependencies are recorded for this process.") are in en/ru/kk now.
 # Step 6 reads them and records which remain English; it neither passes nor fails the scenario on them.
 # NOT UAT-OBSERVABLE (header kept so it survives the merge): the failure texts (cancel failed, timeline failed to load: they need a server fault); the empty states of the field table and "No active tasks."
-# (a running instance with no open task cannot be prepared; covered by web/src/pages/instances/__tests__/InstanceDetailPage.locale.test.tsx); the Cancel button (not pressed: cancelling the shared instance would break definitions-12).
+# (a running instance with no open task cannot be prepared; covered by web/src/pages/instances/__tests__/InstanceDetailPage.locale.test.tsx); the red button of the page ("Cancel the process"; not pressed: cancelling the shared instance would break definitions-12).
 # The kk texts are machine drafts: a wording remark is a MINOR finding, an English or missing text in a block listed in the expected outcome is not.
 # Sensitive actions in this flow: seeing another company's data (step 7 refusal); the others (approve, pay, change users) do not occur in a read-only page.
 ---
@@ -19,7 +20,7 @@ tags: [definitions, instance, i18n, ru, kk, en, refusal, cross-tenant, inv-5]
 
 description: >
   SwiftRoute's administrator opens a running instance and reads its page in English: the title, the "Last refreshed" line,
-  the Refresh button, the table of fields (definition, status, active nodes, started, last updated), the block with the
+  the Refresh button, the table of fields (definition, status, current steps, started, last updated), the block with the
   definition snapshot, the variables, the list of active tasks and the three tabs Graph, History and Timeline. She switches the
   interface language to Russian and to Kazakh and finds the same texts in each language, none shown as a raw key, none cut off
   and none left in English (except the panels that the sweep records as still English). She presses Refresh and sees the busy
@@ -93,8 +94,8 @@ expected_outcomes:
       method: gui_screen
       detail: >
         Step 1: the title "Running process"; the line "Last refreshed: <time>" (or "Not yet refreshed") and the button "Refresh"; a table with the columns "Field" and "Value" and rows
-        "Definition", "Status", "Active nodes", "Started at", "Last updated"; the block "Definition Snapshot" with "Definition ID", "Source" and "Active tokens"; the heading "Variables";
-        the heading "Active Tasks" with the columns "Task ID", "Node", "Name", "Assignee", "Created" and a row for "Approve"; the tabs "Graph", "History" and "Timeline".
+        "Definition", "Status", "Current steps", "Started at", "Last updated"; the block "Definition Snapshot" with "Definition ID", "Source" and "Active tokens"; the heading "Variables";
+        the heading "Active Tasks" with the columns "Task ID", "Step", "Name", "Assignee", "Created" and a row for "Approve"; the tabs "Graph", "History" and "Timeline".
       evidence: Screens of step 1.
     on_fail:
       severity: MAJOR
@@ -106,8 +107,8 @@ expected_outcomes:
       method: gui_screen
       detail: >
         Step 2: the title "Запущенный процесс"; "Обновлено: <время>" (or "Ещё не обновлялось") and the button "Обновить"; the table columns "Поле" and "Значение" and the rows "Определение", "Статус",
-        "Активные узлы", "Запущен", "Обновлён"; the block "Снимок определения" with "ID определения", "Источник" and "Активные токены"; "Переменные"; "Активные задачи" with the columns
-        "ID задачи", "Узел", "Название", "Исполнитель", "Создана"; the tabs "Граф", "История", "Хронология". No text of this list is English, shown as a key or cut off.
+        "Текущие шаги", "Запущен", "Обновлён"; the block "Снимок определения" with "ID определения", "Источник" and "Активные токены"; "Переменные"; "Активные задачи" with the columns
+        "ID задачи", "Шаг", "Название", "Исполнитель", "Создана"; the tabs "Граф", "История", "Хронология". No text of this list is English, shown as a key or cut off.
         The values that come from the process itself (the task name "Approve", the definition's own names) stay as the designer wrote them and are not a finding.
       evidence: Screens of step 2.
     on_fail:
@@ -120,8 +121,8 @@ expected_outcomes:
       method: gui_screen
       detail: >
         Step 3: the title "Іске қосылған процесс"; "Соңғы жаңарту: <уақыт>" (or "Әлі жаңартылған жоқ") and the button "Жаңарту"; the table columns "Өріс" and "Мәні" and the rows "Анықтама", "Күйі",
-        "Белсенді түйіндер", "Іске қосылды", "Соңғы жаңартылуы"; the block "Анықтама көшірмесі" with "Анықтама ID", "Дереккөз" and "Белсенді токендер"; "Айнымалылар"; "Белсенді тапсырмалар" with the columns
-        "Тапсырма ID", "Түйін", "Атауы", "Орындаушы", "Құрылды"; the tabs "Сызба", "Тарих", "Уақыт шкаласы". No text of this list is English or Russian, shown as a key or cut off.
+        "Ағымдағы қадамдар", "Іске қосылды", "Соңғы жаңартылуы"; the block "Анықтама көшірмесі" with "Анықтама ID", "Дереккөз" and "Белсенді токендер"; "Айнымалылар"; "Белсенді тапсырмалар" with the columns
+        "Тапсырма ID", "Қадам", "Атауы", "Орындаушы", "Құрылды"; the tabs "Сызба", "Тарих", "Уақыт шкаласы". No text of this list is English or Russian, shown as a key or cut off.
         The Kazakh texts are machine drafts until the owner's native check; a wording remark is a MINOR finding.
       evidence: Screens of step 3.
     on_fail:
@@ -146,9 +147,8 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Step 6 lists the texts that are still English in the History and Timeline panels. The run compares the list with the known list in the header
-        ("All types", "Loading event history...", the column headers Type, Actor, Time, Payload, "Loading timeline...", "No timeline entries found.", "Loading…", "No attachments yet.", "No dependencies recorded for this case.").
-        A text on the list is reported as a known gap (INFO). An English text that is NOT on the list is a MINOR finding with its place named.
+        Step 6 lists the texts that are still English in the History and Timeline panels. The known list in the header is empty since T-5459: the panels
+        are translated in en/ru/kk. An English text in them is a MINOR finding with its place named.
       evidence: The list of step 6 and the screens.
     on_fail:
       severity: MINOR
@@ -170,7 +170,7 @@ expected_outcomes:
     description: Reading in other languages and the refused read changed nothing.
     verification:
       method: gui_screen
-      detail: Step 8 shows the same table values as step 1 (status, active nodes, started, active task "Approve"); only the last-refreshed time may differ.
+      detail: Step 8 shows the same table values as step 1 (status, current steps, started, active task "Approve"); only the last-refreshed time may differ.
       evidence: Screens of steps 1 and 8, compared.
     on_fail:
       severity: MAJOR
