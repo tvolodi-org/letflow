@@ -32,12 +32,18 @@ PROVENANCE (historical, not current decision authority):
 
 Inherits `docs/migration/decisions/0002-oidc-integration.md` from S0 (OIDC library
 choice: `ueberauth_oidcc`) and `docs/migration/decisions/0003-ecto-schema-strategy.md`
-Decision B from S0 (schema-per-tenant via Ecto `:prefix`/dynamic-repo, `tenant_id`
-retained intra-schema) — S1's own `users`/tenant/tenant-binding tables fall under
-Decision B like every other business table, not a tenant-column-only model (flagged by
-REVIEWER during REQ-014's cross-decision review, `docs/issues/ISS-0007.yaml`). Add a
-stage-specific decision file here only if S1 surfaces a genuinely new choice neither
-0002 nor 0003 covered.
+Decision B from S0 (schema-per-tenant via Ecto `:prefix`/dynamic-repo) — S1's own
+`users`/tenant/tenant-binding tables fall under Decision B like every other business
+table, not a tenant-column-only model (flagged by REVIEWER during REQ-014's
+cross-decision review, `docs/issues/ISS-0007.yaml`). The `tenant_id` column of that
+model was dropped from `users` and `groups` when they moved behind the tenant schema
+(`priv/repo/migrations/20260820000009_drop_tenant_id_users.exs` and
+`priv/repo/migrations/20260820000010_drop_tenant_id_groups.exs`): decision
+`docs/migration/decisions/0006-identity-tables-schema-per-tenant.md` D2 supersedes
+0003's Dimension B clause, and the tenant schema is the isolation boundary, so the
+`tenant_id` column is gone from every table whose boundary is that schema (corrected
+2027-01-01). Add a stage-specific decision file here only if S1 surfaces a genuinely
+new choice neither 0002 nor 0003 covered.
 
 ## REVIEWER sign-off
 

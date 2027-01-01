@@ -114,8 +114,10 @@ or the REQ-013 check-gate choice (`mix letflow.check`, `mix.exs` `aliases/0` +
    between decisions; it's a forward pointer S1's own CODE-DESIGNER pass
    needs to pick up when `users`/`tenant`/binding tables are designed: those
    tables fall under 0003 Decision B like every other business table
-   (schema-per-tenant, `tenant_id` retained intra-schema), not under a
-   tenant-column-only model. Recommend S1's stage doc gain an explicit line
+   (schema-per-tenant; the tenant schema is the isolation boundary, and the
+   `tenant_id` column was dropped from the table by decision 0006 D2, which
+   superseded 0003's Dimension B clause on that point — corrected 2027-01-01), not
+   under a tenant-column-only model. Recommend S1's stage doc gain an explicit line
    citing 0003 Decision B when it's next expanded, alongside its existing
    0002 citation — noted here as a forward-looking scope item, not a S1-start
    blocker, since nothing currently in stage-1-identity.md asserts or implies
