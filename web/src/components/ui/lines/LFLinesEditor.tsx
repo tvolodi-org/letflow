@@ -9,6 +9,7 @@ import { Button } from '../Button'
 import { nextCell } from './gridKeys'
 import { parsePaste } from './pasteRows'
 import { useVirtualRows } from './useVirtualRows'
+import { countSavedLines } from './savedLines'
 import { useLinesT } from './linesMessages'
 import { EmptyState, ErrorState, LoadingState, NoMatchState, NoPermissionState } from './LinesStates'
 import { useColResize } from '../layout/ColumnResize'
@@ -156,7 +157,7 @@ export function LFLinesEditor<L>(props: LFLinesEditorProps<L>) {
   // saved lines shows the lines that have something in them. The blank line of an empty document is not
   // one of them (the counter says 0 too), so the list says "No lines yet" instead of drawing "1 - - -".
   const filled = useCallback((l: L) => !isBlank(l), [isBlank])
-  const savedCount = useMemo(() => lines.filter(filled).length, [lines, filled])
+  const savedCount = useMemo(() => countSavedLines(lines, isBlank), [lines, isBlank])
   const savedView = useMemo(() => view.filter((i) => filled(lines[i]!)), [view, lines, filled])
   // T-5604: the value of a text column of the saved lines is cut with an ellipsis (the column is 160 px
   // wide), so the cell carries the whole text as its tooltip. The editor knows no module words: the text

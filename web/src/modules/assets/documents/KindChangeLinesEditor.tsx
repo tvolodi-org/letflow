@@ -9,6 +9,7 @@ import { useIntl } from 'react-intl'
 import { formatQuantity } from '@/lib/formatQuantity'
 import { DocCard } from '@/components/ui/doc/DocLayout'
 import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { countSavedLines } from '@/components/ui/lines/savedLines'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
@@ -31,6 +32,15 @@ export const KIND_CHANGE_LINES_SCREEN_ID = 'lf-kind-change-lines'
 
 type Line = KindChangeLine
 type Ctx = LeCellCtx<Line>
+
+/** T-5604: a line nobody has filled is not a saved line: a line that holds nothing but the default
+ *  quantity is the blank line of an empty document. */
+export const isKindChangeLineBlank = (l: Line): boolean =>
+  JSON.stringify({ ...l, quantity: l.quantity === '1' ? '' : l.quantity }) === JSON.stringify({ ...emptyKindChangeLine(), quantity: '' })
+
+/** T-5604: the number of the saved lines (the badge of the card and of the tab counts them, so it says
+ *  the same as the counter of the editor). */
+export const kindChangeSavedLineCount = (lines: Line[]): number => countSavedLines(lines, isKindChangeLineBlank)
 
 /** Field of a line error -> the key of its column. */
 export const KC_FIELD_COL: Record<string, string> = {
@@ -203,10 +213,9 @@ export function KindChangeLinesEditor(props: {
   }, [props.errors, locale])
 
   const live = (l: Line): LeError[] => Object.entries(validateKindChangeLine(l)).map(([field, id]) => ({ col: KC_FIELD_COL[field], message: t(id) }))
-  const isBlank = (l: Line) => JSON.stringify({ ...l, quantity: l.quantity === '1' ? '' : l.quantity }) === JSON.stringify({ ...emptyKindChangeLine(), quantity: '' })
 
   return (
-    <DocCard area="lines" title={t('assets.doc.lines')} count={lines.length} data-testid="lines-card">
+    <DocCard area="lines" title={t('assets.doc.lines')} count={kindChangeSavedLineCount(lines)} data-testid="lines-card">
       {anyPickerTruncated(items, locations, employees, orgUnits) && <TruncatedNotice messageId="assets.pickers.truncated" count={MAX_ROWS} />}
       <LFLinesEditor<Line>
         screenId={KIND_CHANGE_LINES_SCREEN_ID}
@@ -216,7 +225,7 @@ export function KindChangeLinesEditor(props: {
         columns={columns}
         blank={emptyKindChangeLine}
         duplicate={(l) => ({ ...l, inventoryNumber: '' })}
-        isBlank={isBlank}
+        isBlank={isKindChangeLineBlank}
         max={MAX_LINES}
         mode={mode}
         onModeChange={setMode}

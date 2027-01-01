@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, render, screen } from '@testing-library/react'
 import { LFLinesEditor } from '../LFLinesEditor'
+import { countSavedLines } from '../savedLines'
 import type { LeColumn, LeMode } from '../types'
 
 expect.extend(jestDomMatchers)
@@ -160,5 +161,14 @@ describe('T-5604 the saved lines of a document in a narrow panel', () => {
     render(<Host lines={[line('Bolt M8', '3'), line('Nut M8', '2')]} />)
     expect(screen.getAllByTestId('line-saved-row')).toHaveLength(2)
     expect(screen.getByText('2 of 100 lines')).toBeInTheDocument()
+  })
+
+  it('the rule of the saved lines lives in one place: the badge of the card and of the tab counts them too', () => {
+    // savedLines.ts is the rule: a line that the caller calls blank is not a saved line. The editor
+    // counts them, and the badge of the card and of the tab counts them the same way.
+    const isBlank = (l: Ln) => l.item === '' && l.qty === ''
+    expect(countSavedLines([line('', '')], isBlank)).toBe(0)
+    expect(countSavedLines([line('', ''), line('Bolt M8', '3')], isBlank)).toBe(1)
+    expect(countSavedLines([line('Bolt M8', '3'), line('Nut M8', '2')], isBlank)).toBe(2)
   })
 })
