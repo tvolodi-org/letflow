@@ -159,6 +159,8 @@ which calendar kinds count as holidays (D2), the numbering at approval, the refu
 2. The working calendar of 2027 is not on the trunk (only the 2026 calendar file, `working_calendar_2026`); with the default `excluded`, every leave
    that touches 2027 is refused at approval (R5) until the yearly calendar is entered (README "Still open"; the entry screen has no
    task yet, audit 1.2). This is intended (an honest count) and is named in the build task H5-2 as a precondition of the UAT.
+   Update of 1 Jan 2027 (T-5635): the KZ pack now holds `priv/country_pack/KZ/working_calendar_2027.json`; the text above is
+   the state when this page was written.
 
 ## 7. The browser scenarios of the screens of this slice (D-275, format: ../uat-browser-scenario-format.md)
 

@@ -111,16 +111,25 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
       assert length(page["items"]) == 20
     end
 
-    test "a year the country has no default for is opened as the company's own", %{a: a, o: o} do
+    test "2027 has a country default, so the take-over copies it", %{a: a, o: o} do
       assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2027"})
+      assert length(page["items"]) == 19
+
+      assert {:ok, taken} = WorkingCalendar.take_over(a.schema_name, "2027", %{actor_id: o})
+      assert taken["source"] == "country"
+      assert taken["days"] == 19
+    end
+
+    test "a year the country has no default for is opened as the company's own", %{a: a, o: o} do
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2028"})
       assert page["items"] == []
       assert page["source"] == "country"
 
-      assert {:ok, taken} = WorkingCalendar.take_over(a.schema_name, "2027", %{actor_id: o})
+      assert {:ok, taken} = WorkingCalendar.take_over(a.schema_name, "2028", %{actor_id: o})
       assert taken["source"] == "manual"
       assert taken["days"] == 0
 
-      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2027"})
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2028"})
       assert page["source"] == "company"
     end
   end
@@ -128,9 +137,9 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
   describe "the write of a day" do
     test "a day cannot be typed into a year the company has not opened", %{a: a, o: o} do
       assert {:error, :calendar_year_not_taken} =
-               WorkingCalendar.create(a.schema_name, day("2027-03-09"), %{actor_id: o})
+               WorkingCalendar.create(a.schema_name, day("2028-03-09"), %{actor_id: o})
 
-      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2027"})
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2028"})
       assert page["items"] == []
     end
 
@@ -380,7 +389,7 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
 
     test "a date of another year is refused on the create and on the correction", %{a: a, o: o} do
       assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
-      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2027", %{actor_id: o})
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2028", %{actor_id: o})
 
       # a swap whose second date belongs to another year would store the day under the year row
       # of another year, where the readers of that year would not find it
@@ -391,18 +400,18 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
                    "date" => "2026-12-31",
                    "kind" => "day_off_moved",
                    "name" => "Transfer",
-                   "second_date" => "2027-01-03"
+                   "second_date" => "2028-01-03"
                  },
                  %{actor_id: o}
                )
 
-      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2027"})
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2028"})
       assert page["items"] == []
 
       assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
 
       assert {:error, {:field_invalid, "date"}} =
-               WorkingCalendar.update(a.schema_name, day["id"], %{"date" => "2027-01-04"}, %{
+               WorkingCalendar.update(a.schema_name, day["id"], %{"date" => "2028-01-04"}, %{
                  actor_id: o
                })
 
