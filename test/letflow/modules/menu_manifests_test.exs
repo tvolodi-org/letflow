@@ -235,6 +235,25 @@ defmodule Letflow.Modules.MenuManifestsTest do
     end
   end
 
+  describe "the words of the locations items" do
+    # T-5672: `Letflow.Modules.Locations` kept the words T-5435 renamed in the web. The baseline
+    # below compares en only, so ru and kk are pinned here (the words of the web module's labels).
+    test "en, ru and kk say storage place, one name per place" do
+      assert Map.new(items("locations"), &{&1.route, &1.label}) == %{
+               "/admin/locations" => %{
+                 "en" => "Storage places",
+                 "ru" => "Места хранения",
+                 "kk" => "Сақтау орындары"
+               },
+               "/admin/locations/links" => %{
+                 "en" => "Storage place links",
+                 "ru" => "Связи мест хранения",
+                 "kk" => "Сақтау орындарының байланыстары"
+               }
+             }
+    end
+  end
+
   describe "the web baseline" do
     test "web/src/test-utils/menuBaseline.ts holds the same routes, permissions and English labels as @today, per module" do
       web =
