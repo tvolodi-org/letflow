@@ -188,6 +188,39 @@ defmodule Letflow.Routers.EntityTypeExtensionsTest do
     end
   end
 
+  describe "Z malformed and oversized input (F-609-1, F-609-2)" do
+    test "Z1 GET with a zero byte or invalid UTF-8 type answers, never raises", %{a: a} do
+      absent = call(:delete, "/#{Ecto.UUID.generate()}", a, @admin)
+
+      for query <- ["%00", "#{@type_name}%00"] do
+        conn = call(:get, "/?entity_type=#{query}", a, @admin)
+        assert shape(conn) == shape(absent), query
+      end
+    end
+
+    test "Z2 POST with a zero byte or an oversized spec is a 422 and writes nothing", %{a: a} do
+      before = {count(a), audits(a)}
+
+      specs = [
+        %{"type" => "string", "default" => <<0>>},
+        %{"type" => "enum", "enum_values" => [<<0>>]},
+        %{"type" => "enum", "enum_values" => for(i <- 1..100_000, do: "v#{i}")}
+      ]
+
+      for spec <- specs do
+        conn = create(a, "x_bad", %{"spec" => spec})
+        assert conn.status == 422, conn.resp_body
+        assert conn.resp_body =~ "invalid_extension_spec"
+      end
+
+      absent = call(:delete, "/#{Ecto.UUID.generate()}", a, @admin)
+      zero_type = create(a, "x_bad", %{"entity_type" => <<0>>})
+      assert shape(zero_type) == shape(absent)
+
+      assert {count(a), audits(a)} == before
+    end
+  end
+
   describe "P permission" do
     test "P2 other roles are refused with identical answers before the body is read", %{a: a} do
       for roles <- [["PROCESS_DESIGNER"], ["TASK_WORKER"], ["TENANT_AUDITOR"]] do
