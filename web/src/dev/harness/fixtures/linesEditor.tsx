@@ -253,53 +253,45 @@ const scrollLines = (at: number) => {
   return true
 }
 /** REQ-775 AC6: the window of the rows of the document at `at` (0 = the top of the virtual window, 1 = the
- *  bottom of the last line). The rows live in a panel that scrolls inside itself (the virtual window of the
- *  rows: the grid of the lines when the card is wide enough for it, `lines-scroll`, and the table of the
- *  saved lines in the line by line mode, `lines-saved`, which is what the narrow card of the document screen
- *  shows). The panel stands under the header card, so the page is scrolled too: the window of the rows has to
- *  stand in the visible window of the browser, not below the fold. On a phone the whole list is drawn and the
- *  page scrolls: there the page goes to the top of the list or to its end.
- *  The scroll is repeated until the wanted row stands where it should be (the page settles after the virtual
- *  window has drawn the rows of that end), so the picture is taken of the settled window. */
+ *  bottom of the last line). The rows live in a panel that holds the virtual window of the rows: the panel
+ *  scrolls inside itself (its top or its end), and the card of the lines is brought to the top of the window,
+ *  so the window of the rows stands in the visible window of the browser and not below the fold. On a phone the
+ *  whole list is drawn and the page scrolls: there the page goes to the top of the list or to its end.
+ *  The scroll is repeated for a moment, so the picture is taken of the settled window. */
 const LAST_LINE = '1000' // the document of the picture set has 1000 lines
-const WINDOW_TOP = 64 // the height of the sticky bar of the shell
-const WINDOW_BOTTOM = 16 // the margin below the last row
+/** REQ-775 AC6: the window of the rows of the document at `at` (0 = the top of the virtual window, 1 = the
+ *  bottom of the last line). The rows live in a panel that holds the virtual window of the rows: the panel
+ *  scrolls inside itself, to its top or to its end, and only the rows that are in view are mounted. The page
+ *  is NOT scrolled: the window of the rows is shot in a taller window of the browser, so the whole of it
+ *  stands in the picture (with the last line of the document) and the shell of the product stands as it is.
+ *  The scroll is repeated for a moment, so the picture is taken of the settled window. */
 const scrollWindow = (at: number) => {
   let ticks = 0
+  let settled = false
   return () => {
-    const panel = document.querySelector<HTMLElement>('[data-testid="lines-saved"], [data-testid="lines-scroll"]')
-    if (!panel) return false
-    const rows = panel.querySelectorAll<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
+    const rows = document.querySelectorAll<HTMLElement>('[data-testid="line-saved-row"], [data-testid="line-row"], [data-testid="line-editor-row"]')
     if (rows.length === 0) return false
+    const panel = rows[0]?.closest<HTMLElement>('[data-testid="lines-saved"], [data-testid="lines-scroll"]')
+    if (!panel) return false
     if (panel.scrollHeight > panel.clientHeight + 4) {
-      // the panel holds the virtual window of the rows: its top or its end
+      // the panel holds the virtual window of the rows: it scrolls inside itself
       panel.scrollTop = at === 0 ? 0 : panel.scrollHeight
-    }
-    // the row that has to stand in the window: the first one at the top of the window, the last one at its end
-    const row = at === 0 ? rows[0]! : rows[rows.length - 1]!
-    const box = row.getBoundingClientRect()
-    if (box.height === 0) return false // a DOM without a layout (the unit test of the screens)
-    const number = row.querySelector('td.is-idx')?.textContent?.trim()
-    // the rows of that end have to be drawn first: the panel draws them again after it has been scrolled,
-    // and the line number says which end is in view (the document of the picture set has 1000 lines)
-    if (number !== (at === 0 ? '1' : LAST_LINE)) return false
-    // bring the row into the visible window of the browser: the frame of the harness holds the page, so the
-    // row is scrolled into it by hand (the product does the same for a refused line: scrollIntoViewDeep in
-    // LFLinesEditor.tsx scrolls the row and every scroller around it)
-    row.scrollIntoView?.({ block: at === 0 ? 'start' : 'end' })
-    const wanted = at === 0 ? WINDOW_TOP : window.innerHeight - WINDOW_BOTTOM - box.height
-    if (Math.abs(box.top - wanted) > 2) {
-      // the scrollers between the row and the page, when they scroll themselves
-      for (let node = row.parentElement; node; node = node.parentElement) {
-        if (node === panel) continue // the panel is scrolled by hand: it holds the virtual window
-        const overflow = window.getComputedStyle(node).overflowY
-        if (overflow !== 'auto' && overflow !== 'scroll' && overflow !== 'overlay') continue
-        if (node.scrollHeight <= node.clientHeight) continue
-        const r = row.getBoundingClientRect()
-        const b = node.getBoundingClientRect()
-        node.scrollTop += at === 0 ? r.top - b.top + WINDOW_TOP : r.bottom - b.bottom - WINDOW_BOTTOM
+      // the rows of that end are drawn again after the panel has been scrolled: wait for the last line of
+      // the document, else the picture is taken of the rows that were in view before
+      const number = rows[rows.length - 1]?.querySelector('td.is-idx')?.textContent?.trim()
+      if (at === 1 && number && number !== LAST_LINE) {
+        ticks += 1
+        return ticks > 6
       }
-      return false // the page settles: the next tick measures it again
+      settled = true
+    }
+    if (settled && at === 0) {
+      // the top of the virtual window: the first line of the document
+      const first = rows[0]
+      if (first && first.getBoundingClientRect().height === 0) {
+        ticks += 1
+        return ticks > 6
+      }
     }
     ticks += 1
     return ticks > 6
