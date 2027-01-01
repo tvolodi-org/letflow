@@ -9,8 +9,8 @@ defmodule Letflow.Modules.MesCore.WorkOrders do
   digits, at most 8 bytes), the recipe versions and the item units of the tenant's masters.
 
   * `create_work_order/3`: a draft order of an APPROVED recipe version. The number is
-    `<prefix>-<year>-<6 digits>`, the sequence restarts every calendar year (UTC) and is taken under the
-    recipe advisory lock, so two orders never share a number. The product is the recipe's product; the unit
+    `<prefix>-<year>-<6 digits>`, the sequence restarts every calendar year (of the
+    tenant zone) and is taken under the recipe advisory lock, so two orders never share a number. The product is the recipe's product; the unit
     must be its base unit; `quantity` is decimal text above 0.
   * `transition/4`: the status flow `draft -> released -> in_progress -> completed`; `cancelled` from
     `draft`, `released` or `in_progress`. `completed` needs at least one batch record. Any other step
@@ -24,9 +24,11 @@ defmodule Letflow.Modules.MesCore.WorkOrders do
   are `Letflow.Modules.MesCore.Router` (REQ-927).
   """
 
+  alias Letflow.Identity.TenantTimezone
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.MesCore.Recipes
   alias Letflow.Modules.ReadApi
+  alias Letflow.TenantProvisioning
 
   @order "mes_work_order"
   @batch "mes_batch_record"
@@ -53,7 +55,7 @@ defmodule Letflow.Modules.MesCore.WorkOrders do
                {:error, :uom_invalid},
            {:ok, qty} <- Recipes.decimal(attrs["quantity"], :quantity_invalid, :gt),
            {:ok, pfx} <- number_prefix(opts) do
-        year = Integer.to_string(DateTime.utc_now().year)
+        year = number_year(prefix, opts)
         seq = Recipes.max_of(prefix, @order, "number_year", year, "number_seq") + 1
 
         fv = %{
@@ -73,6 +75,24 @@ defmodule Letflow.Modules.MesCore.WorkOrders do
         other -> other
       end
     end)
+  end
+
+  # The year of the number is the year on the tenant's wall clock, as for every other year series:
+  # the UTC year is the old one during the first hours of 1 January (T-5571). `opts.now` is the
+  # test clock.
+  defp number_year(prefix, opts) do
+    now = Map.get_lazy(opts, :now, &DateTime.utc_now/0)
+
+    zone =
+      case TenantProvisioning.tenant_id_for_schema_name(prefix) do
+        {:ok, tenant_id} -> TenantTimezone.of_tenant_id(tenant_id)
+        _ -> TenantTimezone.default()
+      end
+
+    case TenantTimezone.year_at(now, zone) do
+      {:ok, year} -> Integer.to_string(year)
+      _ -> Integer.to_string(TenantTimezone.fallback_year(now))
+    end
   end
 
   @spec transition(String.t(), term(), term(), map()) :: {:ok, map()} | {:error, term()}

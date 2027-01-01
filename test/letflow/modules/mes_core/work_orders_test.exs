@@ -59,6 +59,17 @@ defmodule Letflow.Modules.MesCore.WorkOrdersTest do
 
   defp approve!(c), do: {:ok, _} = MesCore.approve_version(c.s, c.v, o())
 
+  test "W-00 (T-5571): the year of the number is the year on the tenant's wall clock", c do
+    approve!(c)
+
+    # 20:00 UTC on 31 December is 1 January in the default tenant zone (Asia/Almaty, UTC+5).
+    w = order!(c, %{}, Map.put(o(), :now, ~U[2026-12-31 20:00:00Z]))
+    assert w["number"] == "WO-2027-000001"
+
+    before = order!(c, %{}, Map.put(o(), :now, ~U[2026-12-31 18:00:00Z]))
+    assert before["number"] == "WO-2026-000001"
+  end
+
   test "W-01: an order needs an approved version; then it is draft with number WO-<year>-000001",
        c do
     assert {:error, :version_not_approved} =
@@ -70,7 +81,7 @@ defmodule Letflow.Modules.MesCore.WorkOrdersTest do
 
     approve!(c)
     w = order!(c)
-    year = Integer.to_string(DateTime.utc_now().year)
+    year = Integer.to_string(Letflow.Identity.TenantTimezone.fallback_year(DateTime.utc_now()))
 
     assert w["number"] == "WO-#{year}-000001" and w["status"] == "draft" and
              w["quantity"] == "100"
