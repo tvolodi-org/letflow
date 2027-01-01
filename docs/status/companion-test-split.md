@@ -10,9 +10,19 @@ command it quotes, at the revision named in the Inputs section.
 ## Inputs
 
 The revision this note was measured on: `origin/main` at
-`22ca27ae432a129f53f08ae00bd1cdb1ee80aab3` (2027-01-01). The working tree was equal to that
-commit while the numbers below were taken (`git rev-parse HEAD` and `git rev-parse origin/main`
-printed the same sha).
+`bc245ed3e6949c3640548362b68aef4e99a2f8c2` (2027-01-01), the revision this branch carries (the
+merge commit `8e0683fe8`). The counts below are the counts of the tree of that commit; this note
+is the only file the branch adds to it, and a note is not a test file, so it moves no count.
+
+The trunk moved on while the note was written, and the counts were re-read at the new head
+before this revision was finalised. The commits after the revision above are
+`180ea2e93d37de35643101b743aa293e7966470c` and `30f50396e12e69198d76e2d1898f875dd0941fc7`
+(2027-01-01); they add one design page each (`docs/design/process-designer-slice-3c.md` and
+`docs/design/req-528-unit-master.md`) and change no test file
+(`git diff --name-only bc245ed3e origin/main -- test/ web/tests/ web/src/ apps/mobile/test/`
+prints nothing), so every count below is the same there. Measured at
+`30f50396e12e69198d76e2d1898f875dd0941fc7`: 3230 executable test files, the families 425, 31, 5,
+30, 36, 49 and 39, the union 472 and the docs-only 299.
 
 The command that produces the counts, read-only, `git grep` over tracked files only:
 
@@ -24,7 +34,7 @@ Its full output at that revision:
 
 ```
 test inventory (git grep, tracked files only)
-roots: test/ web/tests/ web/src/ apps/mobile/test/   executable test files: 3229
+roots: test/ web/tests/ web/src/ apps/mobile/test/   executable test files: 3230
 
 family                  files        test/   web/tests/     web/src/ apps/mobile/test/
 docs                      425          352           27           33           13
@@ -46,7 +56,7 @@ one line per differing count:
 
 | Count | Inventory note (2026-11-11) | This note (2027-01-01) |
 |---|---:|---:|
-| executable test files | 2063 | 3229 |
+| executable test files | 2063 | 3230 |
 | docs | 254 | 425 |
 | docs in `test/` | 214 | 352 |
 | docs in `web/tests/` | 22 | 27 |
@@ -96,7 +106,7 @@ a source test.
 | Family | Files | Tag rule | Stays a source test when | Per-file read needed |
 |---|---:|---|---|---|
 | handoffs | 31 | Tag all. Kept from the inventory note, unchanged: `handoffs/` is the old pipeline's own record and no source behaviour depends on it. | never (no test reads it; the lint that does is retired with it) | no |
-| claude | 5 | Tag all, except the tests whose subject is a path filter that merely lists `.claude/` patterns (for example `ci_backend_path_filter_test.exs`, `risk_tier_test.exs`): those stay source and get a literal fixture. Kept from the inventory note, unchanged. | the file names `.claude/` as one pattern among many in a path-rule test | yes (1 file reads a role file) |
+| claude | 5 | Tag all, except the tests whose subject is a path filter that merely lists `.claude/` patterns (for example `test/letflow/ci_backend_path_filter_test.exs`, `test/letflow/risk_tier/risk_tier_test.exs`): those stay source and get a literal fixture. Kept from the inventory note, unchanged. | the file names `.claude/` as one pattern among many in a path-rule test | yes (1 file reads a role file) |
 | requirements_yaml | 30 | Tag when the test opens `docs/requirements.yaml`; keep when the literal is only an id or a message. Kept from the inventory note. The register lints that read it (`mix letflow.check_requirements_registration`, `letflow.check_req_id_collision`, `letflow.check_deferral_staleness`, `letflow.check_issue_refs`) move with it; where they run after the move is not decided here. | the file mentions a `REQ-nnn` id, not the file | yes (6 files read it) |
 | decisions | 36 | Tag when a test greps a decision record's text; keep when it only cites a record number in a moduledoc or a comment. Kept from the inventory note, unchanged. | always, today: no test reads a record | no |
 | runbooks | 49 | Tag all. Kept from the inventory note, unchanged: the runbook tests match exact lines of `docs/runbooks/*` (CRLF sensitive) and are pure documentation checks. | never | yes (21 files read one) |
@@ -122,22 +132,22 @@ name two), so the rows do not add up to 299.
 
 | `docs/` subtree | Files naming it | Of which read one | Tag call |
 |---|---:|---:|---|
-| `docs/guides/` | 92 | 1 | tag only the reader (`navGuardParity.test.tsx`); the other 91 stay source (a prose citation of the guide) |
-| `docs/issues/` | 26 | 0 | tag the files that read the issue records (`audit_issue_closures_test.exs`, `letflow_work_board_gates_test.exs`); the rest stay source |
-| `docs/status/` | 8 | 0 | tag the reader (`letflow_work_board_gates_test.exs`); the rest stay source |
+| `docs/guides/` | 92 | 1 | tag only the reader (`web/src/components/layout/__tests__/navGuardParity.test.tsx`); the other 91 stay source (a prose citation of the guide) |
+| `docs/issues/` | 26 | 0 | tag the files that read the issue records (`test/mix/tasks/letflow.audit_issue_closures_test.exs`, `test/mix/tasks/letflow_work_board_gates_test.exs`); the rest stay source |
+| `docs/status/` | 8 | 0 | tag the reader (`test/mix/tasks/letflow_work_board_gates_test.exs`); the rest stay source |
 | `docs/migration/` | 6 | 0 | tag when the file reads a decision record (none today); the rest stay source |
-| `docs/agents/` | 5 | 0 | tag when the file reads an agent instruction (`name_citations_test.exs`); the rest stay source |
-| `docs/bp/` | 58 | 1 | stays source: the business-process map stays in the public tree (the product's own tooling reads it), so `definition_v6_test.exs` keeps reading it in the checkout |
-| `docs/design/` | 14 | 1 | tag when the file reads a design page (`processDesignerNote.test.ts`); the rest stay source |
+| `docs/agents/` | 5 | 0 | tag when the file reads an agent instruction (`test/letflow/docs/name_citations_test.exs`); the rest stay source |
+| `docs/bp/` | 58 | 1 | stays source: the business-process map stays in the public tree (the product's own tooling reads it), so `test/letflow/platform_processes/definition_v6_test.exs` keeps reading it in the checkout |
+| `docs/design/` | 14 | 1 | tag when the file reads a design page (`web/src/components/diagram/__tests__/processDesignerNote.test.ts`); the rest stay source |
 | `docs/security-probes/` | 15 | 1 | stays source with a literal fixture: the probe must keep running where the tree has no companion, so the class statement it asserts is copied into a fixture beside it |
 | `docs/frontend/` | 7 | 0 | stays source (a citation); the one file that reads the vocabulary file is decided in the table below |
-| `docs/assets/` | 4 | 1 | tag the reader (`form_count_inv8_test.exs`); the rest stay source |
+| `docs/assets/` | 4 | 1 | tag the reader (`test/letflow/modules/assets/form_count_inv8_test.exs`); the rest stay source |
 | `docs/testing/` | 4 | 0 | stays source (a citation) |
 | `docs/mobile/` | 2 | 0 | stays source (a citation in a Dart comment) |
 | `docs/open-source/` | 1 | 1 | stays source with a literal fixture: the OSS-1 report is companion material and is not on `main` at all, so the audit script keeps a fixture copy |
 | `docs/anti-patterns.md` | 13 | 0 | stays source (a citation, and the product's own allowlist already names it as "asserted on an in-memory description; never opened") |
 | `docs/roles.md` | 5 | 3 | tag the readers; the rest stay source |
-| `docs/platform-steps.md` | 1 | 1 | tag the reader (`qa_platform_step_runner_env_test.exs`) |
+| `docs/platform-steps.md` | 1 | 1 | tag the reader (`test/letflow/qa_platform_step_runner_env_test.exs`) |
 | the other `docs/` pages (61 files, 13 of them mobile false positives: a Dart variable named `_docs` or a comment) | 61 | 0 | stays source |
 
 The 13 `apps/mobile/test/` files of the `docs` family are false positives of the `docs/` pattern:
@@ -459,16 +469,29 @@ in one runner does not affect the other two.
 
 The helper and the variable are **already on `origin/main`**, which the requirement text of
 REQ-805 (written before S1-prep B landed) did not know. The grep it asks for, run on
-`22ca27ae432a129f53f08ae00bd1cdb1ee80aab3`, is not empty:
+`bc245ed3e6949c3640548362b68aef4e99a2f8c2`, is not empty — it names two files:
 
 ```
-git grep -n "LETFLOW_COMPANION" -- lib test scripts .github
-test/letflow/letflow_case_test.exs:3:  T-1599 stage 2, first slice: `LETFLOW_COMPANION_DIR` dual-read helper and its canary.
-test/letflow/letflow_case_test.exs:26:               LetflowCase.resolve(System.get_env("LETFLOW_COMPANION_DIR"))
-test/support/letflow_case.ex:6:  `LETFLOW_COMPANION_DIR` unset or blank: the companion root is the repository root, so tests
-test/support/letflow_case.ex:19:  @env "LETFLOW_COMPANION_DIR"
-test/support/letflow_case.ex:34:  @doc "Companion root: the in-tree repository root unless `LETFLOW_COMPANION_DIR` is set."
-test/support/letflow_case.ex:38:  @doc "True when `LETFLOW_COMPANION_DIR` is set to a non-blank value."
+git grep -l "LETFLOW_COMPANION" -- lib test scripts .github
+test/letflow/letflow_case_test.exs
+test/support/letflow_case.ex
+```
+
+What the two files hold, read with the file name left out (`git grep -h`, so that a line
+number never enters this page):
+
+```
+git grep -h "LETFLOW_COMPANION" -- test/letflow/letflow_case_test.exs
+  T-1599 stage 2, first slice: `LETFLOW_COMPANION_DIR` dual-read helper and its canary.
+               LetflowCase.resolve(System.get_env("LETFLOW_COMPANION_DIR"))
+```
+
+```
+git grep -h "LETFLOW_COMPANION" -- test/support/letflow_case.ex
+  `LETFLOW_COMPANION_DIR` unset or blank: the companion root is the repository root, so tests
+  @env "LETFLOW_COMPANION_DIR"
+  @doc "Companion root: the in-tree repository root unless `LETFLOW_COMPANION_DIR` is set."
+  @doc "True when `LETFLOW_COMPANION_DIR` is set to a non-blank value."
 ```
 
 What is there today, and what the stage-2 task still owes:
@@ -579,7 +602,7 @@ counts do not add up to 425.
 |---|---|---|---|---|---|
 | 1 | the exclusion and the canaries; **no test is tagged** | none (0 files tagged) | S1-prep B, already merged (`test/support/letflow_case.ex`) | the backend gate green in both modes on one PR; the canary (a) fails when the variable is set and the directory is unreadable; the source mode's job summary names the skipped count | revert the PR |
 | 2 | tag the runbook tests | `runbooks`: 49 files name a runbook, 21 read one | row 1 | full CI green in both modes; the canary (b) sees at least one companion test in the companion mode | revert the PR |
-| 3 | tag the register tests | `requirements_yaml`: 30 files name `requirements.yaml`, 6 read it | row 1 | as row 2 | revert the PR |
+| 3 | tag the register tests | `requirements_yaml`: 30 files name `docs/requirements.yaml`, 6 read it | row 1 | as row 2 | revert the PR |
 | 4 | tag the issue-record readers | `docs/issues/`: 26 files name an issue record, 2 read one | row 1 | as row 2 | revert the PR |
 | 5 | tag the handoff tests | `handoffs`: 31 files name `handoffs/`, 0 read one | row 1 | as row 2 | revert the PR |
 | 6 | tag the agent-instruction tests | `claude`: 5 files name `.claude/`, 1 reads one | row 1 | as row 2 | revert the PR |
@@ -632,7 +655,7 @@ the order of the queue.
 ## Sources
 
 Every file this note cites, and the check that it exists on `origin/main` at
-`22ca27ae432a129f53f08ae00bd1cdb1ee80aab3` (`git cat-file -e origin/main:<path>` succeeds for
+`bc245ed3e6949c3640548362b68aef4e99a2f8c2` (`git cat-file -e origin/main:<path>` succeeds for
 each):
 
 | Path | What it holds here |
