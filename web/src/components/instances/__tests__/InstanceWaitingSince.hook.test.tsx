@@ -78,6 +78,18 @@ describe('T-1705 InstanceWaitingSince with the real hook', () => {
     expect(instancesApi.nodeEntries).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ['en', 'Waiting steps'],
+    ['ru', 'Ожидающие шаги'],
+    ['kk', 'Күтіп жүрген қадамдар'],
+  ] as const)('C-W8-%s the block is named for the steps that wait, in the language of the screen', async (lang, title) => {
+    act(() => useUiLocaleStore.getState().setLocale(lang))
+    vi.mocked(instancesApi.nodeEntries).mockResolvedValue({ items: P1, count: 2, next_cursor: null } as never)
+    show()
+    await screen.findByRole('list')
+    expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent(title)
+  })
+
   it('C-W7-requests the block reads only the NODE_ENTERED history of its instance', async () => {
     vi.mocked(instancesApi.nodeEntries).mockResolvedValue({ items: P1, count: 2, next_cursor: null } as never)
     show()
