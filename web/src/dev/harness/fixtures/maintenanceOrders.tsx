@@ -209,6 +209,16 @@ function ClickTestId({ id, children }: { id: string; children: ReactElement }): 
 
 export const maintenanceOrdersScreens: HarnessScreen[] = [
   {
+    // T-5637: the sheet of the filters of a phone (a shot cannot click, so the render presses "Filters").
+    name: 'maintenance-orders-filters-open',
+    initialPath: '/orders',
+    routePattern: '/orders',
+    routes: routes(),
+    render: () => (
+      <ClickTestId id="filter-bar-filters">{withAuth(<MaintenanceOrdersPage />)}</ClickTestId>
+    ),
+  },
+  {
     name: 'maintenance-orders',
     initialPath: '/orders',
     routePattern: '/orders',
