@@ -70,6 +70,8 @@ const wrap = (access: typeof POST, el: React.ReactElement) => (
 const belowRows = ROWS.filter((r) => r.below)
 
 export const lowStockScreens: HarnessScreen[] = [
+  // T-5636: the list with no row open (a phone shows the list, not the panel of a row).
+  { name: 'stock-low-phone', routes: [entities, minimums(belowRows), put], render: () => wrap(POST, <LowStockPageHarness />) },
   { name: 'stock-low-list', routes: [entities, minimums(belowRows), put], render: () => wrap(POST, <LowStockPageHarness initialSelectedId="m1" />) },
   { name: 'stock-low-all', routes: [entities, minimums(ROWS), put], render: () => wrap(POST, <LowStockPageHarness initialSelectedId="m3" />) },
   { name: 'stock-low-reader', routes: [entities, minimums(belowRows)], render: () => wrap(READ, <LowStockPageHarness initialSelectedId="m1" />) },

@@ -205,6 +205,8 @@ const formScreen = (name: string, routes: FixtureRoute[], children: ReactElement
 export const procurementScreens: HarnessScreen[] = [
   listScreen('procurement-requests'),
   listScreen('procurement-requests-list'),
+  // T-5636: the list of a requester, with the main button of the header (the taller header of a phone).
+  { name: 'procurement-requests-phone', initialPath: '/requests', routePattern: '/requests', routes, render: () => page(['ProcurementRequestRead', 'ProcurementRequestWrite']) },
   listScreen('procurement-requests-empty'),
   listScreen('procurement-requests-error'),
   { name: 'procurement-requests-denied', routes, render: () => page([]) },

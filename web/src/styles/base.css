@@ -1135,3 +1135,14 @@ select:disabled:has(> option[data-placeholder]:checked) { color: transparent; -w
 /* T-5433: the ticked roles of the issue form of a token, and the line of the revoke question. */
 .lf-tokens__checks { display: grid; gap: var(--space-2); }
 .lf-tokens__target { margin: 0; font-weight: 600; }
+
+/* T-5636: on a phone the filters of a journal stand in the shared FilterBar inside the head of the list card:
+   one frame, not a card in a card. */
+@media (max-width: 640px) {
+  .lf-jrn__list .lf-toolbar { background: none; border: 0; border-radius: 0; padding: 0; }
+}
+/* T-5636: the switch of the low stock list, the text under it and the list. Wider windows look as before. */
+.lf-low-head { display: contents; }
+@media (max-width: 640px) {
+  .lf-low-head { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-3); }
+}

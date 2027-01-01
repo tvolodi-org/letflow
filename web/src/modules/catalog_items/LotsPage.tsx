@@ -22,6 +22,7 @@ import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
+import { formatDate } from '@/i18n/format'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
 import { DELETED_FALSE, catalogItemsApi } from './catalogItems.api'
 import { CatalogItemsIntlProvider } from './CatalogItemsIntlProvider'
@@ -346,7 +347,8 @@ function LotsInner({ locale }: { locale: CatalogItemsUiLocale }) {
       label: t('catalog_items.col.expiryDate'),
       stackLabel: t('catalog_items.col.expiryStack'),
       mono: true,
-      render: (lot) => textOf(lot, 'expiry_date') || dash,
+      // A plain day, written as the language writes it; the sort of the list stays on the raw value.
+      render: (lot) => formatDate(textOf(lot, 'expiry_date'), undefined, locale) || dash,
     }
     const activeCol: DataTableColumn<EntityRecord> = {
       key: 'active',
@@ -403,7 +405,7 @@ function LotsInner({ locale }: { locale: CatalogItemsUiLocale }) {
     ]
     return { fullColumns, compactColumns: [codeCol, expiryCol, activeCol] }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- t, itemOf and the pill follow intl and itemById
-  }, [intl, canWrite, itemById])
+  }, [intl, locale, canWrite, itemById])
 
   const createAction = canWrite ? (
     <Button variant="primary" size="md" onClick={() => setPanel({ mode: 'create' })} data-testid="create-lot">
@@ -496,7 +498,7 @@ function LotsInner({ locale }: { locale: CatalogItemsUiLocale }) {
         eyebrow={t('catalog_items.eyebrow')}
         title={t('catalog_items.title')}
         lede={t('catalog_items.lede')}
-        actions={createAction}
+        primary={createAction ?? null}
       />
       <CatalogItemsBoundary queries={[itemsQuery, lotsQuery]}>
         <ListDetail
