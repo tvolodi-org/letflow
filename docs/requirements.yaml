@@ -41828,9 +41828,11 @@ requirements:
   - id: REQ-585
     title: "Tenant branding palette beyond the primary colour: secondary brand colour in the server allowlist, both tenant-config responses and web theming (BilimBaga retirement criterion 9, T9a)"
     owner: ELIXIR-DEV
-    status: in_progress
+    status: done
     # synced 2026-12-22: merged: abd8ca495, d6fa948e9; not built: the web consumer components, the admin-screen field and the mobile half of REQ-585 (the remainder the web half names)
-    # PM decision 2027-01-01: the web half of REQ-585 is DROPPED, not to be built - the web consumer components and the admin-screen field. The reason is the design system's own: the secondary brand colour is an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give it one defined use; right now it is an unused promise"; web/src/styles/legacy-bridge.css carries the platform default with the note "unused promise (NOTES.md 3.4)"; docs/design-system/README.md: "`secondary` stays in the allowlist but is unused"). What is still open after this decision is the mobile half alone: the Flutter client under apps/mobile/ does not read branding.secondary_color (TenantBranding.fromJson in apps/mobile/lib/api/api_client.dart parses app_name, logo_url and primary_color only, and the mobile theme applies no tenant colour at all - apps/mobile/lib/design_system/letflow_theme.dart). The mobile half is left as it is and is not built here; the status stays in_progress for it.
+    # PM decision 2027-01-01: the web half of REQ-585 is DROPPED, not to be built - the web consumer components and the admin-screen field. The reason is the design system's own: the secondary brand colour is an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give it one defined use; right now it is an unused promise"; web/src/styles/legacy-bridge.css carries the platform default with the note "unused promise (NOTES.md 3.4)"; docs/design-system/README.md: "`secondary` stays in the allowlist but is unused"). What is still open after this decision is the mobile half alone: the Flutter client under apps/mobile/ does not read branding.secondary_color (TenantBranding.fromJson in apps/mobile/lib/api/api_client.dart parses app_name, logo_url and primary_color only, and the mobile theme applies no tenant colour at all - apps/mobile/lib/design_system/letflow_theme.dart). The mobile half alone was still open after that decision; the PM decision of 2027-01-01 that follows drops it too, so nothing of this requirement is left to build and the status is done.
+    # PM decision 2027-01-01 (the mobile half, T-5659): the mobile half of REQ-585 is DROPPED, not to be built - the Flutter client reading branding.secondary_color - for the same reason as the web half: the design system marks the secondary brand colour an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give it one defined use; right now it is an unused promise"; docs/design-system/README.md: "`secondary` stays in the allowlist but is unused"). The client parses app_name, logo_url and primary_color only (TenantBranding.fromJson in apps/mobile/lib/api/api_client.dart) and the phone theme applies no tenant colour at all (apps/mobile/lib/design_system/letflow_theme.dart). The server half stays as built: the allowlist of lib/letflow/identity/tenant.ex and the route of lib/letflow/routers/mobile_tenant_config.ex, whose response carries the optional branding.secondary_color key that no client reads. Merged: abd8ca495, d6fa948e9 (the server half and the web half of the build); every acceptance line of this entry is proved by them (the per-line proofs are in docs/status/requirement-sync-batch2.md), and with both halves dropped no part of the entry is missing.
+    # synced 2027-01-01 (T-5659): status done - merged: abd8ca495, d6fa948e9; every acceptance line of this entry is proved by them (per-line proofs: the REQ-585 row of docs/status/requirement-sync-batch2.md); checked on the merged tree: lib/letflow/identity/tenant.ex, lib/letflow/routers/tenant_config.ex, lib/letflow/routers/mobile_tenant_config.ex, lib/letflow/tenant_config_bundle.ex, web/src/theming/brandingDefaults.ts, web/src/styles/tokens.css, apps/mobile/lib/api/api_client.dart, apps/mobile/lib/design_system/letflow_theme.dart
     stage: S8
     gh: 3313
     # Source: docs/migration/bilimbaga-retirement-status.md section 9 ("Branding, missing" items 1 and 4); docs/migration/decisions/0020-frontend-architecture.md (branding row: "a small fixed set of brand colours", allowlist stays closed); lib/letflow/identity/tenant.ex (@brand_colors_allowed_keys, validate_brand_colors/2, brand_colors_allowed_keys/0); lib/letflow/identity/color_contrast.ex (meets_wcag_aa_normal_text?/2); lib/letflow/routers/tenant_settings.ex (partition_brand_colors/1); lib/letflow/routers/tenant_config.ex (branding_from_settings/1); lib/letflow/routers/mobile_tenant_config.ex (branding_from_settings/1, primary_color_from_settings/1); lib/letflow/tenant_config_bundle.ex (reads Tenant.brand_colors_allowed_keys/0); web/src/theming/brandingDefaults.ts (BRAND_COLOR_CSS_PROPERTY) and applyBranding.ts; web/src/auth/tenantConfig.ts; web/src/styles/tokens.css. Written by the business analyst (T-0671) 2026-10-26. Not yet validated.
@@ -41895,14 +41897,26 @@ requirements:
       PATCH /api/v1/tenant/settings. A secondary field on that admin screen is not a later slice any
       more: the PM decision of 2027-01-01 drops it with the web consumer components, so the secondary
       colour is set through the API only.
+      NO MOBILE CONSUMER, AND NONE PLANNED. The Flutter client under apps/mobile/ does not read
+      branding.secondary_color and will not: TenantBranding.fromJson in
+      apps/mobile/lib/api/api_client.dart parses app_name, logo_url and primary_color only, and the
+      phone theme applies no tenant colour at all (apps/mobile/lib/design_system/letflow_theme.dart:
+      "The colour a company may set on the web is not applied here"). PM decision 2027-01-01: the
+      mobile half of this requirement - the client reading the secondary colour - is DROPPED, not to
+      be built, for the same reason as the web half: the design system marks the secondary brand
+      colour an unused promise (the design repo's platform/NOTES.md 3.4: "Drop `secondary` or give
+      it one defined use; right now it is an unused promise"; docs/design-system/README.md:
+      "`secondary` stays in the allowlist but is unused"). The server half stays as built: the
+      mobile tenant-config response of lib/letflow/routers/mobile_tenant_config.ex carries the
+      optional branding.secondary_color key, and no client reads it.
       OUT OF SCOPE, SEPARATE LATER SLICES. Logo upload (item 4 of the retirement status section 9: an
       upload path replacing the logo_url string) is NOT built here and gets its own requirement;
       logo_url stays an absolute http(s) URL string. Also not here: further colour keys (background,
-      font), login-page and e-mail branding, custom domains, and the Flutter client reading
-      secondary_color - the mobile half, which stays open after the PM decision of 2027-01-01 and is
-      left as it is (the Flutter client parses app_name, logo_url and primary_color only). A secondary
-      field on the admin screen is not a later slice any more: the PM decision of 2027-01-01 drops it
-      with the web consumer components.
+      font), login-page and e-mail branding, and custom domains. The Flutter client reading
+      secondary_color - the mobile half - is not a later slice any more: the PM decision of 2027-01-01
+      drops it, so the client is left as it is (it parses app_name, logo_url and primary_color only).
+      A secondary field on the admin screen is not a later slice any more: the PM decision of
+      2027-01-01 drops it with the web consumer components.
     acceptance_criteria:
       - "Letflow.Identity.Tenant.brand_colors_allowed_keys/0 returns exactly [\"primary\", \"secondary\"]; a unit test in test/letflow/identity/tenant_test.exs pins the list"
       - "settings_changeset/2 accepts brand_colors %{\"secondary\" => \"#1971C2\"} (a 6-digit hex meeting 4.5:1 against both #F8F9FA and #FFFFFF) with no error, and accepts primary and secondary together"

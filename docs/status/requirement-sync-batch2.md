@@ -76,8 +76,8 @@ the sync: the next 60 entries (in id order) that carry at least one commit on
 
 | Decision | Entries |
 |---|---|
-| done | 48 |
-| in_progress | 11 |
+| done | 49 |
+| in_progress | 10 |
 | pending | 1 |
 | total | 60 |
 
@@ -88,8 +88,8 @@ read of `docs/requirements.yaml`: for each of the 60 ids of the batch, take the
 ```
 query:  the status line of each of the 60 ids of the batch, counted
 output: batch entries: 60 | synced comments: 60
-          done: 48
-          in_progress: 11
+          done: 49
+          in_progress: 10
           pending: 1
         file entries total: 854
 ```
@@ -124,7 +124,7 @@ the line that is open.
 | REQ-581 |  5a2155fe0  | done | AC1 `test/letflow/scripts/validation_reads_test.exs`; AC2 `config/config.exs`; AC3 `lib/letflow/scripts.ex`; AC4 `lib/letflow/scripts.ex`; AC5 `lib/letflow/scripts.ex`; AC6 `lib/letflow/scripts.ex`; AC7 `lib/letflow/scripts.ex`; AC8 `lib/letflow/scripts/form_validation.ex`; AC9 `lib/letflow/engine.ex`; AC10 PR #3352 body, `## Gates` block (SECURITY-REVIEWER: PASS, REVIEWER: PASS) |
 | REQ-582 |  465bb04ba, de7af9a9c  | done | AC1 `priv/modules/exam/generate_pack.exs`; AC2 `lib/letflow/modules/exam/session.ex`; AC3 `lib/letflow/modules/exam/session.ex`; AC4 `test/letflow/entities/managed_types/tamper_inventory_test.exs`; AC5 `test/letflow/entities/managed_types/tamper_inventory_test.exs`; AC6 `lib/letflow/modules/exam/session.ex`; AC7 `lib/letflow/modules/exam/router.ex`; AC8 `lib/letflow/modules/exam/session.ex`; AC9 `lib/mix/tasks/letflow.seed.exam_fixtures.ex`; AC10 PR #3333 body, `## Gates` block (SECURITY-REVIEWER: PASS (INV-1), REVIEWER: PASS_WITH_FINDINGS); AC11 `lib/letflow/modules/exam/session.ex` |
 | REQ-584 |  b42d6b82a, 90f93c0c8  | done | AC1 `lib/letflow/login_discovery/notifier.ex` (the callback) and `lib/letflow/login_discovery/notifier/smtp/transport.ex`; AC2 `test/letflow/notifications_test.exs` (tests N1 to N5); AC3 `test/letflow/notifications_test.exs` (the block 'assignment is unaffected'); AC4 `test/letflow/notifications_test.exs` (tests N11 to N14); AC5 `test/letflow/notifications/delivery_test.exs` (tests D1 and D2); AC6 `test/letflow/notifications/delivery_test.exs` (test D3); AC7 `test/letflow/routers/notification_deliveries_test.exs` (tests X1 to X3); AC8 `test/letflow/routers/notification_deliveries_test.exs` (tests R1 to R5); AC9 `lib/letflow/routers/notification_deliveries.ex` and `lib/letflow/plugs/api_pipeline.ex`; AC10 PR #3494 body, `## Gates` block (SECURITY-REVIEWER: PASS, REVIEWER: PASS_WITH_FINDINGS) |
-| REQ-585 |  abd8ca495, d6fa948e9  | in_progress | AC1 `test/letflow/identity/tenant_test.exs`; AC2 `test/letflow/identity/tenant_test.exs`; AC3 `test/letflow/identity/tenant_test.exs`; AC4 `test/letflow/identity/tenant_test.exs`; AC5 `test/letflow/routers/tenant_settings_test.exs`; AC6 `web/src/theming/__tests__/applyBranding.test.ts`; AC7 `lib/letflow/routers/mobile_tenant_config.ex`; AC8 `lib/letflow/tenant_config_bundle.ex`; AC9 `web/src/theming/brandingDefaults.ts`; AC10 PR #3368 body, `## Gates` block (SECURITY-REVIEWER: PASS, REVIEWER: PASS); AC11 `lib/letflow/identity/tenant.ex` |
+| REQ-585 |  abd8ca495, d6fa948e9  | done | AC1 `test/letflow/identity/tenant_test.exs`; AC2 `test/letflow/identity/tenant_test.exs`; AC3 `test/letflow/identity/tenant_test.exs`; AC4 `test/letflow/identity/tenant_test.exs`; AC5 `test/letflow/routers/tenant_settings_test.exs`; AC6 `web/src/theming/__tests__/applyBranding.test.ts`; AC7 `lib/letflow/routers/mobile_tenant_config.ex`; AC8 `lib/letflow/tenant_config_bundle.ex`; AC9 `web/src/theming/brandingDefaults.ts`; AC10 PR #3368 body, `## Gates` block (SECURITY-REVIEWER: PASS, REVIEWER: PASS); AC11 `lib/letflow/identity/tenant.ex` | PM decision 2027-01-01: the web half (T-5651) and the mobile half (T-5659) of the remainder this row named are both DROPPED, not to be built, so no part of the entry is missing |
 | REQ-586 |  bca9a8a30, d07317633, b9f3cd5f1, ac9f48c1d  | done | AC1 `priv/modules/exam/entity_definitions/category.json`; AC2 `lib/letflow/release/exam_parent_id.ex`; AC3 `lib/letflow/modules/exam/parent_rollout.ex`; AC4 `lib/letflow/release/exam_parent_id.ex`; AC5 `test/letflow/entities/managed_types_callers_test.exs`; AC6 `lib/letflow/modules/exam/definition_document.ex`; AC7 `lib/letflow/modules/exam/session.ex`; AC8 `lib/letflow/modules/exam/definition_document.ex`; AC9 `lib/letflow/modules/exam/definition_document.ex`; AC10 `lib/letflow/release/exam_parent_id.ex`; AC11 `web/src/modules/exam/__tests__/exam-i18n-grep.test.ts`; AC12 `web/src/config/bilimbagaEntities.ts`; AC13 `lib/letflow/modules/exam/definition_document.ex` |
 | REQ-587 |  2a88a969f, be8efb47e  | done | AC1 `lib/letflow/modules/exam/router.ex`; AC2 `web/src/api/queryKeys.ts`; AC3 `web/src/modules/exam/ExamListPage.tsx`; AC4 `web/src/api/queryKeys.ts`; AC5 `web/src/api/queryKeys.ts`; AC6 `web/src/api/queryKeys.ts`; AC7 `priv/modules/exam/entity_definitions/session.json`; AC8 `web/src/modules/exam/ExamListPage.tsx`; AC9 `web/src/modules/exam/__tests__/ExamMyResultsPage.test.tsx`; AC10 PR #3465 body, `## Gates` block (SECURITY-REVIEWER: PASS, REVIEWER: PASS) |
 | REQ-588 |  cd2f93677, 1ca6613c6  | done | AC1 `lib/letflow/modules/exam/exam.ex`; AC2 `lib/letflow/modules/exam/exam.ex`; AC3 `test/letflow/modules/exam/grading_queue_test.exs` (test G-redact); AC4 `test/letflow/entities/managed_types_callers_test.exs`; AC5 `lib/letflow/modules/exam/exam.ex`; AC6 `lib/letflow/modules/exam/session.ex`; AC7 `lib/letflow/modules/exam/session.ex`; AC8 `test/letflow/modules/exam/grading_queue_test.exs` (test G-tenant); AC9 `lib/letflow/modules/exam/exam.ex`; AC10 PR #3428 body, `## Gates` block (SECURITY-REVIEWER: PASS, REVIEWER: PASS) |
@@ -169,13 +169,21 @@ the line that is open.
 - **REQ-568** — `in_progress`: merged: 651c1d572; not built: the SECURITY-REVIEWER and REVIEWER verdicts on decision 0071 (its Sign-off section reads pending)
 - **REQ-572** — `in_progress`: merged: eaf079811, feb763df5, 06b989fb9, fb41d566a, 17d91f0f6, 347e33cf4, 279ecdb1b; not built: the re-review of decision 0072 (its Sign-off section reads pending) and the owner answers on the production questions
 - **REQ-577** — `in_progress`: merged: e39f5bc8d; not built: the owner confirmation of decision 0070 Q2 (write model) and Q3 (permission for write grants) (the record still lists them as open owner questions)
-- **REQ-585** — `in_progress`: merged: abd8ca495, d6fa948e9; not built: the web consumer components, the admin-screen field and the mobile half of REQ-585 (the remainder the web half names). **Amended 2027-01-01 (PM decision): the web half of that remainder (the web consumer components and the admin-screen field) is dropped, not to be built** — the design system marks the secondary brand colour an unused promise (design repo `platform/NOTES.md` 3.4; `web/src/styles/legacy-bridge.css`; `docs/design-system/README.md`); only the mobile half (the Flutter client reading `branding.secondary_color`) stays open. The requirement entry carries the decision, the reason and the date.
 - **REQ-600** — `pending`: no implementation commit names this id; the entry's own precondition (the owner check on the BilimBaga demo) is unanswered
 - **REQ-603** — `in_progress`: merged: 777dd2442; not built: part B of REQ-603 (the DocumentsPurge permission, the Purge module, the events, the audit on approve and consume, the shared-bytes reference count and the route with its INV-10 test)
 - **REQ-606** — `in_progress`: merged: d31e86e76, 25798c03d; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block)
 - **REQ-609** — `in_progress`: merged: ba0627bb5; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block) and the slices I3 to I7 (the criterion says the pull request says Refs while they remain)
 - **REQ-610** — `in_progress`: merged: 90984945e; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block)
 - **REQ-617** — `in_progress`: merged: 9191d54a4; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block)
+
+One entry left this list on 2027-01-01: **REQ-585**, whose two remaining halves
+(the web consumer components and the admin-screen field - T-5651; the Flutter
+client reading `branding.secondary_color` - T-5659) are DROPPED, not to be
+built, by the PM decision of 2027-01-01: the design system marks the secondary
+brand colour an unused promise (design repo `platform/NOTES.md` 3.4;
+`web/src/styles/legacy-bridge.css`; `docs/design-system/README.md`). Nothing of
+that requirement is left to build, so its status is `done`; the requirement
+entry carries the decision, the reason and the date.
 
 ## Not reached
 
