@@ -64,8 +64,15 @@ function fakeServer(
   })
 }
 
-function problem(status: number, detail: string) {
-  return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
+/** The refusal in the shape the server sends it (`Letflow.Modules.RouterKit.unprocessable/3`): the code is the
+ *  `reason` member of the problem, the `detail` is the same text for every refusal. */
+function problem(status: number, reason: string) {
+  return {
+    status,
+    message: 'x',
+    code: String(status),
+    details: { type: 'about:blank', title: 'x', status, detail: 'request refused', reason },
+  }
 }
 
 function renderPanel(recordId = COMPANY) {
@@ -387,7 +394,7 @@ describe('W3 the change of a period (REQ-948)', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the refusal of an overlapping period of the change in the words of the module', async () => {
+  it('shows the refusal of an overlapping period of the change in the words of the module, with the fields that can be changed', async () => {
     fakeServer([CLOSED_PERIOD], undefined, {}, () => {
       throw problem(422, 'signer_period_overlap')
     })
@@ -398,7 +405,7 @@ describe('W3 the change of a period (REQ-948)', () => {
 
     expect(
       await screen.findByText(
-        'The periods of the main signer may not overlap. Choose a date after the period that is open.',
+        'The periods of the main signer may not overlap. Change the date in "Valid to" or untick "Main signer".',
       ),
     ).toBeInTheDocument()
   })

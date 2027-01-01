@@ -306,7 +306,8 @@ defmodule Letflow.Modules.Hr.Orders do
   @doc """
   Creates the cancelling draft of an `approved`, `printed` or `closed` order (design 5.3 step 1):
   kind `cancellation`, the series and employees of the cited order, `cancels_order_id`. `attrs`:
-  `reason` and `basis` (required text), `order_date` (optional ISO date, today by default).
+  `reason` and `basis` (required text), `order_date` (optional ISO date; by default today in the
+  tenant zone, the zone of the year rule of the approval).
   Refusals: `:not_found`, `:order_not_cancellable` (wrong state, itself a cancellation, already
   cancelled, or already cited by an open draft cancellation), `{:field_invalid, key}`.
   """
@@ -317,7 +318,7 @@ defmodule Letflow.Modules.Hr.Orders do
          {:ok, cited} <- get(prefix, id),
          :ok <- cancellable(cited),
          :ok <- not_cited_by_draft(prefix, cited["record_id"]),
-         date = Map.get(attrs, "order_date") || Date.to_iso8601(Date.utc_today()),
+         date = Map.get(attrs, "order_date") || tenant_today(prefix, cited["series"]),
          fv = %{
            "kind" => "cancellation",
            "series" => cited["series"],
@@ -388,6 +389,17 @@ defmodule Letflow.Modules.Hr.Orders do
       from(r in Latest, where: r.record_id == ^record_id, lock: "FOR UPDATE", select: r.record_id)
 
     if Repo.one(q, prefix: prefix), do: :ok, else: {:error, :not_found}
+  end
+
+  # Today on a wall clock of the tenant, not of UTC: around New Year the UTC date is still in the
+  # year before, and the approval refuses it.
+  defp tenant_today(prefix, series) do
+    with {:ok, type} <- OrderKinds.register_type(series),
+         {:ok, definition} <- NumberSequences.fetch_binding(type, prefix) do
+      Date.to_iso8601(NumberSequences.current_date(definition))
+    else
+      _ -> Date.to_iso8601(Date.utc_today())
+    end
   end
 
   # A year series needs the order date in the year of the approval instant (tenant zone).
@@ -605,7 +617,7 @@ defmodule Letflow.Modules.Hr.Orders do
         |> Enum.take(@list_cap)
         |> Enum.map(&Map.put(&1.field_values, "record_id", &1.record_id))
 
-      {:ok, %{items: items, truncated: length(rows) > @list_cap}}
+      {:ok, %{items: with_numbers(prefix, items), truncated: length(rows) > @list_cap}}
     end
   end
 
@@ -639,11 +651,38 @@ defmodule Letflow.Modules.Hr.Orders do
         |> Enum.take(@list_cap)
         |> Enum.map(&Map.put(&1.field_values, "record_id", &1.record_id))
 
-      {:ok, %{items: items, truncated: length(rows) > @list_cap}}
+      {:ok, %{items: with_numbers(prefix, items), truncated: length(rows) > @list_cap}}
     end
   end
 
   def for_employee(_prefix, _id), do: {:error, :not_found}
+
+  @doc """
+  Adds the formatted `number` to every order that holds one (`register_row_id`), for the READS of
+  the screens; a draft gets no key. The number lives on the register row and not on the order
+  record (design 4.2), so `get/2` does not carry it: never write a map with this key back. One query
+  per series of the list.
+  """
+  @spec with_numbers(String.t(), [map()]) :: [map()]
+  def with_numbers(prefix, orders) when is_binary(prefix) and is_list(orders) do
+    numbers =
+      orders
+      |> Enum.filter(&is_binary(&1["register_row_id"]))
+      |> Enum.group_by(& &1["series"], & &1["register_row_id"])
+      |> Enum.reduce(%{}, fn {series, row_ids}, acc ->
+        case OrderKinds.register_type(series) do
+          {:ok, type} -> Map.merge(acc, NumberSequences.numbers_for(type, row_ids, prefix))
+          _ -> acc
+        end
+      end)
+
+    Enum.map(orders, fn order ->
+      case Map.fetch(numbers, order["register_row_id"]) do
+        {:ok, number} -> Map.put(order, "number", number)
+        :error -> order
+      end
+    end)
+  end
 
   # --- filters --------------------------------------------------------------------------------
 

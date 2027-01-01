@@ -11,6 +11,8 @@ defmodule Letflow.Modules.Hr.DismissalPrintTest do
 
   use Letflow.DataCase, async: false
 
+  setup {Letflow.HrYearClock, :pin}
+
   import Ecto.Query, only: [from: 2]
   import Plug.Conn
   import Plug.Test
@@ -124,7 +126,7 @@ defmodule Letflow.Modules.Hr.DismissalPrintTest do
           trace_id: "t4453-grant"
         })
 
-      ctx = %{t: t, o: officer.id, today: Date.to_iso8601(Date.utc_today())}
+      ctx = %{t: t, o: officer.id, today: Date.to_iso8601(Letflow.HrYearClock.today())}
       {:ok, Map.merge(ctx, people!(ctx))}
     end
 
@@ -355,14 +357,14 @@ defmodule Letflow.Modules.Hr.DismissalPrintTest do
         "gender" => "male",
         "iin" => "123456789012",
         "status" => "working",
-        "probation_end_date" => Date.utc_today() |> Date.add(60) |> Date.to_iso8601()
+        "probation_end_date" => Letflow.HrYearClock.today() |> Date.add(60) |> Date.to_iso8601()
       })
 
     put!(ctx, "hr_assignment", %{
       "employee_id" => card,
       "unit_id" => u,
       "position_id" => p,
-      "from_date" => Date.utc_today() |> Date.add(-30) |> Date.to_iso8601(),
+      "from_date" => Letflow.HrYearClock.today() |> Date.add(-30) |> Date.to_iso8601(),
       "opening_order_id" => Ecto.UUID.generate()
     })
 

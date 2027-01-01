@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H7, row H7-5 (BP-HR-72, T-4699): the director reads the HR orders that wait for a signature in the EXISTING order register (no separate screen), read-only, and prints one of them. The Chief HR Officer sets the data up by API (one approved order, one printed order, one closed order, one draft); the director holds the permission HrOrdersSignRead only and sees the approved and the printed one. The employee is an invented card of the company (D-261): the file writes the card itself, because the company of the block is shared and the card of another file of the block is not the card of this file. The dates of the four orders are the first four days of January of the year of the run (the server refuses an order date outside the year of its approval, and the К series counts per year, so the year of the run is `previous_month_year`, the year of the month before the day of the run); the basis and the reason of every order carry the run id, so the order of this file is found in the shared register by its own basis. The file names no catalogue: rule 4 of the format page checks the labels against the message catalogue, and this file asserts the ABSENCE of data values (the closed and the draft order) that by definition are not in the catalogue; every label it uses is the ru text of web/src/modules/hr/hrMessages.ts (verified by hand). The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer and the permission of the signature to the role of the director, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the card and the orders are written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The write bodies of the steps O1 to O4 carry the idempotency key the routes of the org masters pop off the body (a body without it is refused with field_invalid) and no `active` key (the write function sets the record active itself and refuses the key). REQ-950 (T-5329) extends the step U13: the panel of the director draws the lines of the order, so the step reads the amount of the line of the run (1500.50) and the short name of the employee of the line (it begins with the surname of the card of the run).",
+  "description": "HR slice H7, row H7-5 (BP-HR-72, T-4699): the director reads the HR orders that wait for a signature in the EXISTING order register (no separate screen), read-only, and prints one of them. The Chief HR Officer sets the data up by API (one approved order, one printed order, one closed order, one draft); the director holds the permission HrOrdersSignRead only and sees the approved and the printed one. The employee is an invented card of the company (D-261): the file writes the card itself, because the company of the block is shared and the card of another file of the block is not the card of this file. The dates of the four orders are the first four days of January of the year of the run (the server refuses an order date outside the year of its approval, and the К series counts per year, so the year of the run is `run_year`, the year of the day of the run in the tenant zone); the basis and the reason of every order carry the run id, so the order of this file is found in the shared register by its own basis. The file names no catalogue: rule 4 of the format page checks the labels against the message catalogue, and this file asserts the ABSENCE of data values (the closed and the draft order) that by definition are not in the catalogue; every label it uses is the ru text of web/src/modules/hr/hrMessages.ts (verified by hand). The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer and the permission of the signature to the role of the director, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the card and the orders are written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The write bodies of the steps O1 to O4 carry the idempotency key the routes of the org masters pop off the body (a body without it is refused with field_invalid) and no `active` key (the write function sets the record active itself and refuses the key). REQ-950 (T-5329) extends the step U13: the panel of the director draws the lines of the order, so the step reads the amount of the line of the run (1500.50) and the short name of the employee of the line (it begins with the surname of the card of the run).",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -134,7 +134,7 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "${previous_month_year}-01-01",
+          "order_date": "${run_year}-01-01",
           "basis": "UAT: план на квартал ${run_id}",
           "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]
@@ -160,7 +160,7 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "${previous_month_year}-01-02",
+          "order_date": "${run_year}-01-02",
           "basis": "UAT: план на квартал ${run_id}",
           "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]
@@ -193,7 +193,7 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "${previous_month_year}-01-03",
+          "order_date": "${run_year}-01-03",
           "basis": "UAT: план на квартал ${run_id}",
           "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]
@@ -233,7 +233,7 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "${previous_month_year}-01-04",
+          "order_date": "${run_year}-01-04",
           "basis": "UAT: план на квартал ${run_id}",
           "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]

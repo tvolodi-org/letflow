@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
 import { playScenario, realOpener, countedLabelRe, driverCases, type Session } from '../e2e/uat-browser/driver'
-import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, previousMonthVars, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
+import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, previousMonthVars, readPath, runYearVars, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
 const DIR = join(ROOT, 'test', 'uat', 'browser')
@@ -192,6 +192,14 @@ describe('templating, failure line, secrets', () => {
   it('names the month before the day of the run, over the turn of the year too (T-4414)', () => {
     expect(previousMonthVars(new Date(2026, 11, 16))).toEqual({ previous_month_year: '2026', previous_month: '11' })
     expect(previousMonthVars(new Date(2027, 0, 1))).toEqual({ previous_month_year: '2026', previous_month: '12' })
+  })
+  it('dates an HR bonus order in the year of the run, also in January (T-5570)', () => {
+    expect(runYearVars(new Date(2027, 0, 1))).toEqual({ run_year: '2027' })
+    for (const name of ['22-cancel-order', '24-order-numbering', '71-card-documents', '72-director-orders']) {
+      const text = readFileSync(join(DIR, `BP-HR-${name}-ui.json`), 'utf8')
+      expect(text).toContain('"order_date": "${run_year}-01-01"')
+      expect(text).not.toContain('"order_date": "${previous_month_year}')
+    }
   })
   it('reads a path of an answer', () => expect(readPath({ a: { b: 'v' } }, '$.a.b')).toBe('v'))
   it('a path of a save names a list item by its key, never by its position (T-4482)', () => {
@@ -783,5 +791,27 @@ describe('the leave scenarios prove the balance through the register (T-4462)', 
     const path = pathOf(file, step, name)
     expect(readPath({ movements: [{ ...row, id: 'm1' }] }, path)).toBe('m1')
     expect(readPath({ movements: [{ ...row, ...wrong, id: 'm1' }] }, path)).toBeUndefined()
+  })
+})
+
+describe('guard: a scenario chooses the year of its days on the working calendar (T-5595)', () => {
+  // HrCalendarPage opens on the CURRENT year, and the buttons of a new day and of a swap exist only in a
+  // year the company has opened. The scenarios open the year of the month before the run
+  // (`previous_month_year`), which in January is not the current year, so the walk has to choose it.
+  type Ui = { open?: string; click?: unknown; fill?: Record<string, string> }
+  const files = readdirSync(DIR).filter(
+    (f) => f.endsWith('.json') && readFileSync(join(DIR, f), 'utf8').includes('menu:Рабочий календарь'),
+  )
+  it('finds the walks of the calendar screen', () =>
+    expect(files).toEqual(expect.arrayContaining(['BP-HR-92-holiday-ui.json', 'BP-HR-93-transfer-ui.json'])))
+  it.each(files)('%s fills the year and shows it before any other click', (f) => {
+    const s = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as { steps: { ui?: Ui[] }[] }
+    const ui = s.steps.flatMap((st) => st.ui ?? [])
+    const after = ui.slice(ui.findIndex((el) => el.open === 'menu:Рабочий календарь') + 1)
+    expect(after.slice(0, 3)).toEqual([
+      { fill: { Год: '${previous_month_year}' } },
+      { click: 'Показать год' },
+      { expect_visible: 'Дни ${previous_month_year} года' },
+    ])
   })
 })
