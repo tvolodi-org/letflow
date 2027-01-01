@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** K8 — T-1336 / C16: the view of a change of kind document: header, both line groups, the card column, the actions
- *  (no Reverse: the server refuses it until the pair reversal exists). Network mocked. */
+ *  (Reverse since the pair reversal landed, REQ-760 part 3B). Network mocked. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, screen, within } from '@testing-library/react'
@@ -65,12 +65,12 @@ describe('K8 view of a change of kind', () => {
     expect(screen.queryByRole('button', { name: 'Issue' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reverse' })).not.toBeInTheDocument()
   })
-  it('posted: the asset card is named; no Reverse even with AssetsReverse; the movements link stays', async () => {
+  it('posted: the asset card is named; Reverse is there (the pair reversal landed); the movements link stays', async () => {
     serve(kcDoc({ state: 'posted', number: 'AKC-1', posted_at: '2026-11-04T06:00:00Z', lines: [{ ...KC_LINE, asset_card_id: 'c9' }] }))
     renderAssets(`${LIST}/d1`, withAll)
     const lines = await screen.findByTestId('document-lines')
     expect(await within(lines).findByText('LV-1 - Chair')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Reverse' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reverse' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Movements' })).toBeInTheDocument()
   })
   it('without AssetsPost there are no actions', async () => {

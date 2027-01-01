@@ -87,9 +87,9 @@ describe('K1/K9b change of kind', () => {
     expect(tracking).toEqual(expect.arrayContaining(['lot_required', 'lot_not_allowed', 'lot_expiry_missing', 'tracking_invalid']))
     for (const r of [...issue, ...tracking]) expect(DOC_REASONS as readonly string[], r).toContain(r)
   })
-  it('K8: Reverse is closed for a change of kind (the server refuses it), kept for the other kinds', () => {
+  it('K8: Reverse is open for a change of kind (the pair reversal landed, REQ-760 part 3B) and for the other kinds', () => {
     const can = (...a: string[]) => (atom: string) => a.includes(atom)
-    expect(actionsFor('posted', can('AssetsReverse'), 'kind_change').reverse).toBe(false)
+    expect(actionsFor('posted', can('AssetsReverse'), 'kind_change').reverse).toBe(true)
     for (const k of ['commission', 'change', 'handover', 'writeoff']) expect(actionsFor('posted', can('AssetsReverse'), k).reverse).toBe(true)
     expect(actionsFor('draft', can('AssetsPost'), 'kind_change')).toEqual({ edit: true, discard: true, issue: true, reverse: false, retry: false, cancel: false })
   })

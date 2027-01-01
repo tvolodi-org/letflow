@@ -89,6 +89,8 @@ export const documentsEn: Record<string, string> = {
   'assets.doc.issue.title': 'Issue this document?',
   'assets.doc.issue.body': 'The document gets its number and goes to posting. A posted document can only be reversed.',
   'assets.doc.reverse.title': 'Reverse this document?',
+  // REQ-761: a change of kind moves two registers, so its reversal says what happens to both.
+  'assets.doc.reverse.kindChangeNote': 'The goods return to stock and the asset cards made by this document are retired.',
   'assets.doc.cancel.title': 'Cancel this document?',
   'assets.doc.cancel.body': 'The document keeps its number and stays in the list as cancelled. This cannot be undone.',
   'assets.doc.reason.code': 'Reason',
@@ -188,6 +190,10 @@ export const documentsEn: Record<string, string> = {
   'assets.doc.error.tracking_invalid': 'The lot and tracking of the item do not fit.',
   'assets.doc.error.location_not_active': 'A place is retired or unknown.',
   'assets.doc.error.inventory_number_taken': 'This inventory number is already used.',
+  // REQ-761: the three refusals of REQ-760.
+  'assets.doc.error.tracking_policy_not_supported': 'This item is tracked by serial number. A change of kind cannot take it yet.',
+  'assets.doc.error.insufficient_stock': 'There is not enough of this item in stock at this place. Reduce the quantity or choose another place.',
+  'assets.doc.error.posting_is_paired': 'The stock side and the asset side are reversed only together. Reverse the document itself.',
   'assets.doc.error.not_linked_stock': 'The stock place is not linked to the department of the document.',
   'assets.doc.error.not_linked_asset': 'The asset place is not linked to the asset department.',
   'assets.doc.kind.opening': 'Opening',
@@ -324,6 +330,8 @@ export const documentsRu: Record<string, string> = {
   'assets.doc.issue.title': 'Выпустить этот документ?',
   'assets.doc.issue.body': 'Документ получит номер и пойдёт на проведение. Проведённый документ можно только сторнировать.',
   'assets.doc.reverse.title': 'Сторнировать этот документ?',
+  // REQ-761: смена вида учёта двигает два учёта, поэтому сторно говорит, что происходит с обоими.
+  'assets.doc.reverse.kindChangeNote': 'Запас вернётся на склад, а карточки активов, созданные этим документом, будут выведены из учёта.',
   'assets.doc.cancel.title': 'Отменить этот документ?',
   'assets.doc.cancel.body': 'Документ сохранит номер и останется в списке как отменённый. Вернуть его нельзя.',
   'assets.doc.reason.code': 'Причина',
@@ -423,6 +431,10 @@ export const documentsRu: Record<string, string> = {
   'assets.doc.error.tracking_invalid': 'Партия и учёт позиции не сочетаются.',
   'assets.doc.error.location_not_active': 'Место закрыто или неизвестно.',
   'assets.doc.error.inventory_number_taken': 'Этот инвентарный номер уже занят.',
+  // REQ-761: три отказа REQ-760.
+  'assets.doc.error.tracking_policy_not_supported': 'Позиция учитывается по серийным номерам. Сменить её вид учёта пока нельзя.',
+  'assets.doc.error.insufficient_stock': 'В этом месте не хватает запаса позиции. Уменьшите количество или выберите другое место.',
+  'assets.doc.error.posting_is_paired': 'Запас и актив сторнируются только вместе. Сторнируйте сам документ.',
   'assets.doc.error.not_linked_stock': 'Место запаса не связано с подразделением документа.',
   'assets.doc.error.not_linked_asset': 'Место актива не связано с подразделением актива.',
   'assets.doc.kind.opening': 'Ввод остатков',
@@ -559,6 +571,8 @@ export const documentsKk: Record<string, string> = {
   'assets.doc.issue.title': 'Бұл құжатты шығару керек пе?',
   'assets.doc.issue.body': 'Құжат нөмір алып, өткізуге барады. Өткізілген құжатты тек сторнолауға болады.',
   'assets.doc.reverse.title': 'Бұл құжатты сторнолау керек пе?',
+  // REQ-761: есеп түрін өзгерту екі есепті қозғайды, сондықтан сторно екеуіне де не болатынын айтады.
+  'assets.doc.reverse.kindChangeNote': 'Қор қоймаға қайтарылады, ал осы құжат жасаған актив карточкалары есептен шығарылады.',
   'assets.doc.cancel.title': 'Осы құжаттан бас тарту керек пе?',
   'assets.doc.cancel.body': 'Құжат нөмірін сақтайды және тізімде бас тартылған болып қалады. Оны қайтару мүмкін емес.',
   'assets.doc.reason.code': 'Себеп',
@@ -658,6 +672,10 @@ export const documentsKk: Record<string, string> = {
   'assets.doc.error.tracking_invalid': 'Партия мен позиция есебі сәйкес емес.',
   'assets.doc.error.location_not_active': 'Орын жабылған немесе белгісіз.',
   'assets.doc.error.inventory_number_taken': 'Бұл түгендеу нөмірі бос емес.',
+  // REQ-761: REQ-760-тың үш басуы.
+  'assets.doc.error.tracking_policy_not_supported': 'Бұл позиция сериялық нөмір бойынша есептеледі. Оның есеп түрін әзірге ауыстыруға болмайды.',
+  'assets.doc.error.insufficient_stock': 'Бұл орында позицияның қоры жеткіліксіз. Санын азайтыңыз немесе басқа орынды таңдаңыз.',
+  'assets.doc.error.posting_is_paired': 'Қор мен актив тек бірге сторноланады. Құжаттың өзін сторнолаңыз.',
   'assets.doc.error.not_linked_stock': 'Қор орны құжаттың бөлімшесімен байланысқан жоқ.',
   'assets.doc.error.not_linked_asset': 'Актив орны актив бөлімшесімен байланысқан жоқ.',
   'assets.doc.kind.opening': 'Қалдықтарды енгізу',

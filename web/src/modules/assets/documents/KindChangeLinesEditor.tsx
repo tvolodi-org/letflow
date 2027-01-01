@@ -25,7 +25,7 @@ import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { buildItemCatalog } from './assetLinesCatalog'
 import { MAX_LINES } from './documentForm'
-import { TARGET_KINDS, emptyKindChangeLine, validateKindChangeLine, type KindChangeLine } from './kindChangeForm'
+import { TARGET_KINDS, emptyKindChangeLine, fixedQuantityReadOnly, isFixedLine, isFixedQuantity, validateKindChangeLine, withTargetKind, type KindChangeLine } from './kindChangeForm'
 import { ASSET_DOCUMENTS_LAYOUT_SCREEN, kindChangeColumnSpecs, kindChangeLineColumns } from './lineColumns'
 
 export const KIND_CHANGE_LINES_SCREEN_ID = 'lf-kind-change-lines'
@@ -91,12 +91,15 @@ export function KindChangeLinesEditor(props: {
 
   const columns = useMemo<LeColumn<Line>[]>(() => {
     const base = kindChangeLineColumns((id) => intl.formatMessage({ id }))
-    const select = (label: string, field: keyof Line, options: SelectOption[], placeholder: string, view: (l: Line) => string) => ({
+    const select = (
+      label: string, field: keyof Line, options: SelectOption[], placeholder: string, view: (l: Line) => string,
+      onPick?: (v: string) => Partial<Line>, paste?: (line: Line, text: string) => { line: Line; reason?: string },
+    ) => ({
       cell: (ctx: Ctx) => (
-        <Select label={label} hideLabel value={ctx.line[field]} onChange={(v) => ctx.patch({ [field]: v } as Partial<Line>)} options={options} placeholder={placeholder} />
+        <Select label={label} hideLabel value={ctx.line[field]} onChange={(v) => ctx.patch({ [field]: v, ...(onPick ? onPick(v) : {}) } as Partial<Line>)} options={options} placeholder={placeholder} />
       ),
       view,
-      paste: (line: Line, text: string) => ({ line, reason: text.trim() === '' ? undefined : formatLines(locale, 'r.lotPaste', { x: text }) }),
+      paste: paste ?? ((line: Line, text: string) => ({ line, reason: text.trim() === '' ? undefined : formatLines(locale, 'r.lotPaste', { x: text }) })),
     })
     const text = (label: string, field: 'inventoryNumber' | 'assetName') => ({
       // T-5604: the name of the asset is a name (the inventory number is a code).
@@ -168,12 +171,16 @@ export function KindChangeLinesEditor(props: {
       },
       quantity: {
         cell: (ctx: Ctx) => (
-          <div className="lf-control lf-control--num">
+          // A fixed asset is one thing: the field is read-only (the shared read-only look) and the tab
+          // order passes over it. An old draft with another quantity opens with its value, the field
+          // open and the refusal text at it.
+          <div className={['lf-control', 'lf-control--num', fixedQuantityReadOnly(ctx.line) ? 'lf-control--readonly' : ''].filter(Boolean).join(' ')}>
             <input
               id={ctx.id}
               type="text"
               inputMode="decimal"
               autoComplete="off"
+              readOnly={fixedQuantityReadOnly(ctx.line)}
               aria-label={label('quantity')}
               aria-invalid={ctx.invalid || undefined}
               aria-describedby={ctx.describedBy}
@@ -184,13 +191,26 @@ export function KindChangeLinesEditor(props: {
           </div>
         ),
         view: (l) => (l.quantity === '' ? dash : formatQuantity(l.quantity, intl.locale)),
-        paste: (line, value) => ({ line: { ...line, quantity: normalizeDecimal(value) } }),
+        paste: (line, value) => {
+          const q = normalizeDecimal(value)
+          // A fixed asset holds one thing: another quantity is refused with the text of the check.
+          if (isFixedLine(line) && !isFixedQuantity(q)) return { line, reason: t('assets.doc.error.quantityOne') }
+          return { line: { ...line, quantity: q } }
+        },
       },
       stockLocation: record('stockLocation', 'stockLocationId', locationChoices),
       stockResponsible: record('stockResponsible', 'stockResponsibleId', employeeChoices, { placeholder: person }),
       targetKind: select(
         label('targetKind'), 'targetKind', TARGET_KINDS.map((k) => ({ value: k, label: t(`assets.doc.kc.target.${k}`) })), pick,
         (l) => (l.targetKind === '' ? dash : t(`assets.doc.kc.target.${l.targetKind}`)),
+        // A line that becomes a fixed asset holds one thing: the quantity turns to 1 at once.
+        (v) => (v === 'fixed' ? { quantity: '1' } : {}),
+        (line, value) => {
+          const v = value.trim()
+          if (v === '') return { line }
+          if (!(TARGET_KINDS as readonly string[]).includes(v)) return { line, reason: t('assets.doc.error.field_invalid') }
+          return { line: withTargetKind(line, v) }
+        },
       ),
       inventoryNumber: text(label('inventoryNumber'), 'inventoryNumber'),
       assetName: text(label('assetName'), 'assetName'),
@@ -210,9 +230,17 @@ export function KindChangeLinesEditor(props: {
       if (!m) continue
       ;(out[Number(m[1])] ??= []).push({ col: m[2] ? KC_FIELD_COL[m[2]] : undefined, message: t(id) })
     }
+    // A fixed asset holds one thing: an old draft with another quantity says so at its quantity from the
+    // start, so the person sees what was wrong (the field is open, the value is there).
+    lines.forEach((l, i) => {
+      if (isFixedLine(l) && !isFixedQuantity(l.quantity)) {
+        const own = out[i] ?? (out[i] = [])
+        own.push({ col: KC_FIELD_COL['quantity'], message: t('assets.doc.error.quantityOne') })
+      }
+    })
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.errors, locale])
+  }, [props.errors, locale, lines])
 
   const live = (l: Line): LeError[] => Object.entries(validateKindChangeLine(l)).map(([field, id]) => ({ col: KC_FIELD_COL[field], message: t(id) }))
 
