@@ -833,13 +833,12 @@ defmodule Letflow.Routers.EntitiesScopeWritesHttpTest do
       assert function_exported?(ScopeResolver, :record_scope, 1)
     end
 
-    test "the seven definition and restriction routes are explicitly :tenant_wide (declared)", %{
+    test "the six definition and restriction routes are explicitly :tenant_wide (declared)", %{
       fx: _fx
     } do
       lines = [
         "POST /entities/definitions/:name/activate EntitiesDefinitionsWrite",
         "POST /entities/definitions EntitiesDefinitionsWrite",
-        "GET /entities/definitions/active/:name EntitiesDefinitionsRead",
         "GET /entities/definitions/by-name/:name EntitiesDefinitionsRead",
         "GET /entities/definitions/:id EntitiesDefinitionsRead",
         "GET /entities/definitions EntitiesDefinitionsRead",
@@ -853,6 +852,11 @@ defmodule Letflow.Routers.EntitiesScopeWritesHttpTest do
         assert row, line
         assert row.class == :tenant_wide and row.source == :declared, line
       end
+
+      # IMPL-526-A (SEC-526-R01): the one definition read that is :self_service
+      active = "GET /entities/definitions/active/:name EntitiesDefinitionsRead"
+      row = Enum.find(routes, &(Letflow.Api.RouteScope.snapshot_line(&1) == active))
+      assert row.class == :self_service and row.source == :declared
     end
 
     test "in scope succeeds, out of scope is refused (create, update, delete, import)",
