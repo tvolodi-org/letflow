@@ -17,6 +17,7 @@ import { hrContractScreens } from '../fixtures/hrContract'
 import { hrScreens } from '../fixtures/hr'
 import { hrCalendarScreens } from '../fixtures/hrCalendar'
 import { hrOpenProcessesScreens } from '../fixtures/hrOpenProcesses'
+import { hrSignersScreens } from '../fixtures/hrSigners'
 import { own } from './frame'
 import type { HarnessScreen } from '../types'
 
@@ -34,4 +35,5 @@ export const moduleScreens: HarnessScreen[] = [
   ...hrScreens,
   ...hrCalendarScreens,
   ...hrOpenProcessesScreens,
+  ...hrSignersScreens,
 ]

@@ -1,7 +1,10 @@
+// @vitest-environment jsdom
 /** T-4448: two lookups of the browser driver, played through `playScenario` on a fake page. `expect_text` takes the
  *  first VISIBLE match (a hidden `<option>` of a state filter carries the same word as the state of the order and
  *  stands first in the document), and `click` reaches an entry of a menu (role `menuitem`). */
-import { describe, expect, it, vi } from 'vitest'
+import { createElement } from 'react'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@playwright/test', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -15,6 +18,8 @@ vi.mock('@playwright/test', async (importOriginal) => ({
 import { ActorRegistry } from '../e2e/uat-browser/actors'
 import { labelRe, playScenario, type Session } from '../e2e/uat-browser/driver'
 import type { Scenario } from '../e2e/uat-browser/format'
+import { DateField } from '../../src/components/ui/DateField'
+import { useUiLocaleStore } from '../../src/i18n/uiLocaleStore'
 
 interface El {
   role: string
@@ -69,6 +74,26 @@ describe('the label of a field', () => {
     expect(labelRe('Бөлімше').test('Бөлімше * міндетті')).toBe(true)
     expect(labelRe('Department').test('Department required')).toBe(false)
     expect(labelRe('Подразделение').test('Структурное подразделение')).toBe(false)
+  })
+})
+
+describe('the label of an optional field', () => {
+  afterEach(() => {
+    cleanup()
+    useUiLocaleStore.getState().setLocaleTransient(null)
+  })
+
+  // T-5592: the shared field writes the optional mark inside the label, so it is part of the accessible
+  // name of the control ("По дату необязательно"); the scenario names the field "По дату" (BP-HR-34, U5).
+  it.each([
+    ['ru', 'По дату'],
+    ['kk', 'Күніне дейін'],
+    ['en', 'To date'],
+  ] as const)('finds the real optional date field by its name alone (%s)', (lang, label) => {
+    useUiLocaleStore.getState().setLocaleTransient(lang)
+    render(createElement(DateField, { label, value: '', onChange: () => undefined, optional: true }))
+    const input = screen.getByRole('combobox', { name: labelRe(label) })
+    expect(input).toBe(screen.getByLabelText(labelRe(label)))
   })
 })
 
