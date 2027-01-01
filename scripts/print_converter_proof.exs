@@ -30,7 +30,7 @@ contract_data = fn lang ->
     "number" => "T-001",
     # The header of the contract (T-5476): the place and the date stand in their own cells of a
     # second row, so the proof needs the longest usual place name and a September date, in both
-    # languages. The place is one value: the header prints it in both language columns.
+    # languages.
     "contract_date" => PrintValues.date_words("2026-09-15", lang),
     # The city of the contract in the language of the column (T-5528): the file names it per
     # language (`{{place.kk}}` and `{{place.ru}}`), so the proof carries the two cities of the
