@@ -336,6 +336,24 @@ function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement
   return children
 }
 
+/** Harness only: as `ClickTestIds`, with no wait between the clicks. A menu opens no request, so a shot is
+ *  taken before a second click that waits (T-5637: the menu of the documents, then one document). */
+function ClickAtOnce({ ids, children }: { ids: string[]; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    let next = 0
+    const t = window.setInterval(() => {
+      const el = document.querySelector<HTMLElement>(`[data-testid="${ids[next]}"]`)
+      if (!el) return
+      el.click()
+      next += 1
+      if (next >= ids.length) window.clearInterval(t)
+    }, 5)
+    return () => window.clearInterval(t)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return children
+}
+
 /** The three drafts of the working time (HR slice H6, row H6-6): the address names the kind of the draft,
  *  so the form of that kind opens in the detail pane of the register. Invented data only (D-261). */
 const timeDraft = (kind: string): HarnessScreen => ({
@@ -827,7 +845,19 @@ export const hrOrdersScreens: HarnessScreen[] = [
         </ClickTestIds>,
       ),
   },
+  // T-5637: the preview of an empty form on a phone, where the action is an item of the "⋯" menu.
   {
+    name: 'hr-orders-print-empty-phone',
+    // The panel of the selected order reads the card of its employee, so the fixture answers that
+    // read: the screen then shows the employee of the order and not its error state.
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
+    render: () =>
+      page(
+        <ClickAtOnce ids={['hr-orders-print-empty', 'hr-orders-print-empty-bonus']}>
+          <HrOrdersPage />
+        </ClickAtOnce>,
+      ),
+  },  {
     name: 'hr-orders-print-empty',
     // The panel of the selected order reads the card of its employee, so the fixture answers that
     // read: the screen then shows the employee of the order and not its error state.

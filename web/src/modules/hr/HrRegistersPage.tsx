@@ -24,6 +24,8 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { DateField } from '@/components/ui/DateField'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
@@ -56,6 +58,11 @@ function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
   const navigate = useNavigate()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const phone = usePhoneLayout()
+  const clearPeriod = (): void => {
+    setFrom('')
+    setTo('')
+  }
 
   // The two registers are two reads: the tab says which one is read, and the other one waits. The
   // rows of the register that was open stay on the screen while the next one is read (the filters
@@ -90,6 +97,7 @@ function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
         eyebrow={t('hr.registers.eyebrow')}
         title={t('hr.registers.title')}
         lede={t('hr.registers.lede')}
+        primary={null}
       />
       <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>
         <section className="lf-card" aria-labelledby="hr-registers-title">
@@ -108,7 +116,10 @@ function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
             />
           </div>
           <div className="lf-card__body">
-            <div className="lf-toolbar">
+            {/* On a phone the period stands behind one button (platform rule 29c), which clears it too. */}
+            <FilterBar
+              {...(phone ? { activeCount: [from, to].filter((v) => v !== '').length, onClear: clearPeriod } : {})}
+            >
               <DateField
                 label={t('hr.registers.filter.from')}
                 value={from}
@@ -123,20 +134,17 @@ function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
                 optional
                 data-testid="hr-registers-filter-to"
               />
-              {(from !== '' || to !== '') && (
+              {!phone && (from !== '' || to !== '') && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    setFrom('')
-                    setTo('')
-                  }}
+                  onClick={clearPeriod}
                   data-testid="hr-registers-filter-clear"
                 >
                   {t('hr.registers.filter.clear')}
                 </Button>
               )}
-            </div>
+            </FilterBar>
             <QueryStateBoundary
               state={list.isLoading ? 'loading' : 'success'}
               onRetry={() => void list.refetch()}

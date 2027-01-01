@@ -439,7 +439,7 @@ export function HrSignOrdersInner({ orderId }: { orderId?: string }) {
 
   return (
     <>
-      <PageHeader eyebrow={t('hr.eyebrow')} title={t('hr.sign.title')} lede={t('hr.sign.lede')} />
+      <PageHeader eyebrow={t('hr.eyebrow')} title={t('hr.sign.title')} lede={t('hr.sign.lede')} primary={null} />
       <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>
         <ListDetail
           screen="hr.orders"

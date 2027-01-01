@@ -27,6 +27,8 @@ import { HR_ACCESS, HR_ORDERS_SIGN_READ } from './hrPermissions'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { usePhoneLayout } from '@/components/ui/layout/usePhoneLayout'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { OwnTemplateWordOnly } from '@/components/ui/OwnTemplateWordOnly'
@@ -89,6 +91,7 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   const [creating, setCreating] = useState(newOrder ?? false)
   /** The download of the printed register of the series that is open. */
   const register = usePdfDownload(parseFilename)
+  const phone = usePhoneLayout()
   /** Counts the drafts the officer starts: it is part of the key of the draft form, so "New order" always
    *  mounts an empty form and no value of the last draft or of the open order is carried over. */
   const [draftSeq, setDraftSeq] = useState(0)
@@ -188,38 +191,44 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
         eyebrow={t('hr.eyebrow')}
         title={t('hr.orders.title')}
         lede={t('hr.orders.lede')}
-        actions={
-          // A refused register shows no action (the rule 3 of the design system, the owner checklist 13:
-          // no dead button): the officer without the HR permission cannot read the orders, so the print
-          // of the register, the empty forms and the new order are not offered next to the refusal of
-          // the server — they would only fail on it. The same shape as the hirings screen
-          // (HrHiringsPage, the build row B8 of T-4439).
-          forbidden ? undefined : (
-            <>
-              <Button
-                variant="secondary"
-                onClick={printRegister}
-                disabled={register.busyKey !== null}
-                data-testid="hr-orders-print-register"
-              >
-                {t('hr.orders.printRegister')}
-              </Button>
-              {register.wordOnly !== null && (
-                <OwnTemplateWordOnly offer={register.wordOnly} busy={register.busyKey !== null} />
-              )}
-              <PrintAction
-                label={t('hr.print.empty')}
-                testId="hr-orders-print-empty"
-                documents={emptyOrderPrintDocuments(t)}
-                defaultLocale={locale}
-                errorId={printError ?? undefined}
-                onError={err => setPrintError(printErrorId(err))}
-              />
-              <HrNewOrderMenu onDraft={startNew} />
-            </>
-          )
+        // A refused register shows no action (the rule 3 of the design system, the owner checklist 13:
+        // no dead button): the officer without the HR permission cannot read the orders, so the print
+        // of the register, the empty forms and the new order are not offered next to the refusal of
+        // the server — they would only fail on it. The same shape as the hirings screen
+        // (HrHiringsPage, the build row B8 of T-4439).
+        primary={forbidden ? null : <HrNewOrderMenu onDraft={startNew} />}
+        more={
+          forbidden
+            ? undefined
+            : [
+                <Button
+                  key="register"
+                  variant="secondary"
+                  onClick={printRegister}
+                  disabled={register.busyKey !== null}
+                  data-testid="hr-orders-print-register"
+                >
+                  {t('hr.orders.printRegister')}
+                </Button>,
+                // On a phone the offer of the Word file stands on the page: the "⋯" menu is closed by then.
+                ...(register.wordOnly !== null && !phone
+                  ? [<OwnTemplateWordOnly key="word" offer={register.wordOnly} busy={register.busyKey !== null} />]
+                  : []),
+                <PrintAction
+                  key="empty"
+                  label={t('hr.print.empty')}
+                  testId="hr-orders-print-empty"
+                  documents={emptyOrderPrintDocuments(t)}
+                  defaultLocale={locale}
+                  errorId={printError ?? undefined}
+                  onError={err => setPrintError(printErrorId(err))}
+                />,
+              ]
         }
       />
+      {phone && !forbidden && register.wordOnly !== null && (
+        <OwnTemplateWordOnly offer={register.wordOnly} busy={register.busyKey !== null} />
+      )}
       {register.error !== null && <Banner tone="danger">{t(register.error)}</Banner>}
       <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>
         <ListDetail
@@ -239,7 +248,17 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
                 selected={series}
                 onChange={setSeries}
               />
-              <div className="lf-toolbar">
+              <FilterBar
+                {...(phone
+                  ? {
+                      activeCount: [state, year].filter((v) => v !== '').length,
+                      onClear: () => {
+                        setState('')
+                        setYear('')
+                      },
+                    }
+                  : {})}
+              >
                 <Select
                   name="hr-orders-filter-state"
                   label={t('hr.orders.filter.state')}
@@ -269,7 +288,7 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
                     })),
                   ]}
                 />
-              </div>
+              </FilterBar>
             </>
           }
           list={
