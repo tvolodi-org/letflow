@@ -162,14 +162,14 @@ export default function MaintenanceCardClassSection({ cardId }: { cardId: string
   // the server for nothing. The empty choice is the word of the screen ('Not linked').
   const classOptions = useMemo(() => {
     const options = [
-      { value: '', name: t('maintenance.plan.classSelectNone') },
+      { value: '', name: intl.formatMessage({ id: 'maintenance.plan.classSelectNone' }) },
       ...activeClasses.map((c) => classOption(c)),
     ]
     if (linkedId != null && linked.data != null && !options.some((o) => o.value === linkedId)) {
       options.push(classOption(linked.data))
     }
     return options
-  }, [activeClasses, linkedId, linked.data, t])
+  }, [activeClasses, intl, linked.data, linkedId])
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.plan(tenantId, cardId) })

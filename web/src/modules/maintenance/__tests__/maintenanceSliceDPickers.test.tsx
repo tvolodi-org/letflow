@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { noUuidOnScreen } from '@/test-utils/noUuidInDom'
-import { API, CARDS, WITH_ALL, bodiesOf, renderMaintenance, type ClientMock } from './maintenanceTestKit'
+import { API, CARDS, WITH_ALL, renderMaintenance, type ClientMock } from './maintenanceTestKit'
 import { choose, openPicker, pickerInput, shownRows } from './maintenancePickerDriver'
 
 expect.extend(jestDomMatchers)

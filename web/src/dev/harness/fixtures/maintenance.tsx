@@ -6,6 +6,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import MaintenanceRequestsPage from '@/modules/maintenance/MaintenanceRequestsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { OpenPicker } from '../fixtureFocus'
 
 const rec = (id: string, type: string, fields: Record<string, unknown>): EntityRecord => ({
   record_id: id,
@@ -161,6 +162,14 @@ export const maintenanceScreens: HarnessScreen[] = [
     routePattern: '/:id',
     routes: routes(),
     render: () => withAuth(<ClickTestId id="request-reject"><MaintenanceRequestsPage /></ClickTestId>),
+  },
+  {
+    // REQ-970: the equipment of the request form, the list of the picker open (a shot cannot click).
+    name: 'maintenance-request-equipment',
+    initialPath: '/new',
+    routePattern: '/new',
+    routes: routes(),
+    render: () => withAuth(<OpenPicker picker="request-equipment"><MaintenanceRequestsPage newRequest /></OpenPicker>),
   },
   {
     name: 'maintenance-request-form',

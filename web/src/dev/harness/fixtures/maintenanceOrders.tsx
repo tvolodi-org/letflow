@@ -9,6 +9,7 @@ import MaintenanceOrdersPage from '@/modules/maintenance/MaintenanceOrdersPage'
 import MyMaintenanceOrdersPage from '@/modules/maintenance/MyMaintenanceOrdersPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { OpenPicker } from '../fixtureFocus'
 
 const rec = (id: string, fields: Record<string, unknown>): EntityRecord => ({
   record_id: id,
@@ -253,6 +254,30 @@ export const maintenanceOrdersScreens: HarnessScreen[] = [
     // The form of a new work order is the pane of the list of the orders (the rule 2a), so the screen shows
     // the list beside the form.
     render: () => withAuth(<MaintenanceOrdersPage newOrder />),
+  },
+  {
+    // REQ-970: the equipment of the order form, the list of the picker open (a shot cannot click).
+    name: 'maintenance-order-equipment',
+    initialPath: '/new',
+    routePattern: '/new',
+    routes: routes(),
+    render: () => withAuth(<OpenPicker picker="order-equipment"><MaintenanceOrdersPage newOrder /></OpenPicker>),
+  },
+  {
+    // REQ-970: the equipment filter of the list of the orders, the list of the picker open.
+    name: 'maintenance-orders-equipment',
+    initialPath: '/orders',
+    routePattern: '/orders',
+    routes: routes(),
+    render: () => withAuth(<OpenPicker picker="orders-filter-equipment"><MaintenanceOrdersPage /></OpenPicker>),
+  },
+  {
+    // REQ-970: the person of the assign dialog, the list of the picker open (the dialog first).
+    name: 'maintenance-order-assignee',
+    initialPath: '/o-1',
+    routePattern: '/:id',
+    routes: routes(),
+    render: () => withAuth(<OpenPicker picker="maintenance-assignee" click="order-assign"><MaintenanceOrdersPage /></OpenPicker>),
   },
   {
     name: 'maintenance-my-orders',
