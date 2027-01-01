@@ -16,6 +16,7 @@ import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { RebindPinDialog } from './RebindPinDialog'
 import type { EffectivePin, EffectivePinSource, EffectivePinKind } from '@/types/api'
+import { useInstancePanelsText } from './instancePanelsMessages'
 
 interface InstancePinsPanelProps {
   instanceId: string
@@ -30,20 +31,21 @@ interface PinRow {
 // `Record<EffectivePinSource, string>` mapped type makes a missing or extra
 // taxonomy key a compile error, structurally enforcing AC4's "no fifth
 // bucket invented, no taxonomy value silently dropped."
-const SOURCE_LABELS: Record<EffectivePinSource, string> = {
-  resolved: 'Chosen automatically',
-  override: 'Requested explicitly',
-  inherited: 'Inherited from parent case',
-  rebound: 'Changed via rebind',
+const SOURCE_LABEL_KEYS: Record<EffectivePinSource, string> = {
+  resolved: 'instances.pins.source.resolved',
+  override: 'instances.pins.source.override',
+  inherited: 'instances.pins.source.inherited',
+  rebound: 'instances.pins.source.rebound',
 }
 
-const KIND_LABELS: Record<EffectivePinKind, string> = {
-  catalog_entry: 'Service',
-  module: 'Module',
-  variable_schema: 'Variable schema',
+const KIND_LABEL_KEYS: Record<EffectivePinKind, string> = {
+  catalog_entry: 'instances.pins.kind.catalog_entry',
+  module: 'instances.pins.kind.module',
+  variable_schema: 'instances.pins.kind.variable_schema',
 }
 
 export function InstancePinsPanel({ instanceId }: InstancePinsPanelProps) {
+  const t = useInstancePanelsText()
   const pinsQuery = useInstancePins(instanceId)
   const queryClient = useQueryClient()
   const tenantKeys = useTenantScopedQueryKeys().instances
@@ -71,16 +73,16 @@ export function InstancePinsPanel({ instanceId }: InstancePinsPanelProps) {
   }
 
   const columns: DataTableColumn<PinRow>[] = [
-    { id: 'ref', header: 'Dependency', accessor: (row) => row.pin.ref },
-    { id: 'kind', header: 'Kind', accessor: (row) => KIND_LABELS[row.pin.kind] },
-    { id: 'version', header: 'Version', accessor: (row) => row.pin.version },
-    { id: 'source', header: 'How it was set', accessor: (row) => SOURCE_LABELS[row.pin.source] },
+    { id: 'ref', header: t('instances.pins.col.dependency'), accessor: (row) => row.pin.ref },
+    { id: 'kind', header: t('instances.pins.col.kind'), accessor: (row) => t(KIND_LABEL_KEYS[row.pin.kind]) },
+    { id: 'version', header: t('instances.pins.col.version'), accessor: (row) => row.pin.version },
+    { id: 'source', header: t('instances.pins.col.source'), accessor: (row) => t(SOURCE_LABEL_KEYS[row.pin.source]) },
     {
       id: 'actions',
       header: '',
       accessor: (row) => (
         <Button variant="secondary" size="sm" onClick={() => setRebindTarget(row.pin)}>
-          Rebind
+          {t('instances.pins.rebind')}
         </Button>
       ),
     },
@@ -96,9 +98,9 @@ export function InstancePinsPanel({ instanceId }: InstancePinsPanelProps) {
         rateLimitRetryAfter={rendererState === 'rate-limit' ? getRetryAfterSeconds(pinsQuery.error) : undefined}
       >
         {hasPins ? (
-          <DataTable columns={columns} data={rows} emptyMessage="No dependencies recorded for this case." />
+          <DataTable columns={columns} data={rows} emptyMessage={t('instances.pins.empty')} />
         ) : (
-          <p style={{ color: 'var(--text-secondary)' }}>No dependencies recorded for this case.</p>
+          <p style={{ color: 'var(--text-secondary)' }}>{t('instances.pins.empty')}</p>
         )}
       </QueryStateBoundary>
 

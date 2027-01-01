@@ -64,9 +64,9 @@ describe('TimelineFeedItem — AC4 attach/remove entries', () => {
   it('renders an ATTACHMENT_ATTACHED entry with the file name and actor', () => {
     render(<TimelineFeedItem entry={attachedEntry()} />)
 
-    expect(
-      screen.getByText('delivery-note-hamburg-signed.pdf attached by lena'),
-    ).toBeInTheDocument()
+    // T-5459: the event stands in words and its code stands beside it in small mono. The server's own
+    // English sentence (the file name) is not shown on a ru or a kk screen.
+    expect(screen.getByText('Attachment added')).toBeInTheDocument()
     expect(screen.getByText(/ATTACHMENT_ATTACHED/)).toBeInTheDocument()
     expect(screen.getAllByText(/lena/).length).toBeGreaterThan(0)
   })
@@ -74,11 +74,9 @@ describe('TimelineFeedItem — AC4 attach/remove entries', () => {
   it('renders an ATTACHMENT_REMOVED entry with the file name and actor, distinct from the attach entry', () => {
     render(<TimelineFeedItem entry={removedEntry()} />)
 
-    expect(
-      screen.getByText('delivery-note-hamburg-signed.pdf removed by lena'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Attachment removed')).toBeInTheDocument()
     expect(screen.getByText(/ATTACHMENT_REMOVED/)).toBeInTheDocument()
-    expect(screen.queryByText(/attached by lena/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Attachment added')).not.toBeInTheDocument()
   })
 
   it('renders both entries together in a TimelineFeed, in order, each with actor attribution', () => {
@@ -92,8 +90,8 @@ describe('TimelineFeedItem — AC4 attach/remove entries', () => {
       />,
     )
 
-    const attached = screen.getByText('delivery-note-hamburg-signed.pdf attached by lena')
-    const removed = screen.getByText('delivery-note-hamburg-signed.pdf removed by lena')
+    const attached = screen.getByText('Attachment added')
+    const removed = screen.getByText('Attachment removed')
     expect(attached).toBeInTheDocument()
     expect(removed).toBeInTheDocument()
     // DOM order matches the array order the feed was given (attach before remove).

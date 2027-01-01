@@ -23,6 +23,10 @@ export const ASSET_REASONS = [
   'card_inactive',
   'idempotency_key_reuse',
   'request_refused',
+  // T-5459: the refusal of the retire of a card whose asset still stands in the register. The server
+  // rule itself is not built (the owner settles it), so this row is the word the screen shows when the
+  // server answers the code.
+  'asset_in_register',
 ] as const
 
 export type AssetReason = (typeof ASSET_REASONS)[number]

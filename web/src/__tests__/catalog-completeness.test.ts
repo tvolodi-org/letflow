@@ -174,6 +174,8 @@ import { conclusionWarningsMessages } from '@/pages/admin/conclusionWarningsMess
 import { moduleSettingsMessages } from '@/pages/admin/moduleSettingsMessages'
 import { instancesMessages } from '@/pages/instances/instancesMessages'
 import { instanceDetailMessages } from '@/pages/instances/instanceDetailMessages'
+import { instancePanelsMessages } from '@/components/instances/instancePanelsMessages'
+import { releaseCheckMessages } from '@/components/canvas/releaseCheckMessages'
 import { definitionsMessages } from '@/pages/definitions/definitionsMessages'
 import { REFERENCE_MESSAGES } from '@/lib/references/referenceMessages'
 import { notificationMessages } from '@/components/layout/notificationMessages'
@@ -425,6 +427,11 @@ function checkGlobCatalog(file: string, name: string, catalog: Record<string, un
  */
 const KK_SAME_AS_RU_OK: Record<string, string> = {
   'instances:definition': 'loanword, same spelling in Kazakh (a process is called процесс in Kazakh too)',
+  // T-5459: the words of the panels of the page of a running process.
+  'instancePanels:instances.pins.kind.module':
+    'loanword, same spelling in Kazakh (the module is called модуль in Kazakh too)',
+  'instancePanels:instances.attachments.file':
+    'loanword, same spelling in Kazakh (the file is called файл in Kazakh too)',
   // T-5435: the label of the task detail names the process (the word of the list of the running
   // processes, which is bless above): the Kazakh word for a process is the Russian one, written the same.
   'reference:instanceLabel': 'loanword, same spelling in Kazakh (a process is called процесс in Kazakh too)',
@@ -1012,6 +1019,8 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['moduleSettings', moduleSettingsMessages],
       ['instances', instancesMessages],
       ['instanceDetail', instanceDetailMessages],
+      ['instancePanels', instancePanelsMessages],
+      ['releaseCheck', releaseCheckMessages],
       ['definitions', definitionsMessages],
       ['startEntry', startEntryMessages],
       ['tenants', tenantsMessages],

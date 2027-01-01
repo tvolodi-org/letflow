@@ -36,7 +36,7 @@ describe('ISS-0809 — CancelInstanceDialog instance name rendering', () => {
       }),
     )
 
-    expect(screen.getByText(/This will cancel instance hire-process v1\.0\./)).toBeInTheDocument()
+    expect(screen.getByText(/This will cancel the process hire-process v1\.0\./)).toBeInTheDocument()
     // Regression: must NOT contain 'undefined'
     expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
   })
@@ -54,7 +54,7 @@ describe('ISS-0809 — CancelInstanceDialog instance name rendering', () => {
     )
 
     // Neutral placeholder shown while definition is still fetching — never 'undefined'
-    expect(screen.getByText(/This will cancel instance —\./)).toBeInTheDocument()
+    expect(screen.getByText(/This will cancel the process —\./)).toBeInTheDocument()
     expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
   })
 
