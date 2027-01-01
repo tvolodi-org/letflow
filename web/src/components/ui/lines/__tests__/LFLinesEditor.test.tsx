@@ -548,3 +548,27 @@ describe('T-1554 keyboard and screen reader', () => {
     expect(screen.getByRole('button', { name: 'Add line' })).toBeInTheDocument()
   })
 })
+
+describe('T-5470 rule 28: the line editor keeps no filled button', () => {
+  /** The filled buttons of the editor (the class of the design system's filled button). */
+  const filled = () => screen.getByTestId('lines-editor').querySelectorAll('.lf-btn--primary')
+
+  it('the one-line view, the open line form and the empty list have no filled button', () => {
+    // 1. the one-line view: its "Add line" is outlined
+    render(<Host start="form" initial={mk(2)} />)
+    expect(screen.getByRole('button', { name: 'Add line' })).toHaveClass('lf-btn--secondary')
+    expect(filled()).toHaveLength(0)
+
+    // 2. the open line form: the button that takes the line over is outlined
+    fireEvent.click(screen.getByRole('button', { name: 'Add line' }))
+    expect(screen.getByRole('button', { name: 'Save and add next' })).toHaveClass('lf-btn--secondary')
+    expect(filled()).toHaveLength(0)
+    cleanup()
+
+    // 3. the empty list: its "Add line" is outlined too
+    render(<Host start="grid" initial={[blank()]} />)
+    expect(screen.getByTestId('lines-empty')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add line' })).toHaveClass('lf-btn--secondary')
+    expect(filled()).toHaveLength(0)
+  })
+})

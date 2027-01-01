@@ -350,7 +350,7 @@ defmodule Letflow.Api.RouteScopeSelfServiceTest do
       assert RouteScope.audit_routes(routes, snapshot) == []
     end
 
-    test "the self-service list is exactly M1, M2, access, H1 and the four definitions reads (REQ-545, REQ-546) and the REQ-551 labels read, each ruled (T-S8)" do
+    test "the self-service list is exactly M1, M2, access, H1 and the four definitions reads (REQ-545, REQ-546) the REQ-551 labels read and the IMPL-526-A active entity definition, each ruled (T-S8)" do
       assert Enum.sort_by(RouteScope.self_service_routes(), & &1.route) ==
                [
                  %{
@@ -394,6 +394,12 @@ defmodule Letflow.Api.RouteScopeSelfServiceTest do
                    key: :MyAccessRead,
                    class: :self_service,
                    ruling: "SEC-4745-dictionary-value"
+                 },
+                 %{
+                   route: "GET /entities/definitions/active/:name",
+                   key: :EntitiesDefinitionsRead,
+                   class: :self_service,
+                   ruling: "SEC-526-R01"
                  },
                  %{
                    route: "GET /help/resolved",

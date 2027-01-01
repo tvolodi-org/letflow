@@ -48,7 +48,8 @@ defmodule Letflow.Api.RouteScopeOnFlipBlockerTest do
     "GET /labels" => "SEC-551-labels",
     "GET /currencies" => "SEC-824-currencies",
     "GET /dictionaries/:dictionary" => "SEC-4745-dictionaries",
-    "GET /dictionaries/:dictionary/:code" => "SEC-4745-dictionary-value"
+    "GET /dictionaries/:dictionary/:code" => "SEC-4745-dictionary-value",
+    "GET /entities/definitions/active/:name" => "SEC-526-R01"
   }
 
   setup_all do
@@ -120,7 +121,7 @@ defmodule Letflow.Api.RouteScopeOnFlipBlockerTest do
     test "the committed list has no :pending_sec_ruling entry and no blank ruling" do
       list = RouteScope.self_service_routes()
 
-      assert length(list) == 20
+      assert length(list) == 21
       assert pending(list) == []
       assert unruled(list) == []
       assert Enum.all?(list, &is_binary(&1.ruling))
