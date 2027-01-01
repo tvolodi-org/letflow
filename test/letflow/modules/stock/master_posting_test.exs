@@ -8,6 +8,8 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
   REQ-904 / GH #4818 (L7 part 2d) adds MI-RET-1..6, MI-TRF-1, MI-TYP-1..4, MI-FROM-1..2, MI-AUTH-1, MI-MAN-1:
   a retired master on a stock-adding side is 409 `master_inactive`; every other refusal stays 422.
   MI-BIND-1..7 pin what a wrong id in the posting answers: 409 `record_version_conflict` (REQ-903's binding).
+  MI-AUTH-1 pins what a completer without the stock permission answers: 404, the not-found of a
+  missing task, not a 403 (REQ-904 AC4 as amended on 2027-01-01, T-5642).
   Tests MP-REG-1, MP-TYP-1..7, MP-RET-1..6, MP-RET-5b, MP-FROM-1..2, MP-TRF-1..2,
   MP-CD-1..4, MP-REV-1..2, MP-DED-1, MP-ISO-1.
   """
@@ -700,7 +702,7 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
   end
 
   describe "MI-AUTH REQ-904 criterion 4: authority before release" do
-    test "MI-AUTH-1 a TASK_WORKER gets the same bytes for a retired item as for an active one",
+    test "MI-AUTH-1 a TASK_WORKER without a stock permission gets the 404 of a missing task, the same bytes for a retired item as for an active one",
          ctx do
       worker = S.token(ctx, :a, ["TASK_WORKER"], sub: "mi-worker")
 
@@ -711,7 +713,15 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
       retire_item!(ctx.schema, ctx.ma.item)
       denied = complete_route(P.pending_task(ctx, retired_doc["id"], "post"), worker, %{})
 
-      assert baseline.status in [403, 404], inspect(baseline.status)
+      # REQ-904 AC4 (amended 2027-01-01, T-5642): the answer is the 404 of a missing task, not
+      # a 403. The posting task of the stock definitions pins required_permission StockApprove on
+      # its HUMAN_TASK node (priv/modules/stock/pack.json), and
+      # Letflow.Tasks.authorize_completion/3 (lib/letflow/tasks.ex) refuses a caller who does
+      # not hold it with :task_not_found, so the not-found and the forbidden stay
+      # indistinguishable to a caller who may not know the task (INV-5).
+      assert baseline.status == 404,
+             "expected 404, got #{baseline.status}: #{baseline.resp_body}"
+
       assert denied.status == baseline.status
       refute denied.resp_body =~ "master_inactive"
       assert strip_trace(denied.resp_body) == strip_trace(baseline.resp_body)
