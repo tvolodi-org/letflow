@@ -11,6 +11,16 @@ import { codesRouteObjects } from '../codesRoutes'
 
 export const withAtom: AccessState = {
   status: 'ready',
+  info: { roles: [], platform_tenant: false, permissions: ['CodesWrite', 'CodesRead'] },
+}
+/** The storekeeper's atom (REQ-780): reads the codes and prints labels, writes nothing. */
+export const readOnly: AccessState = {
+  status: 'ready',
+  info: { roles: [], platform_tenant: false, permissions: ['CodesRead'] },
+}
+/** A writer without CodesRead: no label button, no ticks. */
+export const writeOnly: AccessState = {
+  status: 'ready',
   info: { roles: [], platform_tenant: false, permissions: ['CodesWrite'] },
 }
 export const withoutAtom: AccessState = {

@@ -1,4 +1,12 @@
 {
+  "platformAdmin": [
+    "CodesRead",
+    "CodesWrite"
+  ],
+  "tenantAdmin": [
+    "CodesRead",
+    "CodesWrite"
+  ],
   "storekeeper": [
     "CodesRead"
   ]
