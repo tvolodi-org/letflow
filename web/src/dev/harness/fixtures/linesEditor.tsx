@@ -8,6 +8,9 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
 import DocumentNewPage from '@/modules/stock/documents/DocumentNewPage'
 import DocumentPage from '@/modules/stock/documents/DocumentPage'
+import { LinesEditor } from '@/modules/stock/documents/LinesEditor'
+import { StockIntlProvider } from '@/modules/stock/StockIntlProvider'
+import type { LineForm } from '@/modules/stock/documents/documentsModel'
 import type { EntityRecord } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 import { ACCESS, AUTH, EDIT_LABELS, OpenInEdit, SAVE_LABELS, withAuth } from './stockDocuments'
@@ -288,6 +291,45 @@ function EmptyImportDemo(): ReactElement {
   )
 }
 
+/** The lines of the 20-line draft, in the shape the editor of the stock document takes. */
+const CARD_LINES: LineForm[] = Array.from({ length: 20 }, (_, i) => ({
+  itemId: `i${i % ITEMS.length}`,
+  uomId: 'm1',
+  lotId: '',
+  quantity: `${1 + (i % 9)}.000`,
+  unitPrice: `${100 + i}.00`,
+  lineValue: `${((1 + (i % 9)) * (100 + i)).toFixed(2)}`,
+  locationId: '',
+  responsibleId: '',
+  receivedOn: '',
+  externalRefSystem: '',
+  externalRefId: '',
+}))
+
+/** T-5470: the lines card of a stock draft alone, without the header form of the document above it.
+ *  A shot of the browser takes the page from the top - it cannot scroll the window - so on a phone
+ *  the lines of the draft would stay below the fold of the header form. Here the lines are the
+ *  window, which is what a phone shows once the user has scrolled down to them. */
+function LinesCards({ open = false }: { open?: boolean }): ReactElement {
+  const [lines, setLines] = useState<LineForm[]>(CARD_LINES)
+  const card = (
+    <StockIntlProvider>
+      <LinesEditor kind="receipt" lines={lines} errors={{}} onChange={setLines} />
+    </StockIntlProvider>
+  )
+  if (!open) return withAuth(card)
+  return withAuth(
+    <Script step={() => {
+      const add = button(ADD)
+      if (!add) return false
+      add.click()
+      return true
+    }}>
+      {card}
+    </Script>,
+  )
+}
+
 type Demo = { a: string; q: string }
 /** The import result, rendered on the component itself: the stock document screen ships no Import entry (the button is
  *  hidden by the owner's decision of the Gate B rework), so the design state is shown with a caller that does. */
@@ -403,6 +445,11 @@ export const linesEditorScreens: HarnessScreen[] = [
   { name: 'lines-grid-import', routes, render: () => <ImportDemo /> },
   { name: 'lines-import-result', routes, render: () => <ImportDemo server /> },
   { name: 'lines-empty-import', routes, render: () => <EmptyImportDemo /> },
+  // T-5470: the lines of a stock draft as the window of a phone shows them (the cards of the saved
+  // lines), and the same card with the small line form open. The frame is left out: the lines are
+  // the window of the picture, as they are once the user has scrolled down to them.
+  { name: 'lines-cards', frame: 'none', routes, render: () => (mode('form'), withAuth(<LinesCards />)) },
+  { name: 'lines-cards-open', frame: 'none', routes, render: () => (mode('form'), withAuth(<LinesCards open />)) },
   { name: 'lines-loading', routes, render: () => <Direct state="loading" /> },
   { name: 'lines-error', routes, render: () => <Direct state="error" /> },
   { name: 'lines-noperm', routes, render: () => <Direct state="noperm" /> },
