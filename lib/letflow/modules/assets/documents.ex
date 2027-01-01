@@ -420,7 +420,8 @@ defmodule Letflow.Modules.Assets.Documents do
 
   defp issue_checks(prefix, view, _authorized) do
     with :ok <- Checks.event_time(view.event_time, now()),
-         :ok <- Checks.masters(prefix, view) do
+         :ok <- Checks.masters(prefix, view),
+         :ok <- kind_change_cap(view) do
       card_moves_cap(prefix, view)
     end
   end
@@ -439,6 +440,17 @@ defmodule Letflow.Modules.Assets.Documents do
   end
 
   defp card_moves_cap(_prefix, _view), do: :ok
+
+  # REQ-760: posting a change of kind is one handler call of 49 writes (`HandlerWrites`): the mark, one
+  # card per line and the ledger entry. A longer document could never be posted, so it is refused before
+  # the number is spent and the draft stays a draft (422).
+  @max_kind_change_lines 47
+
+  defp kind_change_cap(%{kind: "kind_change", lines: lines})
+       when length(lines) > @max_kind_change_lines,
+       do: {:error, {"too_many_lines_to_post", %{}}}
+
+  defp kind_change_cap(_view), do: :ok
 
   @doc """
   The advisory check of draft `id` of an opening: every check on every line, nothing written, no lock,

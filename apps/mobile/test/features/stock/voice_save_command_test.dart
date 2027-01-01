@@ -1,5 +1,8 @@
 // T-3627: the exact save phrase reaches the screen's save callback and nothing
 // else; with no open document it says so. Kazakh strings are machine drafts.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:letflow/features/stock/voice/voice_api.dart';
 import 'package:letflow/features/stock/voice/voice_commands.dart';
@@ -123,4 +126,65 @@ void main() {
       expect(opened, 1);
     },
   );
+
+  test(
+    'S7: the answer to a TYPED post command says what the phone does',
+    () async {
+      // T-5645 (the finding of REQ-955): the phone answered a typed post
+      // command with "Команда принята: открываю подтверждение" -- it promised
+      // a confirmation that never opens, because the server needs the audio of
+      // the command. The typed branch now says that nothing was posted.
+      var opened = 0;
+      final gw = FakeWriteGateway()
+        ..on('POST', '/api/v1/modules/stock/voice/draft-text', [
+          _answer('post'),
+        ])
+        ..on('POST', '/api/v1/modules/stock/voice/draft', [_answer('post')]);
+      final c = VoiceController(
+        source: FakeVoiceSource(),
+        api: StockVoiceApi(gw),
+        kind: 'receipt',
+        onDraft: (_) => fail('a command is never applied as a draft'),
+        lang: 'ru',
+        onPostCommand: (_, _) => opened++,
+      );
+      addTearDown(c.dispose);
+      await c.sendText('проведи документ');
+      expect(c.messageKey, 'stock.voice.post.typed');
+      expect(opened, 0, reason: 'a typed command opens no confirmation');
+      // the spoken command keeps its own answer: the confirmation opens.
+      await c.startRecording();
+      await c.stopAndSend();
+      expect(opened, 1);
+      expect(c.messageKey, 'stock.voice.post.heard');
+    },
+  );
+
+  test('S8: the text of the typed answer promises no confirmation', () {
+    // The wording of the three languages (T-5645): the answer of the typed
+    // branch must not promise a confirmation that never opens.
+    const promise = {
+      'en': 'opening the confirmation',
+      'ru': 'открываю подтверждение',
+      'kk': 'растау ашылуда',
+    };
+    for (final lang in ['en', 'ru', 'kk']) {
+      final catalogue =
+          jsonDecode(
+                File('lib/i18n/l10n/app_$lang.arb').readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      final typed = catalogue['stock.voice.post.typed'];
+      expect(typed, isA<String>(), reason: 'app_$lang.arb: the key is missing');
+      expect(typed, isNotEmpty, reason: 'app_$lang.arb: the text is empty');
+      expect(
+        typed.toLowerCase(),
+        isNot(contains(promise[lang]!.toLowerCase())),
+        reason: 'app_$lang.arb: the answer promises a confirmation that never opens',
+      );
+      final heard = catalogue['stock.voice.post.heard'];
+      expect(heard, isA<String>(), reason: 'app_$lang.arb: the key is missing');
+      expect(heard, isNotEmpty, reason: 'app_$lang.arb: the text is empty');
+    }
+  });
 }
