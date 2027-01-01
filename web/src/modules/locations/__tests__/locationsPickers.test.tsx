@@ -73,7 +73,7 @@ describe('the display of each kind, and no id on the screen', () => {
     renderLocations('/admin/locations/links')
     await screen.findByText('Head office')
     // the mode by location: the other end of the link is a department
-    fireEvent.click(screen.getByRole('tab', { name: 'By location' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'By storage place' }))
     await screen.findByText('Cold store')
     const row = screen.getAllByText('Cold store').map((e) => e.closest('tr')).find(Boolean) as HTMLElement
     fireEvent.click(row)
@@ -142,7 +142,7 @@ describe('the empty list says so', () => {
     const create = await screen.findByTestId('loc-create')
     fireEvent.click(create)
     const state = await screen.findByTestId('loc-field-parent_id-empty')
-    expect(state).toHaveTextContent('No locations yet')
+    expect(state).toHaveTextContent('No storage places yet')
   })
 })
 

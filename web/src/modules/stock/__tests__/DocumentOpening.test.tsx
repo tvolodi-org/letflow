@@ -43,7 +43,7 @@ const form = () => within(screen.getByTestId('document-form'))
 
 /** REQ-965: a picker of a record is chosen from its list (the shared picker of REQ-964); the other fields are typed. */
 const HEADER_PICKER: Record<string, string> = { Department: 'stock-picker-org-unit' }
-const CELL_PICKER = ['Location', 'Responsible']
+const CELL_PICKER = ['Storage place', 'Responsible']
 const pick = (label: string | RegExp, value: string, scope?: HTMLElement) => {
   const key = typeof label === 'string' ? label : label.source.replace(/[\^$]/g, '')
   if (HEADER_PICKER[key]) return pickOption(HEADER_PICKER[key], value, scope)
@@ -71,15 +71,15 @@ describe('O1 create', () => {
     await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('Main store'))
     expect(form().queryByLabelText('Event time')).not.toBeInTheDocument()
     expect(form().getByLabelText('Department')).toBeInTheDocument()
-    expect(screen.queryAllByLabelText('Location')).toHaveLength(0)
+    expect(screen.queryAllByLabelText('Storage place')).toHaveLength(0)
     await pick('Department', 'u1')
     const row = await addFirstLine()
-    expect(screen.getAllByLabelText('Location')).toHaveLength(1)
-    await pickFromList(row, 'Location', 'Shelf A')
+    expect(screen.getAllByLabelText('Storage place')).toHaveLength(1)
+    await pickFromList(row, 'Storage place', 'Shelf A')
     await pickFromList(row, 'Responsible', 'Aigul B.')
     await pickItem(row, 'i1')
     await pick('Quantity', '3', row)
-    await pick('Location', 'l1', row)
+    await pick('Storage place', 'l1', row)
     await pick('Responsible', 'e1', row)
     await pick('Real receipt date', '2026-09-15', row)
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
@@ -97,11 +97,11 @@ describe('O1 create', () => {
     await pick('Department', 'u1')
     await pick(/External system/, 'erp')
     const row = await addFirstLine()
-    await pickFromList(row, 'Location', 'Shelf A')
+    await pickFromList(row, 'Storage place', 'Shelf A')
     await pickFromList(row, 'Responsible', 'Aigul B.')
     await pickItem(row, 'i1')
     await pick('Quantity', '3', row)
-    await pick('Location', 'l1', row)
+    await pick('Storage place', 'l1', row)
     await pick('Responsible', 'e1', row)
     await pick('Real receipt date', '2026-09-15', row)
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))

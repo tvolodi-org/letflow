@@ -205,7 +205,7 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
     press('Operations')
     press('Reports')
     fireEvent.click(screen.getByRole('link', { name: 'Balances' }))
-    fireEvent.click(screen.getByRole('link', { name: /Instances|Экземпляры/ }))
+    fireEvent.click(screen.getByRole('link', { name: /Running processes|Запущенные процессы/ }))
     expect(branch('Operations')).toHaveAttribute('aria-expanded', 'true')
     expect(branch('Reports')).toHaveAttribute('aria-expanded', 'true')
   })
@@ -246,7 +246,7 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
     getMenu.mockResolvedValue(ANSWER)
     await renderShell()
     await findBranch('Warehouse')
-    expect(screen.getByRole('link', { name: 'Instances' }).closest('.lf-sidenav__children')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Running processes' }).closest('.lf-sidenav__children')).toBeNull()
   })
 
   it('F3 (T-5104): a nested entry carries no letter glyph, a top-level entry keeps it', async () => {
@@ -275,7 +275,7 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
     getMenu.mockRejectedValue(new Error('boom'))
     const client = await renderShell()
     await vi.waitFor(() => expect(client.getQueryState(['tenant', 'tid', 'me', 'modules', 'menu'])?.status).toBe('error'))
-    await screen.findByRole('link', { name: 'Instances' })
+    await screen.findByRole('link', { name: 'Running processes' })
     // The groups of the modules come from the answer, so a failed answer draws none of them. The five groups of the
     // section Company administration are the platform's own items, and they live in the web code (REQ-945): the branches
     // that are drawn are exactly the groups of those items this person sees, and no group of a module at all.
@@ -312,7 +312,7 @@ describe('the groups of the section Company administration (REQ-945)', { timeout
     await renderShell('/admin/tokens', [], ADMIN_ATOMS)
     fireEvent.click(await findBranch('People and access'))
     expect(branch('People and access')).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.click(screen.getByRole('link', { name: 'Instances' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Running processes' }))
     expect(branch('People and access')).toHaveAttribute('aria-expanded', 'true')
   })
 

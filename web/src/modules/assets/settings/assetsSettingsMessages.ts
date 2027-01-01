@@ -14,7 +14,7 @@ export const settingsEn: Record<string, string> = {
   'assets.settings.countEnabled': 'Asset counts are switched on',
   'assets.settings.signerRole': 'Role that signs a count sheet',
   'assets.settings.signerRoleHint': 'The name of a routing role of this company. Empty = accountant.',
-  'assets.settings.freeze': 'Longest freeze of locations, minutes',
+  'assets.settings.freeze': 'Longest freeze of places, minutes',
   'assets.settings.freezeHint': '1 to 5760. Empty = 120.',
   'assets.settings.elsewhere': 'Set elsewhere',
   'assets.settings.currency': 'Company currency',

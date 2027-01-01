@@ -17,6 +17,7 @@ import { useUiMessages } from '@/components/ui/uiMessages'
 import { useUiLocale, useUiLocaleStore, type UiLocale } from '@/i18n/uiLocaleStore'
 import { currentTheme, setTheme, type Theme } from '@/theming/theme'
 import { navLabel, navMessages, type NavAdminGroupId } from './navMessages'
+import { GLOSSARY } from '@/i18n/glossary'
 import { UserMenu, UserMenuTrigger } from './UserMenu'
 import { useTenantContext } from '@/auth/useTenantContext'
 import { TenantSwitcher } from '@/auth/TenantSwitcher'
@@ -62,7 +63,7 @@ export const NAV_GROUPS: { id: NavGroup; label: string }[] = [
 ]
 
 export const NAV_ITEMS: NavItem[] = [
-  { to: '/instances', group: 'work', label: 'Instances', permission: P.InstancesRead },
+  { to: '/instances', group: 'work', label: GLOSSARY['nav.runningProcesses'].en, permission: P.InstancesRead },
   { to: '/tasks', group: 'work', label: 'My Tasks', permission: P.TasksRead },
   { to: '/definitions', group: 'work', label: 'Business processes', permission: P.DefinitionsRead },
   // T-1874: saved reports of every module; EntitiesQuery is the read permission of the report routes.

@@ -159,7 +159,7 @@ describe('N1 stock register screens', () => {
     // REQ-965: the rows of the list stand in a portal at the end of the body, OUTSIDE the container of
     // the screen, so the check reads them as well: a uuid in a row of the list is on the screen.
     expect(noUuidOnScreen(container)).toBe(true)
-    fireEvent.focus(form.getByLabelText('Location'))
+    fireEvent.focus(form.getByLabelText('Storage place'))
     const place = within(await screen.findByTestId('stock-picker-location-pop')).getByRole('option', { name: /Rack 01/ })
     expect(place).toHaveTextContent('RACK-01')
     expect(place).toHaveTextContent('Rack 01')

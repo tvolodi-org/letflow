@@ -8,8 +8,10 @@ translation of its own. That is the rule of the platform design system (rule 17 
 The terms below are the ones several screens share: the pager, the common buttons, the answer to a
 boolean cell, the status words of the process definitions, the instances and the tasks, and the words
 of the Groups, Webhooks, Print templates, user detail, module lifecycle and conflict resolver screens.
-The contested terms of the UI audit (place, item, instance, import, export, company) are **not** here:
-the owner and a native Kazakh speaker decide them in a later task.
+The contested terms of the UI audit (place, item, instance, import, export, company) are decided one at a
+time by the owner and a native Kazakh speaker. T-5435 (the GUI audit of 29 Dec 2026) decided the words of the
+company, of the running processes and of the storage place; they are in the table below. The words of the item,
+of the import and of the export are not decided yet, so they are not here.
 
 ## Who may change a term
 
@@ -92,6 +94,11 @@ the short allowlist of that test with a reason — a loanword that is written th
 | common.help | Help | Справка | Анықтама |
 | help.closeHelp | Close help | Закрыть справку | Анықтаманы жабу |
 | form.selectOption | Select option | Выберите значение | Мәнді таңдаңыз |
+| common.company | company | компания | компания |
+| nav.runningProcesses | Running processes | Запущенные процессы | Іске қосылған процестер |
+| common.storagePlace | storage place | место хранения | сақтау орны |
+| action.download | Download | Скачать | Жүктеп алу |
+| action.upload | Upload | Загрузить | Жүктеп салу |
 
 ## How a screen uses a word
 

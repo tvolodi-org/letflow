@@ -2,7 +2,7 @@
 # Data: SYNTHETIC, Qoimeks-shaped dataset of scripts/pilot/qoimeks_gen.py, seed 42 (fictitious).
 # Sources: web/src/components/ui/LanguageSwitcher.tsx (globe with the current code; the choice is saved per user in the browser localStorage by saveLocale), web/src/i18n/uiLocaleStore.ts;
 # AppShell.tsx (UI_LOCALES, UI_LOCALE_LABELS); screen titles in three languages, copied from the catalogs:
-# locations/locationsMessages.ts 'locations.tree.title': Locations / Локации / Орындар;
+# locations/locationsMessages.ts 'locations.tree.title': Storage places / Места хранения / Сақтау орындары;
 # stock/documents/documentsMessages.ts 'stock.doc.title': Stock documents / Складские документы / Қойма құжаттары;
 # stock/stockMessages.ts 'stock.balances.title': Balances / Остатки / Қалдықтар.
 # The language choice stays in the browser for the account, so the last step puts it back to English to leave the account as found.
@@ -81,7 +81,7 @@ expected_outcomes:
     description: In Russian the screen titles are Russian and rows are still shown.
     verification:
       method: gui_screen
-      detail: Step 2 shows the title "Локации" with places in the tree; step 3 shows "Складские документы" with at least one row and then "Остатки" with balance rows; the language code in the top bar reads RU; no raw message key and no English screen title left.
+      detail: Step 2 shows the title "Места хранения" with places in the tree; step 3 shows "Складские документы" with at least one row and then "Остатки" with balance rows; the language code in the top bar reads RU; no raw message key and no English screen title left.
       evidence: Screenshots of steps 2 and 3.
     on_fail:
       severity: MAJOR
@@ -91,7 +91,7 @@ expected_outcomes:
     description: In Kazakh the screen titles are Kazakh and rows are still shown.
     verification:
       method: gui_screen
-      detail: Step 4 shows the title "Қалдықтар" with balance rows; step 5 shows "Орындар" with places and then "Қойма құжаттары" with at least one row; the language code reads KK; no raw message key.
+      detail: Step 4 shows the title "Қалдықтар" with balance rows; step 5 shows "Сақтау орындары" with places and then "Қойма құжаттары" with at least one row; the language code reads KK; no raw message key.
       evidence: Screenshots of steps 4 and 5.
     on_fail:
       severity: MAJOR
@@ -101,7 +101,7 @@ expected_outcomes:
     description: The language choice persists across screens and a page reload, and switching back to English restores the English titles.
     verification:
       method: gui_screen
-      detail: Steps 3 and 5 show that the chosen language stayed after moving to another screen (no jump back to English). Step 6, after the reload, still shows Kazakh titles and the code KK (the choice is saved in the browser for the account). Step 7 shows "Locations" with places and the code EN.
+      detail: Steps 3 and 5 show that the chosen language stayed after moving to another screen (no jump back to English). Step 6, after the reload, still shows Kazakh titles and the code KK (the choice is saved in the browser for the account). Step 7 shows "Storage places" with places and the code EN.
       evidence: Screenshots of steps 3, 5, 6 and 7.
     on_fail:
       severity: MINOR

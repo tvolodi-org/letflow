@@ -19,15 +19,15 @@
 # 2. Actors (T-2222, PM 2026-11-19): actor-qoimeks-qa2-storekeeper / STOREKEEPER reads the item card and its usual place and cannot change it; actor-qoimeks-qa2-admin / TENANT_ADMIN appears only as the cross-check reader in qoimeks-defloc-1 step 5. Both exist in actors.yaml for tenant/realm qoimeks-qa2 (T-2219 PM decision); the live login was not exercised in this writing step (acceptance verifies it; credentials come from the acceptance credential source, never from files); missing credentials block the affected outcomes.
 # 3. Host and screens: the Items screen and card sections exist in web/src/modules/catalog_items/items/ItemDetails.tsx;
 #   section titles follow catalogItemsItemsMessages.ts (sec.overview: Обзор / Шолу; sec.related: Остатки по местам
-#   хранения / Сақтау орындары бойынша қалдық; field.defaultLocation: Обычное место / Әдеттегі орын). The English
+#   хранения / Сақтау орындары бойынша қалдық; field.defaultLocation: Обычное место хранения / Әдеттегі сақтау орны). The English
 #   word "Related" is not shown on the screen in ru/kk and is no longer used in the steps.
 # 4. Data: after the seed a few hundred items have a usual place (never hard-coded; the Items screen shows no such count: open cards, starting with the demo items, until one with a place is found); if none is found the scenario is BLOCKED-by-environment, not PASS.
-#   T-2206 (P13): the storekeeper cannot read the Locations admin screen (it needs the locations write permission), so the place
-#   is compared with the card's own stock-by-place table, not with Locations.
+#   T-2206 (P13): the storekeeper cannot read the Storage places admin screen (it needs the locations write permission), so the place
+#   is compared with the card's own stock-by-place table, not with Storage places.
 # 5. Executable: every step is a browser step; the data check is read-only.
 # 6. Dry run: uat.sh preflight was not run by the writer (no QA credentials in the writer session).
 # T-2263 code-reading pass. EXPECTATION CORRECTIONS: 13. defloc-1: (1) the fixed count of items with a usual place is gone (read at the run; the Items
-#   screen shows no such count, so the run picks items by opening cards); (2) description, step 3 and EO-001 no longer compare with the Locations screen (the
+#   screen shows no such count, so the run picks items by opening cards); (2) description, step 3 and EO-001 no longer compare with the Storage places screen (the
 #   storekeeper cannot open it; the card's stock-by-place table and the administrator's card are the cross-checks); (3) the "recorded assignment from import
 #   evidence or a read-only item query" source is gone (no such screen for the storekeeper); (4) step 6 is an absence check, no longer expect_refusal (the group's
 #   one refusal step is defloc-3 step 4); (5) a sign-in-return step is added (the card address typed while signed out shows the same card after sign-in, T-2241 merged);
@@ -94,7 +94,7 @@ steps:
       On the card, open the section «Остатки по местам хранения» (Russian) or «Сақтау орындары бойынша қалдық»
       (Kazakh) and compare it with the usual place: where the table has a row for the same place, its code and name
       must be written the same way as the usual place; if the item has no stock there, there is nothing to compare here and step 5 is the cross-check.
-      Do not open Locations (the storekeeper cannot). Close the card, search for the same article and open it again.
+      Do not open Storage places (the storekeeper cannot). Close the card, search for the same article and open it again.
     via: ui
   - step: 4
     actor: storekeeper
@@ -144,7 +144,7 @@ expected_outcomes:
       method: gui_screen
       detail: >
         The administrator's card shows the same place code and name as the storekeeper's card
-        (Обычное место in Russian, Әдеттегі орын in Kazakh), with no access-denied page.
+        (Обычное место хранения in Russian, Әдеттегі сақтау орны in Kazakh), with no access-denied page.
       evidence: Storekeeper card screenshots in Russian and Kazakh (steps 2 to 4) and the administrator's in step 5.
     on_fail:
       severity: MAJOR
@@ -179,7 +179,7 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Russian labels the field Обычное место; Kazakh labels it Әдеттегі орын. The stored
+        Russian labels the field Обычное место хранения; Kazakh labels it Әдеттегі сақтау орны. The stored
         place code and name stay the same when language changes; master names need not be
         translated. At 390 px the card opens in the narrow layout and the whole label and
         value can be read without horizontal page scrolling. Light and dark remain legible.

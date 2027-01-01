@@ -7,7 +7,7 @@
  */
 
 export const NOT_FOUND_MESSAGE = 'Module not found, or this action is not available'
-export const FORBIDDEN_MESSAGE = 'You do not have access to this area. Contact your tenant administrator.'
+export const FORBIDDEN_MESSAGE = 'You do not have access to this area. Contact your company administrator.'
 export const UPGRADE_MESSAGE = 'This module needs an upgrade before this action can be done.'
 export const GENERIC_MESSAGE = 'Something went wrong. Try again.'
 

@@ -1,4 +1,4 @@
-# T-1532 (BA#5, item 5 of docs/uat/ba-decisions/T-1518.md): the count freeze (owner decision D-094): a count with "freeze locations" refuses other stock postings into its places from the moment counting starts; places outside the count still post; cancelling the count lifts the freeze and the refused posting then goes through.
+# T-1532 (BA#5, item 5 of docs/uat/ba-decisions/T-1518.md): the count freeze (owner decision D-094): a count with "freeze storage places" refuses other stock postings into its places from the moment counting starts; places outside the count still post; cancelling the count lifts the freeze and the refused posting then goes through.
 # Covers REQ-765 criteria 1 to 3, 5 (cancel part), 7 and 8 (backend, merged as #4066).
 # Sources: docs/requirements.yaml REQ-765 (freeze_state active, freeze_until = cut-off + count_freeze_limit_minutes with the default 120, the frozen set = the roots and everything below them, the refusal location_frozen naming the count by its number, the task stays pending; the pair rule: only the count's own unit is frozen), docs/migration/decisions/0079-counts-inventory-taking.md section 4 and D5 of 0081 (the no-freeze count stays the default).
 #
@@ -13,7 +13,7 @@ version: "1.0"
 tags: [assets, stock, counts, freeze, d-094, refusal, tenancy]
 
 description: >
-  SwiftRoute has "Main warehouse" with the places "Hall" (child "Shelf 1") and "Yard", and holds Bolt M8 10 pieces in "Hall". The administrator, the chair, issues a count order for "Hall" with "freeze locations" switched on and
+  SwiftRoute has "Main warehouse" with the places "Hall" (child "Shelf 1") and "Yard", and holds Bolt M8 10 pieces in "Hall". The administrator, the chair, issues a count order for "Hall" with "freeze storage places" switched on and
   opens the count: the order reads freeze state "active" with an end time two hours after the cut-off, and the list of frozen places holds "Hall" and "Shelf 1" (the place and everything below it) but not "Yard". The administrator
   prepares a receipt of 5 Bolt M8 into "Shelf 1" and a receipt of 5 Bolt M8 into "Yard" and starts both postings. Completing the posting into "Shelf 1" is refused as "location_frozen" and names the count by its number; the task stays
   waiting and the stock is unchanged. The posting into "Yard" is completed and the stock of "Yard" grows. A task worker cannot read the list of frozen places. The chair cancels the count: the freeze ends with the reason "cancelled" and the
@@ -39,7 +39,7 @@ steps:
   - step: 1
     actor: admin
     action: >
-      The administrator drafts a selective count order for "Main warehouse" with the root "Hall", itself as chair, "freeze locations" switched on, a planned start ten minutes ago and a planned end four hours after the start, and issues it.
+      The administrator drafts a selective count order for "Main warehouse" with the root "Hall", itself as chair, "freeze storage places" switched on, a planned start ten minutes ago and a planned end four hours after the start, and issues it.
       The order is read as O1 (the freeze switch and the status).
     via: api
   - step: 2

@@ -84,12 +84,14 @@ export function OpeningLinesEditor(props: {
   /** A save was attempted: show the errors of every line. */
   showErrors?: boolean
   importer?: OpeningImporter
+  /** T-5435: the number of lines the editor shows, for the badge of the tab of the document. */
+  onLineCount?: (n: number) => void
 }) {
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const [mode, setMode] = useLinesMode(OPENING_LINES_SCREEN_ID)
-  const { lines } = props
+  const { lines, onLineCount } = props
   const { can } = useAccess()
   const { options, status } = usePickerState('assets_card')
   const locationState = usePickerState('location_node')
@@ -270,6 +272,7 @@ export function OpeningLinesEditor(props: {
         listError={props.errors['lines'] ? t(props.errors['lines'], { max: MAX_LINES }) : undefined}
         validateLine={live}
         showErrors={props.showErrors}
+        onLineCount={onLineCount}
         searchText={(l) => `${assetLabel(catalog.byId(l.assetId) ?? { id: '', code: '', title: '' })} ${l.quantity}`}
         scan={(code, ls) => scanOpeningLines(code, ls, catalog.resolve)}
         onImport={imp ? (ctl) => { ctlRef.current = ctl; fileRef.current?.click() } : undefined}

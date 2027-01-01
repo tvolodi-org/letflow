@@ -21,7 +21,7 @@ tags:
 description: >-
   The storekeeper (a role without the right to load balances from Excel; the load has its own permission, StockWorkbookApply, which the router checks on the load route, since stock 0.22.0) signs in at 1440 px in English and opens Balances. The button "Load balances from Excel" is not there for
   a user who does not hold the quick count right. The storekeeper then types the address of the load screen
-  (the path /admin/stock/workbook-import) and gets the message "You do not have access to this area. Contact your tenant administrator."
+  (the path /admin/stock/workbook-import) and gets the message "You do not have access to this area. Contact your company administrator."
   with no upload field. Nothing is loaded or changed.
 actors:
   storekeeper: actor-qoimeks-qa2-storekeeper
@@ -74,7 +74,7 @@ expected_outcomes:
   verification:
     method: gui_screen
     detail: >-
-      Step 2 shows the message "You do not have access to this area. Contact your tenant administrator." and no file drop zone, no org unit select and no "Check" button.
+      Step 2 shows the message "You do not have access to this area. Contact your company administrator." and no file drop zone, no org unit select and no "Check" button.
     evidence: >-
       Screenshot of step 2.
   on_fail:

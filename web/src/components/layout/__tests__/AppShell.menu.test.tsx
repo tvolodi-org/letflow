@@ -150,7 +150,7 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
   const GROUPED: [string, string, string][] = [
     ['exam', 'Экзамены', 'Емтихандар'],
     ['org', 'Организация', 'Ұйым'],
-    ['locations', 'Места хранения', 'Орындар'],
+    ['locations', 'Места хранения', 'Сақтау орындары'],
     ['catalog_items', 'Каталог', 'Каталог'],
     ['stock', 'Склад', 'Қойма'],
     ['assets', 'Активы', 'Активтер'],
@@ -199,7 +199,7 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     getMenu.mockRejectedValue(new Error('boom'))
     const client = await renderShell()
     await vi.waitFor(() => expect(client.getQueryState(['tenant', 'tid', 'me', 'modules', 'menu'])?.status).toBe('error'))
-    await screen.findByRole('link', { name: 'Instances' })
+    await screen.findByRole('link', { name: 'Running processes' })
     expect(stockLinks()).toEqual([])
     // The load-error state says so and offers a retry that brings the items back.
     expect(await screen.findByTestId('nav-module-menu-failed')).toBeInTheDocument()

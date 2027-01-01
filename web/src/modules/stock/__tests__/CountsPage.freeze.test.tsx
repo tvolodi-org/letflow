@@ -183,12 +183,12 @@ describe('F4 the posting panel', () => {
    *  (REQ-766). The sentences are written out here on purpose and not taken from the catalogue - the case must
    *  turn red when the catalogue falls back to the old wording, which only said that movements "are blocked". */
   const REFUSES = {
-    en: 'refuses stock documents into its locations and into the locations below them',
+    en: 'refuses stock documents into its storage places and into the storage places below them',
     ru: 'отклоняет документы по движениям товара',
     kk: 'тауар қозғалыстарының құжаттарын',
   } as const
   /** The name of the option, as the screen writes it. */
-  const OPTION = { en: '"freeze locations"', ru: '«заморозить места»', kk: '«орындарды мұздату»' } as const
+  const OPTION = { en: '"freeze storage places"', ru: '«заморозить места хранения»', kk: '«сақтау орындарын мұздату»' } as const
 
   it('names the freeze option of the order and what it refuses', async () => {
     fakeCounts(clientMock, {

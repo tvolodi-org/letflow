@@ -6,10 +6,12 @@ import { P, useAccess } from '@/auth/access'
 import { useTenantContext } from '@/auth/useTenantContext'
 import { InstallHint } from '@/components/layout/InstallHint'
 import { definitionsApi } from '@/api/definitions'
+import { instancesApi } from '@/api/instances'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
 import { getHomePanels } from '@/modules/registry'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { GLOSSARY } from '@/i18n/glossary'
 import { ModulesFirstLoginHint } from './ModulesFirstLoginHint'
 import { FirstStepsChecklist } from './FirstStepsChecklist'
 import { MyTasksCard } from './MyTasksCard'
@@ -18,7 +20,14 @@ import { definitionLabel } from './definitionLabels'
 import { Banner } from '@/components/ui/Banner'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { fillFeedback } from '@/components/ui/feedbackMessages'
 import { classifyError, type RendererState } from '@/utils/classifyError'
+
+/** The page of the running processes the tile counts. The list answers one page and no total, so the number
+ *  of the tile is the number of that page; a longer list is shown as a lower bound ("25+"), never as a
+ *  total the server did not give. */
+const RUNNING_PAGE_SIZE = 25
 
 export default function TenantDashboardPage(): JSX.Element {
   const { tenantDisplayName, isUnknown } = useTenantContext()
@@ -37,10 +46,20 @@ export default function TenantDashboardPage(): JSX.Element {
     enabled: canReadDefinitions,
   })
 
+  // The number of the running processes (the list of the running processes answers one page and no total).
+  const { data: running, isLoading: loadingRunning, isError: errorRunning } = useQuery({
+    queryKey: tenantKeys.instances.list({ status: ['ACTIVE'], page_size: RUNNING_PAGE_SIZE }),
+    queryFn: () => instancesApi.list({ status: ['ACTIVE'], page_size: RUNNING_PAGE_SIZE }),
+    enabled: canReadInstances,
+  })
+
   const { data: installedModules } = useInstalledModules()
   const homePanels = access.isReady ? getHomePanels(installedModules ?? [], (p) => access.can(p)) : []
 
   const definitionsState: RendererState = loadingDefs ? 'loading' : errorDefs ? classifyError(defsError) : 'success'
+  // The number the tile shows, and whether the list of the running processes is longer than the page.
+  const runningCount = running?.items.length ?? 0
+  const runningMore = (running?.next_cursor ?? null) !== null
 
   return (
     <div className="lf-dashboard" data-testid="tenant-dashboard">
@@ -90,11 +109,26 @@ export default function TenantDashboardPage(): JSX.Element {
             </section>
           )}
 
-          {/* No number: the list answers one page and no total, so a count here would be wrong. */}
+          {/* The number of the running processes (the page the list answers; a longer list is a lower bound). */}
           {canReadInstances && (
             <section className="lf-card" data-testid="tile-instances">
               <div className="lf-card__head">
-                <h2 className="lf-card__title">{t.activeInstances}</h2>
+                <h2 className="lf-card__title">{GLOSSARY['nav.runningProcesses'][locale]}</h2>
+                {loadingRunning ? (
+                  <Skeleton width={40} />
+                ) : errorRunning ? null : (
+                  <span
+                    className="lf-count"
+                    data-testid="tile-instances-count"
+                    /* T-5435: a screen reader does not announce an aria-label on a plain span, so the
+                       *  count carries a role that takes one (the finding of the GUI review of 31 Dec). */
+                    role="status"
+                    aria-label={runningMore ? fillFeedback(t.runningProcessesAtLeast, { n: runningCount }) : undefined}
+                  >
+                    {runningCount}
+                    {runningMore ? '+' : ''}
+                  </span>
+                )}
               </div>
               <div className="lf-card__body">
                 <Link to="/instances" data-testid="tile-instances-link">{t.openInstances}</Link>

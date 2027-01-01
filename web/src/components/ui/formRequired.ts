@@ -21,11 +21,16 @@ import type { EntitiesUiLocale } from '@/i18n/entitiesMessages'
 import { useFormMessages } from './formMessages'
 
 /** One field of a form: its name (the name attribute of its control), its label (in the language of the
- *  person) and whether the server refuses the record without it. */
+ *  person) and whether the server refuses the record without it.
+ *
+ *  `maxLength` is the length the control itself limits (the same number the input carries). When the field
+ *  declares it, the error of a missing value says what is allowed ("enter 1 to 200 characters") instead of
+ *  "enter a value" (T-5435): the limit comes from the rule that refused, not from a second list. */
 export interface RequiredField {
   name: string
   label: string
   required: boolean
+  maxLength?: number
 }
 
 /** The answers of the rule of a required field. */
@@ -89,11 +94,18 @@ export function useFormRequired(
 
   const fieldOf = (name: string) => list.find((f) => f.name === name)
 
+  /** The reason of a missing value: the limit of the field, when the field declares one, so the error says
+   *  what is allowed (T-5435). */
+  const requiredReason = (field: RequiredField): string =>
+    field.maxLength !== undefined
+      ? msgs.requiredReasonLimit.replace('{max}', String(field.maxLength))
+      : msgs.requiredReason
+
   const errorFor = (name: string, serverReason?: string): string | undefined => {
     const field = fieldOf(name)
     if (!field) return serverReason
     if (attempted && missing.some((f) => f.name === name)) {
-      return fieldErrorText(field.label, msgs.requiredReason)
+      return fieldErrorText(field.label, requiredReason(field))
     }
     if (serverReason !== undefined && serverReason !== '') {
       return fieldErrorText(field.label, serverReason)

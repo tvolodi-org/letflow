@@ -158,7 +158,7 @@ test.describe('SH-02 — Session expiry handling', () => {
 
 test.describe('SH-03 — Role-aware navigation', () => {
   const ALL_NAV_LABELS = [
-    'Instances', 'My Tasks', 'Business processes', 'DLQ', 'Webhooks',
+    'Running processes', 'My Tasks', 'Business processes', 'DLQ', 'Webhooks',
     'Users', 'Groups', 'Tokens', 'Audit', 'Health', 'Metrics',
   ]
 
@@ -203,11 +203,11 @@ test.describe('SH-03 — Role-aware navigation', () => {
     // VERDICT: Screen shows all 11 nav links for PLATFORM_ADMIN role
   })
 
-  test('TC-SH03-03: PROCESS_DESIGNER sees Instances and Definitions only', async ({ page, request }) => {
+  test('TC-SH03-03: PROCESS_DESIGNER sees Running processes and Business processes only', async ({ page, request }) => {
     await loginAsRole(page, request, USER_PROCESS_DESIGNER.username, USER_PROCESS_DESIGNER.password)
 
     // Visible items
-    await expect(page.getByRole('link', { name: 'Instances' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Running processes' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Business processes' })).toBeVisible()
 
     // REQ-945: a closed branch draws no link, so the branches are open before the reads below: an entry of a group
@@ -225,7 +225,7 @@ test.describe('SH-03 — Role-aware navigation', () => {
     await expect(navLinks).toHaveCount(2)
 
     await shot(page, 'SH03-03-process-designer-nav')
-    // VERDICT: Screen shows only "Instances" and "Definitions" links for PROCESS_DESIGNER
+    // VERDICT: Screen shows only "Running processes" and "Business processes" links for PROCESS_DESIGNER
   })
 })
 

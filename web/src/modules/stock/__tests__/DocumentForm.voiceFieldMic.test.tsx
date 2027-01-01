@@ -78,7 +78,7 @@ describe('the microphone sits inside the box of its field', () => {
     expect(box(undo)).toBeNull()
     expect(screen.getByTestId('field-mic-note')).toContainElement(undo)
   })
-  it.each([['en', 'Say the Location'], ['ru', 'Сказать «Место хранения»'], ['kk', '']] as const)('AC4 the name of the button names the field in %s', async (loc, want) => {
+  it.each([['en', 'Say the Storage place'], ['ru', 'Сказать «Место хранения»'], ['kk', '']] as const)('AC4 the name of the button names the field in %s', async (loc, want) => {
     await open('receipt', loc)
     const name = screen.getByTestId('field-mic-location-btn').getAttribute('aria-label')!
     if (want) expect(name.toLowerCase()).toContain(want.toLowerCase().slice(0, 8))
@@ -165,7 +165,7 @@ describe('the microphone picks the record of the id', () => {
     await waitFor(() => expect(form().getByLabelText('Department')).toHaveValue('AN – Annex'), { timeout: 5000 })
     // The place: the name first, the code small.
     await speak('location')
-    await waitFor(() => expect(form().getByLabelText('Location')).toHaveValue('Shelf B – RACK-02'), { timeout: 5000 })
+    await waitFor(() => expect(form().getByLabelText('Storage place')).toHaveValue('Shelf B – RACK-02'), { timeout: 5000 })
     // The responsible: the same rule.
     await speak('responsible')
     await waitFor(() => expect(form().getByLabelText('Responsible')).toHaveValue('Marat K. – E-2'), { timeout: 5000 })

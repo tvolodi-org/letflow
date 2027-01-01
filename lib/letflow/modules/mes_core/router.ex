@@ -22,7 +22,7 @@ defmodule Letflow.Modules.MesCore.Router do
   | `GET /work-orders/:id` | `MesWorkOrderRead` | order and its batch records | 200 |
   | `POST /work-orders/:id/consume` (`lines`: `lot_id`, `location_id`, `quantity`, optional `uom_id`, `responsible_id`) | `MesBatchPost` | `BatchMovements.consume/4` | 200 |
   | `POST /work-orders/:id/produce` (`lot_code`, `location_id`, `quantity`, optional `responsible_id`) | `MesBatchPost` | `BatchMovements.produce/4` | 200 |
-  | `GET /work-orders/:id/batch-movements` | `MesWorkOrderRead` | `BatchMovements.movements/3` | 200 `items` |
+  | `GET /work-orders/:id/batch-movements` | `MesWorkOrderRead` or `MesRecipeRead` | `BatchMovements.movements/3` | 200 `items` |
   | `POST /batches/:batch_id/samples` (no body field) | `MesQcManage` | `Qc.draw_sample/4` | 201 |
   | `POST /samples/:sample_id/results` (`parameter`, `value`, optional `limit_min`, `limit_max`, `unit`) | `MesQcManage` | `Qc.add_result/4` | 201 |
   | `POST /samples/:sample_id/decide` (`decision`: `release`, `hold`, `reject`; optional `note`) | `MesQcManage` and `CatalogLotQuality` | `Qc.decide_lot/5` | 200 |
@@ -310,7 +310,7 @@ defmodule Letflow.Modules.MesCore.Router do
     end)
   end
 
-  authz_get "/work-orders/:id/batch-movements", :MesWorkOrderRead do
+  authz_get "/work-orders/:id/batch-movements", :MesWorkOrderRead, or_key: :MesRecipeRead do
     with {:ok, authorized} <- Letflow.Ledger.authorize(conn, "stock", :read),
          {:ok, items} <- BatchMovements.movements(prefix!(conn), conn.params["id"], authorized) do
       Response.ok(conn, %{"items" => items})

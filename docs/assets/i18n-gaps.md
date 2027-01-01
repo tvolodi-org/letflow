@@ -541,7 +541,7 @@ modules/hr/hrTransferMessages.ts: 'hr.order.refusal.position_not_in_unit': 'Бұ
 modules/hr/hrTransferMessages.ts: 'Ауыстыру ештеңе өзгертпейді: қызметкер осы бөлімшеде осы лауазымда тұр.',
 modules/maintenance/maintenanceMessages.ts: 'maintenance.error.asset_card_no_org_unit': 'Жабдықта бөлімше жоқ. Әкімшіге толтыруды сұраңыз.',
 modules/org/orgMessages.ts: 'org.units.title': 'Бөлімшелер',
-modules/org/orgMessages.ts: 'org.legal.lede': 'Тенанттың заңды тұлғалары. Алаңдар мен бөлімшелер бір заңды тұлғаға тиесілі.',
+modules/org/orgMessages.ts: 'org.legal.lede': 'Компанияның заңды тұлғалары. Алаңдар мен бөлімшелер бір заңды тұлғаға тиесілі.',
 modules/org/orgMessages.ts: 'org.units.lede': 'Бөлімшелер мен топтар. Әр бөлімше бір заңды тұлғаға және бір алаңға тиесілі.',
 modules/org/orgMessages.ts: 'org.units.create': 'Бөлімше жасау',
 modules/org/orgMessages.ts: 'org.units.new': 'Жаңа бөлімше',

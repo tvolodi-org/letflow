@@ -21,7 +21,7 @@ tags: [tenant-admin, modules, uninstall, reactivate, gui, refusal, not-found, fo
 description: >
   SwiftRoute's administrator types, in the Reactivate section, the name of a module that was never in any catalog and then the name of a module that is active (so not out of use); the screen shows the
   same message "Module not found, or this action is not available" both times and names no cause. In a separate pass with the server feature switched off, the administrator presses Uninstall on a listed
-  module and reactivates a typed name; the server refuses with 403, and the screen shows the shared forbidden message "You do not have access to this area. Contact your tenant administrator." both times,
+  module and reactivates a typed name; the server refuses with 403, and the screen shows the shared forbidden message "You do not have access to this area. Contact your company administrator." both times,
   no success message, the module still listed and the typed input kept, and the text never says the feature is off.
 
 actors:
@@ -90,7 +90,7 @@ expected_outcomes:
     description: With the server feature off, uninstall and reactivate show the shared forbidden message, change nothing and keep the typed input.
     verification:
       method: gui_screen
-      detail: N3 and N4 each read exactly "You do not have access to this area. Contact your tenant administrator."; M1 is still in the table after step 3; no message "is now uninstalled" or "is now active"; after step 3 the reason box still holds "UAT - feature off probe"; after step 4 the Module id and reason boxes still hold what was typed.
+      detail: N3 and N4 each read exactly "You do not have access to this area. Contact your company administrator."; M1 is still in the table after step 3; no message "is now uninstalled" or "is now active"; after step 3 the reason box still holds "UAT - feature off probe"; after step 4 the Module id and reason boxes still hold what was typed.
       evidence: Screens of steps 3 and 4.
     on_fail:
       severity: MAJOR
