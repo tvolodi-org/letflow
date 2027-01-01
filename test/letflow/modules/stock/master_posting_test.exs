@@ -605,6 +605,7 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
   end
 
   describe "MI-BIND REQ-904 criterion 2 as amended: a changed master id is 409 before the master checks" do
+    # Order pinned here, in `Letflow.Modules.Stock.Handlers` (lib/letflow/modules/stock/handlers.ex):
     # The binding of REQ-903 compares the posting's legs with the issued content first, so a wrong id in the
     # posting variable never reaches the master checks. The variable is forged in the projection (`tamper!/3`):
     # a completion body can no longer set it (422 `output_refused`, T-2430).
