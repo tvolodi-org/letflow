@@ -13,6 +13,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
 import { hrRouteObjects } from '../hrRoutes'
 import { MONTH_NAMES } from '../hrMessages'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 
 expect.extend(jestDomMatchers)
 
@@ -368,5 +369,43 @@ describe('H9-3 the working calendar of a year', () => {
       ).toBeInTheDocument()
       expect(screen.queryByTestId('hr-calendar-day-facts')).toBeNull()
     })
+  })
+})
+
+// T-5634: before the server has named the day of the tenant, the screen takes the browser's own day,
+// never the UTC one.
+describe('the year the screen opens on (T-5634)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('asks for the year of the local day at a year change, not the UTC year', async () => {
+    vi.stubEnv('TZ', 'Pacific/Kiritimati')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T20:00:00Z'))
+    clientMock.get.mockImplementation(() => new Promise(() => {}))
+    renderPage()
+    await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(BASE, { year: '2027' }))
+    expect(clientMock.get).not.toHaveBeenCalledWith(BASE, { year: '2026' })
+  })
+})
+
+// T-5634: the line above the name of the open day is the shared date text of the language.
+describe('the date above the name of the open day (T-5634)', () => {
+  afterEach(() => useUiLocaleStore.getState().setLocaleTransient(null))
+
+  const dmy = iso(1).split('-').reverse().join('-')
+
+  it.each([
+    ['en', iso(1)],
+    ['ru', dmy],
+    ['kk', dmy],
+  ])('writes it in the date form of %s', async (locale, text) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale as 'en' | 'ru' | 'kk')
+    fakeServer()
+    renderPage('/admin/hr/calendar/day/d-1')
+    const header = await screen.findByTestId('detail-header')
+    expect(header.querySelector('.lf-detail-head__path')?.textContent).toBe(text)
   })
 })

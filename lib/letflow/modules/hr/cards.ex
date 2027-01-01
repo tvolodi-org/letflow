@@ -131,7 +131,7 @@ defmodule Letflow.Modules.Hr.Cards do
   def create(prefix, attrs, %{actor_id: actor} = _opts) when is_binary(prefix) do
     with :ok <- check_map(attrs),
          :ok <- check_keys(attrs),
-         :ok <- check_card(attrs) do
+         :ok <- check_card(prefix, attrs) do
       warnings = warnings(prefix, attrs, nil)
 
       Repo.transaction(fn ->
@@ -208,7 +208,7 @@ defmodule Letflow.Modules.Hr.Cards do
          {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
          :ok <- check_writable(card),
          merged = merge_card(card, attrs),
-         :ok <- check_card(merged) do
+         :ok <- check_card(prefix, merged) do
       changed = changed_fields(card, merged)
 
       if changed == [] do
@@ -439,7 +439,7 @@ defmodule Letflow.Modules.Hr.Cards do
   def set_deductions(prefix, id, attrs, opts) when is_binary(prefix) and is_map(opts) do
     with :ok <- check_map(attrs),
          :ok <- check_deduction_keys(attrs),
-         :ok <- check_deduction_values(attrs),
+         :ok <- check_deduction_values(prefix, attrs),
          {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
          :ok <- check_writable(card) do
       write_deductions(prefix, card, attrs, opts)
@@ -723,7 +723,7 @@ defmodule Letflow.Modules.Hr.Cards do
     |> Enum.join(" ")
   end
 
-  defp check_card(attrs) do
+  defp check_card(prefix, attrs) do
     with :ok <- required_text(attrs, "surname"),
          :ok <- required_text(attrs, "name"),
          :ok <- first_error(@text_keys, &check_text(attrs, &1)),
@@ -734,7 +734,7 @@ defmodule Letflow.Modules.Hr.Cards do
          {:ok, birth} <- check_date(attrs, "birth_date"),
          {:ok, issued} <- check_date(attrs, "id_doc_issue_date") do
       cond do
-        birth && Date.compare(birth, Date.utc_today()) == :gt ->
+        birth && Date.compare(birth, TenantDay.today(prefix)) == :gt ->
           {:error, {:field_invalid, "birth_date"}}
 
         birth && issued && Date.compare(issued, birth) == :lt ->
@@ -827,12 +827,12 @@ defmodule Letflow.Modules.Hr.Cards do
     end
   end
 
-  # A tick is `true` or `false`; the date is an ISO date and not in the future (the rule of the
+  # A tick is `true` or `false`; the date is an ISO date and not after the day of the tenant (the rule of the
   # birth date: a statement is written on the day it is signed).
-  defp check_deduction_values(attrs) do
+  defp check_deduction_values(prefix, attrs) do
     with :ok <- first_error(@deduction_ticks, &check_tick(attrs, &1)),
          {:ok, date} <- check_date(attrs, @deduction_date) do
-      if date && Date.compare(date, Date.utc_today()) == :gt,
+      if date && Date.compare(date, TenantDay.today(prefix)) == :gt,
         do: {:error, {:field_invalid, @deduction_date}},
         else: :ok
     end
