@@ -51,10 +51,16 @@
     {
       "id": "U1",
       "actor": "hr_officer",
-      "says": "Open the working calendar and the form of a new day.",
+      "says": "Open the working calendar and the form of a new day. The screen opens on the year of the company's today, which in January is the year AFTER the one this file writes, so the officer first shows the year of the file (the field Год and its button): the write buttons are offered for a year the company has opened, and only there.",
       "ui": [
         {
           "open": "menu:Рабочий календарь"
+        },
+        {
+          "fill": { "Год": "${previous_month_year}" }
+        },
+        {
+          "click": "Показать год"
         },
         {
           "click": "Ввести день"
