@@ -216,3 +216,23 @@ describe('S5 the line limit lives in one place', () => {
     expect(screen.getByText('1 of 1000 lines')).toBeInTheDocument()
   })
 })
+
+/** T-5604: a blank line nobody has filled is not a saved line, so the badge of the lines and the counter
+ *  of the editor say the same number. */
+describe('T-5604 the badge of the lines and the counter of the editor say the same', () => {
+  it('an empty document says 0 in the badge of the lines and 0 in the counter', async () => {
+    renderStock(`${LIST}/new?kind=receipt`, withPost)
+    const card = await screen.findByTestId('lines-card')
+    expect(card.querySelector('.lf-count')?.textContent).toBe('0')
+    expect(screen.getByTestId('lines-editor').querySelector('.lf-le__count')?.textContent).toBe('0 of 1000 lines')
+  })
+
+  it('a document with a filled line says 1 in the badge of the lines and 1 in the counter', async () => {
+    renderStock(`${LIST}/new?kind=receipt`, withPost)
+    const row = await addFirstLine()
+    await pickItem(row, 'i1')
+    const card = await screen.findByTestId('lines-card')
+    expect(card.querySelector('.lf-count')?.textContent).toBe('1')
+    expect(screen.getByTestId('lines-editor').querySelector('.lf-le__count')?.textContent).toBe('1 of 1000 lines')
+  })
+})

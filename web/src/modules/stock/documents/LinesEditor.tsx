@@ -10,6 +10,7 @@ import { formatQuantity } from '@/lib/formatQuantity'
 import { DocCard } from '@/components/ui/doc/DocLayout'
 import { Banner } from '@/components/ui/Banner'
 import { LFLinesEditor } from '@/components/ui/lines/LFLinesEditor'
+import { countSavedLines } from '@/components/ui/lines/savedLines'
 import { ItemPicker } from '@/components/ui/lines/ItemPicker'
 import { normalizeDecimal } from '@/components/ui/lines/pasteRows'
 import { formatLines } from '@/components/ui/lines/linesMessages'
@@ -36,6 +37,14 @@ export const LINES_SCREEN_ID = 'stock-documents.lines'
 
 /** Field key of a line error -> the key of its column. */
 const FIELD_COL: Record<string, string> = { itemId: 'item', lotId: 'lot', quantity: 'quantity', unitPrice: 'unitPrice', lineValue: 'lineValue', locationId: 'location', responsibleId: 'responsible', receivedOn: 'receivedOn' }
+
+/** T-5604: a line nobody has filled is not a saved line: a line with nothing in any of its fields is
+ *  the blank line of an empty document. */
+export const isStockLineBlank = (l: LineForm): boolean => Object.values(l).every((v) => v === '' || v === undefined)
+
+/** T-5604: the number of the saved lines (the badge of the card and of the tab counts them, so it says
+ *  the same as the counter of the editor). */
+export const stockSavedLineCount = (lines: LineForm[]): number => countSavedLines(lines, isStockLineBlank)
 
 /** Lots of one item (only mounted rows ask; a row with no item asks nothing). */
 /** T-3809: picking an item proposes its default place on a line that has none, when the kind has a place column and the
@@ -163,6 +172,8 @@ export function LinesEditor(props: {
     const byKey: Record<string, Partial<LeColumn<LineForm>>> = {
       item: {
         grow: true,
+        // T-5604: the item is the name of the line: its column of the saved lines keeps 160 px.
+        name: true,
         empty: (l) => !l.itemId,
         cell: (ctx) => (
           <ItemPicker
@@ -270,7 +281,7 @@ export function LinesEditor(props: {
   const total = withValue ? sumDecimals(lines.map((l) => l.lineValue)) : null
 
   return (
-    <DocCard area="lines" title={t('stock.doc.lines')} count={lines.length} data-testid="lines-card">
+    <DocCard area="lines" title={t('stock.doc.lines')} count={stockSavedLineCount(lines)} data-testid="lines-card">
       {anyPickerTruncated(itemOpts, uoms, locations, employees) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
       {[...(props.negativeBalanceLines ?? [])].map((index) => (
         <div key={index} data-testid="negative-balance-warning" data-line={index + 1}>
@@ -287,7 +298,7 @@ export function LinesEditor(props: {
         columns={columns}
         blank={emptyLine}
         duplicate={(l) => ({ ...l, externalRefSystem: '', externalRefId: '' })}
-        isBlank={(l) => Object.values(l).every((v) => v === '' || v === undefined)}
+        isBlank={isStockLineBlank}
         max={MAX_LINES}
         mode={mode}
         onModeChange={setMode}
