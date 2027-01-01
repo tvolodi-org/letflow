@@ -65,12 +65,13 @@ import { HrIntlProvider } from './hrMessages'
 /** The refusal the server names in the `reason` member of the problem (`signer_period_overlap`,
  *  `field_invalid`, ...; `Letflow.Modules.RouterKit.unprocessable/3` sends the same `detail` for every one).
  *  The 404 of the two calls is not the same word: the add refuses a company that is not a company of this
- *  tenant, the change refuses an id that is not a period of this tenant. */
-function refusalId(err: unknown, notFound: string): string {
+ *  tenant, the change refuses an id that is not a period of this tenant. The overlap has its own words for a
+ *  change: there the start of the period is locked, so the way out is the end date or the main mark. */
+function refusalId(err: unknown, notFound: string, overlap = 'hr.signers.refusal.overlap'): string {
   const { status, reason } = hrRefusal(err)
   if (status === 403) return 'hr.signers.refusal.forbidden'
   if (status === 404) return notFound
-  if (reason === 'signer_period_overlap') return 'hr.signers.refusal.overlap'
+  if (reason === 'signer_period_overlap') return overlap
   if (reason === 'signer_start_taken') return 'hr.signers.refusal.start_taken'
   if (reason === 'signer_period_in_use') return 'hr.signers.refusal.in_use'
   if (reason === 'legal_entity_not_found' || reason === 'legal_entity_inactive') {
@@ -386,7 +387,9 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
             <Banner tone="danger">{t(refusalId(save.error, 'hr.signers.refusal.company'))}</Banner>
           )}
           {change.isError && (
-            <Banner tone="danger">{t(refusalId(change.error, 'hr.signers.refusal.notfound'))}</Banner>
+            <Banner tone="danger">
+              {t(refusalId(change.error, 'hr.signers.refusal.notfound', 'hr.signers.refusal.overlapChange'))}
+            </Banner>
           )}
           <HrEmployeePicker
             name="hr-signer-person"
