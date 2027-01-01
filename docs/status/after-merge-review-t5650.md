@@ -1,8 +1,11 @@
 # After-merge review: the after-commit trigger outbox, extension points, the two build slices and the asset expiry reminder (T-5650)
 
 Date: 2027-01-01 (UTC). Reviewed tree: `origin/main` at `9c0b77f61`, merged into the task branch
-before the review; the trunk moved one commit later (it changed `docs/requirements.yaml` and
-`docs/status/requirement-sync-batch2.md` only), and none of the files this review cites changed. Reviewer: the team's AI agent on task T-5650. The verdicts below answer the
+before the review. The trunk moved four commits later (`1f12919fa`, `d3872cc3e`, `26af6cdfd`,
+`37bfd9ae7`); of the files this review cites only `docs/requirements.yaml` and
+`docs/status/requirement-sync-batch2.md` changed, and neither is a code file an evidence line
+depends on, so every line citation below still holds against the tree the branch now carries.
+Reviewer: the team's AI agent on task T-5650. The verdicts below answer the
 REVIEWER and SECURITY-REVIEWER questions after the merge. They are not an owner confirmation and
 they ratify no decision record. No finding is fixed here.
 
@@ -70,12 +73,30 @@ event. Binding a module-managed type is refused. The script runs under the exist
 the existing heap cap and admission control; it never touches the database itself.
 
 **What cannot be undone.** Nothing the record says is undone by this record: it is a decision, not
-code. Slice T-2 (REQ-606) built the table and the insert; the worker (T-3) and the script run
-(T-4) are not on main yet.
+code. Slice T-2 (REQ-606) built the table and the insert; slice T-3 (REQ-615) built the claim
+worker and slice T-4 (REQ-628) built the script run and the result transaction. Both later slices
+are on main.
 
 **What exists today.** The table `record_trigger_outbox`, the same-transaction insert, the loop
-suppression and the per-tenant backlog cap. No worker, no claim, no script run: rows stay
-`pending` for ever, which is what slice T-2 intends.
+suppression and the per-tenant backlog cap; and, since T-3 and T-4, the claim of one due row per
+tenant with its lease (`lib/letflow/record_triggers/worker.ex::claim_next/1`,
+`lib/letflow/record_triggers/worker.ex::lease_ms/0`), the lease sweep with its retry cap and its
+backoff (`lib/letflow/record_triggers/worker.ex::sweep_expired_leases/2`,
+`lib/letflow/record_triggers/worker.ex::backoff_ms/1`), the run of the pinned script
+(`lib/letflow/record_triggers/runner.ex::run/2`) and the result transaction with its terminal
+compare-and-set (`lib/letflow/record_triggers/apply.ex::apply_result/3`,
+`lib/letflow/record_triggers/apply.ex::finish/4`); a dead row gets its `record_trigger` DLQ entry
+in the same transaction and one audit record after it
+(`lib/letflow/record_triggers/apply.ex::finish_dead/4`). What keeps the feature inert in a default
+deployment is the flag, not a missing worker: `config/config.exs`, line 216 is
+`config :letflow, :record_triggers_enabled, false`, and the worker child is started by default
+(`lib/letflow/supervisor/pollers.ex::record_trigger_worker_children/0`) but reads nothing while
+the flag is off.
+
+**What is still missing.** The tenant routes of slice T-5 (to list, count and requeue the dead
+rows) and the whole of slice T-6 (the dry-run and the UAT scenarios) are not on main, and D9's
+"Not in the list" still holds: the bulk-import volume, the pruning of `done` rows, and a trigger
+on a managed type.
 
 **Open points for the owner.** The record's "Not decided here" lists them: the owner's tolerance
 for a delayed or dead-lettered trigger, the numeric values above the 0053 D7 maxima, the backlog
@@ -128,11 +149,14 @@ triggers on managed types, the HTTP status numbers, and the bulk-import volume.
   two grounds (the function refuses a caller-supplied `idempotency_key` or `line_key`, and it
   derives `sys:step:` keys from a mandatory `%StepSource{}` a trigger has none of), so no slice
   changes; but the sentence a reader checks first is false on main and should be re-worded.
-- **Note (not a defect of the record):** D3 says the `record_trigger:` idempotency-key prefix is
-  reserved by slice T-4 ("slice T-4 adds it to the reserved-prefix refusal so that no request or
-  process step can supply one"). Until T-4 lands, a request may still write a record with an
-  `idempotency_key` of that shape. No trigger runs yet (T-3 and T-4 are not on main), so nothing
-  can be applied under that key yet; the reservation must land with T-4 and not later.
+- **Note (read, not a defect):** D3 says the `record_trigger:` idempotency-key prefix is reserved
+  by slice T-4 ("slice T-4 adds it to the reserved-prefix refusal so that no request or process
+  step can supply one"). That reservation is on main: it landed with slice T-4 part A (commit
+  `684e5d52b`, PR #3545), and `lib/letflow/entities/records.ex::reject_reserved_key/2` refuses any
+  `idempotency_key` carrying that prefix for every caller that passes no lineage, in create (line
+  455), upsert by external ref (line 596), update (line 823) and delete (line 915). Only a caller
+  that passes a validated `:trigger_lineage` — the worker, which takes it from the claimed row —
+  may supply the prefix. The point D3 wanted is settled; nothing of it is left to land.
 - **Note (history):** the record's Status line reads `PROPOSED` (line 3) and the owner has not
   ratified it. Nothing in this review ratifies it.
 
@@ -315,7 +339,8 @@ detach.
   - AC3: an `override_conflict` entry sets `resolved` false and `has_unresolved_conflicts` true
     (`pack_update_plan.ex`, lines 100 to 102, 116 and 135 to 140); the apply refuses with 409
     (`lib/letflow/definitions/solution_pack.ex`, lines 996 to 1003;
-    `lib/letflow/routers/solution_packs.ex`, line 805 to 812); `keep_local` advances, `take_incoming`
+    `lib/letflow/routers/solution_packs.ex::render_update_apply/2`, lines 783 to 788);
+    `keep_local` advances, `take_incoming`
     writes a new row with an empty patch and status `retired`
     (`solution_pack_overrides.ex`, lines 378 to 379), `merged` is refused with 422
     `override_merge_unsupported` (`solution_pack.ex`, lines 1017 to 1030;
