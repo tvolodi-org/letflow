@@ -317,7 +317,10 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
         onKeyDown={(e) => e.stopPropagation()}
       >
         {st === 'not_assigned' ? (
-          <Button variant="primary" size="sm" onClick={() => startAssign(c)}>
+          // T-5470 (design rule 28): the action of a row is outlined, like "Release" - the filled button of
+          // the screen is the create action of the page ("Receive codes"), so the two never stand filled
+          // side by side.
+          <Button variant="secondary" size="sm" onClick={() => startAssign(c)}>
             {t('codes.action.assign')}
           </Button>
         ) : (
@@ -659,21 +662,22 @@ function CodesInner({ initial }: { initial?: CodesInitial }) {
             placeholder={t('codes.common.all')}
             onChange={setStatus}
           />
+          {/* T-5470 (design block of 30 Dec): "Show retired" is a filter, so it stands with the filters,
+              before the button that applies the search - not at the end of the bar behind the actions of
+              the ticked codes. */}
+          <Checkbox
+            label={t('codes.list.showRetired')}
+            checked={showRetired}
+            onChange={(on) => {
+              setShowRetired(on)
+              if (!on && status === 'retired') setStatus('')
+            }}
+            data-testid="codes-show-retired"
+          />
           <Button variant="secondary" size="md" onClick={() => setValueFilter(valueInput)} data-testid="codes-search">
             {t('codes.list.search')}
           </Button>
-          <div className="lf-toolbar__end">
-            {!phone && tickActions}
-            <Checkbox
-              label={t('codes.list.showRetired')}
-              checked={showRetired}
-              onChange={(on) => {
-                setShowRetired(on)
-                if (!on && status === 'retired') setStatus('')
-              }}
-              data-testid="codes-show-retired"
-            />
-          </div>
+          {!phone && <div className="lf-toolbar__end">{tickActions}</div>}
         </FilterBar>
         {phone && tickActions && (
           // On a phone the actions of the ticked codes stand under the bar, not behind the "Filters"
