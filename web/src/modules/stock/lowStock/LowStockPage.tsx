@@ -250,9 +250,14 @@ function LowStockInner({ initialSelectedId = null, initialCreating = false }: { 
         lede={t('stock.low.lede')}
         primary={canPost ? <Button variant="primary" onClick={() => sel.startCreate()}>{t('stock.low.new')}</Button> : null}
       />
-      <Checkbox label={t('stock.low.filter.below')} checked={belowOnly} onChange={(v) => { sel.close(); setBelowOnly(v) }} data-testid="low-below-only" />
-      {cutoff != null && <p className="caption" data-testid="low-read-at">{t('stock.low.readAt', { seq: cutoff })}</p>}
-      {query.data && <p className="caption" data-testid="low-count">{t('stock.low.count', { count: rows.length })}</p>}
+      {/* On a phone the switch, the text under it and the list stand 12 px apart (T-5636). */}
+      <div className="lf-low-head">
+        <Checkbox label={t('stock.low.filter.below')} checked={belowOnly} onChange={(v) => { sel.close(); setBelowOnly(v) }} data-testid="low-below-only" />
+        <div>
+          {cutoff != null && <p className="caption" data-testid="low-read-at">{t('stock.low.readAt', { seq: cutoff })}</p>}
+          {query.data && <p className="caption" data-testid="low-count">{t('stock.low.count', { count: rows.length })}</p>}
+        </div>
+      </div>
       {query.isError && <RegisterError error={query.error} onRetry={() => void query.refetch()} />}
       <div hidden={query.isError}>
         <ListDetail

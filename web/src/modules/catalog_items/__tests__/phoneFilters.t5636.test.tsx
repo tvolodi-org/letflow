@@ -60,3 +60,25 @@ describe('T-5636 the lots on a phone: one filter stays visible', () => {
     expect(screen.getByTestId('show-retired')).toBeInTheDocument()
   })
 })
+
+describe('T-5636 the expiry day of a lot is written as the language writes a day', () => {
+  it.each([
+    ['ru', '20-11-2026'],
+    ['kk', '20-11-2026'],
+    ['en', '2026-11-20'],
+  ] as const)('%s: %s', async (locale, shown) => {
+    const lot = {
+      record_id: 'l1',
+      entity_type: 'catalog_lot',
+      field_values: { code: 'LOT-A', item_id: 'i1', expiry_date: '2026-11-20', active: true },
+      deleted: false,
+    }
+    clientMock.post.mockImplementation(async (_path: string, body: { entity_type?: string }) => ({
+      items: body.entity_type === 'catalog_lot' ? [lot] : [],
+      next_cursor: null,
+    }))
+    show(<LotsPage locale={locale} />)
+    expect(await screen.findByText(shown)).toBeInTheDocument()
+  })
+})
+
