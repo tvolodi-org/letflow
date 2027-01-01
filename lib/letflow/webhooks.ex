@@ -131,7 +131,9 @@ defmodule Letflow.Webhooks do
   # It streams 200 and 206 answers, which are counted chunk by chunk. An answer with another
   # status is held by the connection process until it is complete, so that process is watched:
   # above `@max_held_bytes` (the cap, plus room for the headers and buffers) the request is
-  # cancelled. A complete body above the cap is refused too.
+  # cancelled. A complete body above the cap is refused too. `autoretry: 0` keeps `:httpc` from
+  # retrying a 503 with `Retry-After` by itself, which drops that answer before the cap sees it;
+  # such a 503 is an ordinary failed attempt.
   @max_response_bytes 1024 * 1024
   @max_held_bytes 3 * @max_response_bytes
   @watch_interval_ms 5
@@ -591,7 +593,8 @@ defmodule Letflow.Webhooks do
         [
           {:timeout, @http_timeout_ms},
           {:connect_timeout, connect_timeout},
-          {:autoredirect, false}
+          {:autoredirect, false},
+          {:autoretry, 0}
         ] ++ tls_options,
         sync: false,
         stream: :self,
