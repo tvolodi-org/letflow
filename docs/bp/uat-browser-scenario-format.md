@@ -518,8 +518,9 @@ were converted by T-4997 (22 Dec 2026) the same way. Four rules came with them:
 - THE DATE ON THE RUSSIAN SCREEN. The working calendar writes a date as the day first
   (ДД-ММ-ГГГГ) and the field of the screen converts a pasted year-first text into that form
   (the mask of the date field), so a file types the day and the month itself and takes the year
-  of the run (`previous_month_year`). The leave form of BP-HR-52 is a date field too, so its two
-  days are written the same way; the span is five working days of February, a month without a day
+  of the run (`run_year`: the screen opens the current year, so a day of the year before would not
+  be in its list in January, T-5571). The leave form of BP-HR-52 is a date field too, so its two
+  days are written the same way, but with `previous_month_year`; the span is five working days of February, a month without a day
   of the country's calendar (the count of the leave asks the country for the year, and the pack of
   the country holds the year 2026 only).
 

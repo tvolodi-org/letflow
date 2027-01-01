@@ -201,6 +201,15 @@ describe('templating, failure line, secrets', () => {
       expect(text).not.toContain('"order_date": "${previous_month_year}')
     }
   })
+  it('dates a hiring order and a calendar day in the year of the run, also in January (T-5571)', () => {
+    for (const name of readdirSync(DIR).filter((f) => f.endsWith('.json'))) {
+      const text = readFileSync(join(DIR, name), 'utf8')
+      // An order is numbered in the year of its approval: a year of the month before is last year in January.
+      expect(text, name).not.toContain('"order_date": "${previous_month_year}')
+      // The working calendar screen opens the current year.
+      if (text.includes('menu:Рабочий календарь')) expect(text, name).not.toContain('${previous_month_year}')
+    }
+  })
   it('reads a path of an answer', () => expect(readPath({ a: { b: 'v' } }, '$.a.b')).toBe('v'))
   it('a path of a save names a list item by its key, never by its position (T-4482)', () => {
     // The reader of a save path is the reader of expect.json (jsonPath): a list item is NAMED by its

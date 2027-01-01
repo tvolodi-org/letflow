@@ -36,7 +36,7 @@
       "id": "C0",
       "actor": "hr_officer",
       "says": "Read the working calendar of the year of the run: the answer says whose calendar it is. The days of the country are the calendar of the company until the company opens the year for itself.",
-      "do": { "api": "GET", "path": "/api/v1/modules/hr/working-calendar?year=${previous_month_year}" },
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/working-calendar?year=${run_year}" },
       "expect": { "status": 200 },
       "save": { "calendar_source": "$.source" }
     },
@@ -44,7 +44,7 @@
       "id": "C1",
       "actor": "hr_officer",
       "says": "Take the year over, so the year becomes the company's own: a day of the company's own calendar can only be written into a year the company has opened (the server refuses it with calendar_year_not_taken). The step is SKIPPED when the year is the company's own already (the second take-over of a year is refused with calendar_year_taken, and the files of the block that run after this one find the year open): a skipped step is not a failure.",
-      "do": { "api": "POST", "path": "/api/v1/modules/hr/working-calendar/${previous_month_year}/take-over", "body": {} },
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/working-calendar/${run_year}/take-over", "body": {} },
       "expect": { "status": 200 },
       "skip_if": { "var": "calendar_source", "equals": "company" }
     },
@@ -75,7 +75,7 @@
       "ui": [
         {
           "fill": {
-            "Дата": "11-02-${previous_month_year}",
+            "Дата": "11-02-${run_year}",
             "Название": "UAT-HR92-${run_id}"
           }
         },
@@ -160,7 +160,7 @@
       "says": "Nothing is left behind: the day was deleted in the last step; the list of the year must still answer. The company of the block STAYS: the teardown file of the block (BP-HR-99-block-teardown-ui.json) purges it at the end of the night.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/modules/hr/working-calendar?year=${previous_month_year}"
+        "path": "/api/v1/modules/hr/working-calendar?year=${run_year}"
       },
       "expect": {
         "status": 200

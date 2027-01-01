@@ -54,6 +54,7 @@ defmodule Letflow.Modules.Hr.Orders do
   alias Letflow.Modules.Hr.DocumentSigner
   alias Letflow.Modules.Hr.OrderApproval
   alias Letflow.Modules.Hr.OrderKinds
+  alias Letflow.Modules.Hr.TenantDay
   alias Letflow.Modules.Hr.TimeOrders
   alias Letflow.Modules.Org
   alias Letflow.Modules.ReadApi
@@ -317,7 +318,7 @@ defmodule Letflow.Modules.Hr.Orders do
          {:ok, cited} <- get(prefix, id),
          :ok <- cancellable(cited),
          :ok <- not_cited_by_draft(prefix, cited["record_id"]),
-         date = Map.get(attrs, "order_date") || Date.to_iso8601(Date.utc_today()),
+         date = Map.get(attrs, "order_date") || Date.to_iso8601(TenantDay.today(prefix)),
          fv = %{
            "kind" => "cancellation",
            "series" => cited["series"],
