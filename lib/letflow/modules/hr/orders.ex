@@ -617,7 +617,7 @@ defmodule Letflow.Modules.Hr.Orders do
         |> Enum.take(@list_cap)
         |> Enum.map(&Map.put(&1.field_values, "record_id", &1.record_id))
 
-      {:ok, %{items: items, truncated: length(rows) > @list_cap}}
+      {:ok, %{items: with_numbers(prefix, items), truncated: length(rows) > @list_cap}}
     end
   end
 
@@ -651,11 +651,38 @@ defmodule Letflow.Modules.Hr.Orders do
         |> Enum.take(@list_cap)
         |> Enum.map(&Map.put(&1.field_values, "record_id", &1.record_id))
 
-      {:ok, %{items: items, truncated: length(rows) > @list_cap}}
+      {:ok, %{items: with_numbers(prefix, items), truncated: length(rows) > @list_cap}}
     end
   end
 
   def for_employee(_prefix, _id), do: {:error, :not_found}
+
+  @doc """
+  Adds the formatted `number` to every order that holds one (`register_row_id`), for the READS of
+  the screens; a draft gets no key. The number lives on the register row and not on the order
+  record (design 4.2), so `get/2` does not carry it: never write a map with this key back. One query
+  per series of the list.
+  """
+  @spec with_numbers(String.t(), [map()]) :: [map()]
+  def with_numbers(prefix, orders) when is_binary(prefix) and is_list(orders) do
+    numbers =
+      orders
+      |> Enum.filter(&is_binary(&1["register_row_id"]))
+      |> Enum.group_by(& &1["series"], & &1["register_row_id"])
+      |> Enum.reduce(%{}, fn {series, row_ids}, acc ->
+        case OrderKinds.register_type(series) do
+          {:ok, type} -> Map.merge(acc, NumberSequences.numbers_for(type, row_ids, prefix))
+          _ -> acc
+        end
+      end)
+
+    Enum.map(orders, fn order ->
+      case Map.fetch(numbers, order["register_row_id"]) do
+        {:ok, number} -> Map.put(order, "number", number)
+        :error -> order
+      end
+    end)
+  end
 
   # --- filters --------------------------------------------------------------------------------
 
