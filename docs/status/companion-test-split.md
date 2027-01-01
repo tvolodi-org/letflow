@@ -21,9 +21,14 @@ measured on (`bc245ed3e6949c3640548362b68aef4e99a2f8c2`) are
 (2027-01-01); they add one design page each (`docs/design/process-designer-slice-3c.md` and
 `docs/design/req-528-unit-master.md`) and change no test file
 (`git diff --name-only bc245ed3e origin/main -- test/ web/tests/ web/src/ apps/mobile/test/`
-prints nothing), so the file counts are the same on both revisions. Measured at
-`30f50396e12e69198d76e2d1898f875dd0941fc7`: 3230 executable test files, the families 425, 31, 5,
-30, 36, 49 and 39, the union 472 and the docs-only 299.
+prints nothing), so the file counts are the same on both revisions. The trunk moved on again
+after that: the three commits up to `be9f0a1c6` (2027-01-01) add the assets kind-change feature
+and one test file with them (3230 -> 3231 executable test files); no family count, no union and
+no docs-only count moves (the same `git grep` returns the same 425 files of the `docs` family),
+and none of the changed files names a companion path, so every per-file call and every reader
+count below is the same on that revision too. Measured at
+`be9f0a1c6`: 3231 executable test files, the families 425, 31, 5, 30, 36, 49 and 39, the union
+472 and the docs-only 299.
 
 The command that produces the counts, read-only, `git grep` over tracked files only:
 
@@ -35,7 +40,7 @@ Its full output at that revision:
 
 ```
 test inventory (git grep, tracked files only)
-roots: test/ web/tests/ web/src/ apps/mobile/test/   executable test files: 3230
+roots: test/ web/tests/ web/src/ apps/mobile/test/   executable test files: 3231
 
 family                  files        test/   web/tests/     web/src/ apps/mobile/test/
 docs                      425          352           27           33           13
@@ -57,7 +62,7 @@ one line per differing count:
 
 | Count | Inventory note (2026-11-11) | This note (2027-01-01) |
 |---|---:|---:|
-| executable test files | 2063 | 3230 |
+| executable test files | 2063 | 3231 |
 | docs | 254 | 425 |
 | docs in `test/` | 214 | 352 |
 | docs in `web/tests/` | 22 | 27 |
@@ -473,7 +478,8 @@ than a guard that never existed).
 
 **flutter test (`apps/mobile/test/`).** The 13 files of the `docs` family in this runner name no
 companion path (9 of them name the Dart variable `_docs`, a URL prefix, and 4 cite a guide page
-in a comment), so no mobile test is tagged and the runner needs no exclusion today. The mechanism, for the first mobile test that
+in a comment), so no mobile test is tagged and the runner needs no exclusion today. The
+mechanism, for the first mobile test that
 does read a companion path: the `companion` tag is declared in `apps/mobile/dart_test.yaml`
 (planned, not yet on main; the file does not exist in the tree) with its skip reason, and the
 test applies the tag itself, because a Dart test config cannot read an environment variable: the
