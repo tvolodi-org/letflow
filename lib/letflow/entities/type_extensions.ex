@@ -65,6 +65,9 @@ defmodule Letflow.Entities.TypeExtensions do
   @spec_keys ~w(type required default enum_values min max non_negative)
   @spec_types ~w(string integer boolean date datetime enum)
 
+  # REQ-550 slice I3 (decision 0067 D2): the prefix every tenant `x_` key carries.
+  @extension_prefix "x_"
+
   @type actor :: %{
           required(:user_id) => String.t() | nil,
           optional(:trace_id) => String.t() | nil,
@@ -81,6 +84,71 @@ defmodule Letflow.Entities.TypeExtensions do
   """
   @spec max_spec_bytes() :: pos_integer()
   def max_spec_bytes, do: @max_spec_bytes
+
+  @doc """
+  The `x_` keys of a document, in the order the map holds them. A key of the tenant layer is one
+  that starts with the layer's prefix; nothing else is (REQ-550 slice I3, decision 0067 D2).
+  """
+  @spec extension_keys(map()) :: [String.t()]
+  def extension_keys(document) when is_map(document) do
+    document |> Map.keys() |> Enum.filter(&String.starts_with?(&1, @extension_prefix))
+  end
+
+  @doc """
+  The document without its `x_` keys: the module's own part. The module definition refuses unknown
+  keys, so the tenant part is never validated with it (REQ-550 slice I3, design section 5.1).
+  """
+  @spec drop_extension_values(map()) :: map()
+  def drop_extension_values(document) when is_map(document),
+    do: Map.drop(document, extension_keys(document))
+
+  @doc """
+  The `x_` keys of a document with their values: the tenant's part. A module write carries these
+  values through untouched (REQ-550 slice I3, design section 5.1).
+  """
+  @spec extension_values(map()) :: map()
+  def extension_values(document) when is_map(document),
+    do: Map.take(document, extension_keys(document))
+
+  @doc """
+  The defaults of the ACTIVE extension rows of `entity_type`, as a map of name to default value.
+  A row without a default contributes nothing; a retired row contributes nothing.
+
+  This is the reader of the layer's own rows for the module write path (REQ-550 slice I3, design
+  section 5.1 rule 2): a module create applies the defaults of the active fields, and applies
+  nothing else. The values are NOT validated here: a tenant that tightens a field can never stop
+  a posting (design section 5.1 rule 3).
+  """
+  @spec active_defaults(String.t(), schema_prefix :: String.t()) :: map()
+  def active_defaults(entity_type, prefix)
+      when is_binary(entity_type) and is_binary(prefix) do
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix) do
+      rows =
+        Repo.all(
+          from(e in EntityTypeExtension,
+            where:
+              e.tenant_id == ^tenant_id and e.entity_type == ^entity_type and e.status == "active",
+            select: {e.name, e.spec}
+          ),
+          prefix: prefix
+        )
+
+      rows
+      |> Enum.flat_map(fn
+        {name, spec} when is_map(spec) ->
+          case Map.get(spec, "default") do
+            nil -> []
+            default -> [{name, default}]
+          end
+
+        _other ->
+          []
+      end)
+      |> Map.new()
+    else
+      {:error, _reason} -> %{}
+    end
+  end
 
   @doc """
   Creates an extension of `attrs["entity_type"]` named `attrs["name"]` with `attrs["spec"]` and
@@ -317,7 +385,18 @@ defmodule Letflow.Entities.TypeExtensions do
       Enum.all?(~w(min max), fn key ->
         not Map.has_key?(spec, key) or is_number(spec[key])
       end) and
-      (spec["required"] != true or not is_nil(spec["default"]))
+      (spec["required"] != true or not is_nil(spec["default"])) and
+      spec_bounds_ordered?(spec)
+  end
+
+  # REQ-550 slice I3 (the review note on `docs/status/after-merge-review-t5649.md`): a spec whose
+  # own bounds contradict each other (`min` 10 with `max` 1) can never be satisfied by any value,
+  # so it is refused at the door rather than at the first write.
+  defp spec_bounds_ordered?(spec) do
+    min = Map.get(spec, "min")
+    max = Map.get(spec, "max")
+
+    not (is_number(min) and is_number(max) and min > max)
   end
 
   defp spec_enum_ok?(spec, "enum") do
@@ -336,10 +415,28 @@ defmodule Letflow.Entities.TypeExtensions do
     |> Enum.all?(&storable_string?/1)
   end
 
+  # REQ-550 slice I3: the default must satisfy the spec's OWN bounds and enum, not only its type.
+  # A default that the field's own bounds refuse would make every write of the field fail the
+  # moment the default is applied (the review note of `after-merge-review-t5649.md`).
   defp spec_default_ok?(%{"default" => default} = spec, type) when not is_nil(default),
-    do: default_matches?(type, default, spec)
+    do: default_matches?(type, default, spec) and default_within_bounds?(default, spec)
 
   defp spec_default_ok?(_spec, _type), do: true
+
+  # The bounds of a numeric field; a string field carries no numeric bound in this layer.
+  defp default_within_bounds?(default, spec) when is_number(default) do
+    within?(default, Map.get(spec, "min"), :min) and within?(default, Map.get(spec, "max"), :max) and
+      non_negative_ok?(default, spec)
+  end
+
+  defp default_within_bounds?(_default, _spec), do: true
+
+  defp within?(value, bound, :min) when is_number(bound), do: value >= bound
+  defp within?(value, bound, :max) when is_number(bound), do: value <= bound
+  defp within?(_value, _bound, _edge), do: true
+
+  defp non_negative_ok?(value, spec),
+    do: Map.get(spec, "non_negative") != true or value >= 0
 
   defp default_matches?("string", value, _spec), do: is_binary(value)
   defp default_matches?("integer", value, _spec), do: is_integer(value)

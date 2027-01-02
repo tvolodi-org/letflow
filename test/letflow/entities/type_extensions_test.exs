@@ -205,6 +205,40 @@ defmodule Letflow.Entities.TypeExtensionsTest do
     end
   end
 
+  describe "S3 the default satisfies the spec's own bounds (REQ-550 slice I3)" do
+    test "S3a a default outside the bounds of its own spec is refused with no row", ctx do
+      before = audits(ctx)
+
+      bad = [
+        %{"type" => "integer", "min" => 10, "max" => 1, "default" => 0},
+        %{"type" => "integer", "min" => 10, "default" => 0},
+        %{"type" => "integer", "max" => 5, "default" => 6},
+        %{"type" => "integer", "non_negative" => true, "default" => -1},
+        %{"type" => "integer", "min" => 1, "max" => 5, "default" => 9}
+      ]
+
+      for spec <- bad do
+        assert {:error, :invalid_extension_spec} = create(ctx, "x_bounds", spec), inspect(spec)
+      end
+
+      assert rows(ctx) == []
+      assert audits(ctx) == before
+    end
+
+    test "S3b a default that satisfies its own bounds and enum is accepted", ctx do
+      specs = [
+        %{"type" => "integer", "min" => 1, "max" => 5, "default" => 3},
+        %{"type" => "integer", "min" => 1, "max" => 5},
+        %{"type" => "integer", "non_negative" => true, "default" => 0},
+        %{"type" => "enum", "enum_values" => ["a", "b"], "default" => "b"}
+      ]
+
+      for {spec, i} <- Enum.with_index(specs) do
+        assert {:ok, %{spec: ^spec}} = create(ctx, "x_ok#{i}", spec)
+      end
+    end
+  end
+
   describe "Z zero byte (F-609-1)" do
     test "Z1 a zero byte or invalid UTF-8 in a spec string is refused with no row", ctx do
       before = audits(ctx)

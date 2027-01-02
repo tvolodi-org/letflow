@@ -189,7 +189,7 @@ defmodule Letflow.Entities.Records do
   """
 
   import Ecto.Query, only: [where: 3, select: 3]
-  import Letflow.Entities.ManagedTypes, only: [is_authority: 1]
+  import Letflow.Entities.ManagedTypes, only: [is_authority: 1, owner?: 1]
 
   alias Ecto.Multi
   alias Letflow.Entities.Definition.Validator.Violation
@@ -207,6 +207,7 @@ defmodule Letflow.Entities.Records do
   alias Letflow.Entities.ScopeDeclaration
   alias Letflow.Entities.ScopedWrites
   alias Letflow.Entities.StepSource
+  alias Letflow.Entities.TypeExtensions
   alias Letflow.Entities.WriteHook
   alias Letflow.Entities.WriteHookAudit
   alias Letflow.EventStore
@@ -241,7 +242,8 @@ defmodule Letflow.Entities.Records do
            entity_type: String.t(),
            record_id: Ecto.UUID.t() | :not_compared,
            field_values: map() | :not_compared,
-           drop_keys: [String.t()]
+           drop_keys: [String.t()],
+           drop_extension_values: boolean()
          }
 
   @typedoc """
@@ -473,6 +475,11 @@ defmodule Letflow.Entities.Records do
          {:ok, scope_ctx} <- resolve_scope(attrs, entity_type, prefix) do
       # Validation, scope and the command run on the document as written: the payload for an unbound
       # type, the payload plus the hook's output for a bound one (REQ-607, decision 0065 D8 E-3).
+      # REQ-550 slice I3: a module write never carries the tenant's `x_` values in the document it
+      # supplies (design section 5.1): they are taken from the stored record inside the
+      # transaction, or from the layer's defaults for a create.
+      field_values = drop_extension_values(field_values, authority)
+
       finish = fn values, hook_ctx ->
         with {:ok, values} <-
                validate_field_values(definition, values, size_profile(authority), nil),
@@ -615,7 +622,12 @@ defmodule Letflow.Entities.Records do
          {:ok, definition} <- fetch_active_definition(entity_type, prefix),
          :ok <- check_write_authority(definition, entity_type, authority),
          {:ok, normalised} <-
-           normalise_for_upsert(definition, entity_type, prefix, field_values) do
+           normalise_for_upsert(
+             definition,
+             entity_type,
+             prefix,
+             drop_extension_values(field_values, authority)
+           ) do
       # `external_ref` is parsed above and travels separately; `idempotency_match` and
       # `legacy_original` are create-only internals that the upsert never forwards.
       command_attrs = Map.drop(attrs, [:external_ref, :idempotency_match, :legacy_original])
@@ -746,7 +758,12 @@ defmodule Letflow.Entities.Records do
   end
 
   defp upsert_existing(run, %Latest{} = existing) do
-    if run.normalised != nil and json_equal?(existing.field_values, run.normalised) do
+    # REQ-550 slice I3 (design section 5.2): the `:unchanged` comparison of a module upsert drops
+    # the `x_` keys from both sides, so a re-import of an unchanged row that holds tenant values
+    # writes no event, no version and no audit entry.
+    stored = stored_document(existing, run.authority)
+
+    if run.normalised != nil and json_equal?(stored, run.normalised) do
       {:ok, %{record: existing, outcome: :unchanged, is_duplicate: false}}
     else
       update_attrs =
@@ -865,9 +882,14 @@ defmodule Letflow.Entities.Records do
          {:ok, existing_record} <- fetch_existing_record(record_id, entity_type, prefix),
          :ok <- scope_old_value(scope_ctx, existing_record),
          :ok <- ensure_not_deleted(existing_record, record_id),
-         preserve = preserve_keys(attrs),
+         preserve = preserve_keys(attrs, authority),
+         field_values = drop_extension_values(field_values, authority),
          merged = merge_preserved(field_values, existing_record, preserve) do
       # See `do_create_record/6`: the same pipeline from validation on, once per hook attempt.
+      # REQ-550 slice I3: the module's own cap is measured without the `x_` portion, on the new
+      # document and on the stored one (design section 5.1 rule 4).
+      stored = stored_document(existing_record, authority)
+
       finish = fn values, hook_ctx ->
         with {:ok, values} <-
                validate_merged(
@@ -875,7 +897,7 @@ defmodule Letflow.Entities.Records do
                  values,
                  preserve,
                  size_profile(authority),
-                 existing_record
+                 stored
                ),
              :ok <- scope_new_value(scope_ctx, values),
              :ok <- scope_new_references(scope_ctx, definition, values, prefix) do
@@ -964,7 +986,9 @@ defmodule Letflow.Entities.Records do
             kind: :delete,
             entity_type: entity_type,
             record_id: record_id,
-            field_values: existing_record.field_values,
+            # REQ-550 slice I3: the module's part of the deleted document; the `x_` values are
+            # taken from the locked row inside the transaction (design section 5.1 rule 5).
+            field_values: drop_extension_values(existing_record.field_values, authority),
             definition: definition,
             existing_record: existing_record,
             expected_last_event_global_seq: expected,
@@ -1042,9 +1066,14 @@ defmodule Letflow.Entities.Records do
          {:ok, definition} <- fetch_active_definition(line.entity_type, prefix),
          :ok <- check_write_authority(definition, line.entity_type, authority),
          {:ok, field_values} <-
-           validate_field_values(definition, line.field_values, :standard, nil),
+           validate_field_values(
+             definition,
+             drop_extension_values(line.field_values, authority),
+             :standard,
+             nil
+           ),
          {:ok, instance_id} <- fetch_step_instance_id(line.entity_type, prefix) do
-      ctx = step_ctx(line, definition, field_values, prefix)
+      ctx = step_ctx(line, definition, field_values, prefix, authority)
 
       event_attrs =
         ctx
@@ -1059,7 +1088,8 @@ defmodule Letflow.Entities.Records do
       with {:ok, multi} <-
              EventStore.append_multi(Multi.new(), event_attrs,
                prefix: prefix,
-               step_namespace: namespace
+               step_namespace: namespace,
+               payload_completion: payload_completion(ctx)
              ) do
         {:ok, step_tail(multi, namespace, ctx, line, authority, event_attrs.actor_id)}
       end
@@ -1068,7 +1098,7 @@ defmodule Letflow.Entities.Records do
 
   # REQ-541: the number binding is read once, before the transaction; an unbound type builds the
   # same Multi as before. An update (G2) never allocates a number: the record keeps its own.
-  defp step_ctx(%{kind: :create} = line, definition, field_values, prefix) do
+  defp step_ctx(%{kind: :create} = line, definition, field_values, prefix, authority) do
     %{
       kind: :create,
       entity_type: line.entity_type,
@@ -1079,13 +1109,14 @@ defmodule Letflow.Entities.Records do
       expected_last_event_global_seq: nil,
       idempotency_match: :request,
       prefix: prefix,
+      authority: authority,
       # GH #2659: engine step writes never carry an external ref (NULL/NULL columns).
       external_ref: nil,
       number_binding: NumberSequences.fetch_binding(line.entity_type, prefix)
     }
   end
 
-  defp step_ctx(%{kind: :update} = line, definition, field_values, prefix) do
+  defp step_ctx(%{kind: :update} = line, definition, field_values, prefix, authority) do
     %{
       kind: :update,
       entity_type: line.entity_type,
@@ -1095,7 +1126,8 @@ defmodule Letflow.Entities.Records do
       existing_record: nil,
       expected_last_event_global_seq: line.expected_last_event_global_seq,
       idempotency_match: :request,
-      prefix: prefix
+      prefix: prefix,
+      authority: authority
     }
   end
 
@@ -1107,10 +1139,10 @@ defmodule Letflow.Entities.Records do
     |> maybe_allocate_line_number(line.line_key, ctx.number_binding, line.entity_type, ctx)
     |> maybe_enqueue_trigger(namespace, ctx, actor_id)
     |> run_line_step(namespace, :upsert_record_latest, fn repo, changes ->
-      LiveProjection.upsert_record_latest(repo, changes, projection_ctx(ctx))
+      LiveProjection.upsert_record_latest(repo, changes, projection_ctx(ctx, changes))
     end)
     |> run_line_step(namespace, :dual_write_promoted_columns, fn repo, changes ->
-      LiveProjection.dual_write_promoted_columns(repo, changes, projection_ctx(ctx))
+      LiveProjection.dual_write_promoted_columns(repo, changes, projection_ctx(ctx, changes))
     end)
   end
 
@@ -1128,10 +1160,10 @@ defmodule Letflow.Entities.Records do
     end)
     |> maybe_enqueue_trigger(namespace, ctx, actor_id)
     |> run_line_step(namespace, :upsert_record_latest, fn repo, changes ->
-      LiveProjection.upsert_record_latest(repo, changes, projection_ctx(ctx))
+      LiveProjection.upsert_record_latest(repo, changes, projection_ctx(ctx, changes))
     end)
     |> run_line_step(namespace, :dual_write_promoted_columns, fn repo, changes ->
-      LiveProjection.dual_write_promoted_columns(repo, changes, projection_ctx(ctx))
+      LiveProjection.dual_write_promoted_columns(repo, changes, projection_ctx(ctx, changes))
     end)
   end
 
@@ -1348,8 +1380,26 @@ defmodule Letflow.Entities.Records do
 
   # GH #2812: `attrs.preserve_keys` (internal, set by the router only) names the restricted keys the
   # actor cannot see. Absent or empty = today's whole-document replace.
-  defp preserve_keys(%{preserve_keys: %MapSet{} = keys}), do: keys
-  defp preserve_keys(_attrs), do: MapSet.new()
+  # REQ-550 slice I3: a module write takes no `x_` name from `preserve_keys` (design section 5.1):
+  # the tenant's values are not the module's to preserve.
+  defp preserve_keys(%{preserve_keys: %MapSet{} = keys}, authority),
+    do: if(owner?(authority), do: MapSet.reject(keys, &extension_key?/1), else: keys)
+
+  defp preserve_keys(_attrs, _authority), do: MapSet.new()
+
+  # REQ-550 slice I3 (decision 0067 D2, design section 5.1): the rules of the tenant layer apply
+  # to a MODULE write. A module never sets, changes or clears a tenant value: the document it
+  # supplies loses every `x_` key, and the values come from the stored record inside the
+  # transaction instead.
+  defp extension_key?(key), do: is_binary(key) and String.starts_with?(key, "x_")
+
+  defp drop_extension_values(document, authority),
+    do: if(owner?(authority), do: TypeExtensions.drop_extension_values(document), else: document)
+
+  # The stored document the size cap is measured against: without the `x_` portion for a module
+  # write (design section 5.1 rule 4).
+  defp stored_document(%Latest{field_values: stored}, authority),
+    do: drop_extension_values(stored, authority)
 
   # The stored value of a preserved key wins over anything in the body and is carried verbatim; a
   # preserved key that is not stored stays absent.
@@ -1374,8 +1424,8 @@ defmodule Letflow.Entities.Records do
 
   # A violation that names a preserved key (or no key at all, e.g. a document-level `required`)
   # could leak a restricted name: it becomes `:preserved_value_invalid` (the router's constant 403).
-  defp validate_merged(definition, merged, preserve, profile, existing_record) do
-    case validate_field_values(definition, merged, profile, existing_record.field_values) do
+  defp validate_merged(definition, merged, preserve, profile, stored) do
+    case validate_field_values(definition, merged, profile, stored) do
       {:error, {:record_payload_invalid, violations}} = error ->
         if MapSet.size(preserve) > 0 and Enum.any?(violations, &touches_preserved?(&1, preserve)),
           do: {:error, :preserved_value_invalid},
@@ -1434,7 +1484,8 @@ defmodule Letflow.Entities.Records do
 
   defp append_command(ctx, event_attrs, fingerprint, prefix) do
     case EventStore.append_multi(WriteHook.prelude(Multi.new(), ctx[:hook]), event_attrs,
-           prefix: prefix
+           prefix: prefix,
+           payload_completion: payload_completion(ctx)
          ) do
       {:ok, multi} ->
         multi
@@ -1459,16 +1510,69 @@ defmodule Letflow.Entities.Records do
         # (decision 0061 items 5, 5a, 6), before the record write so a failure there rolls it back.
         |> WriteHookAudit.audit_step(ctx)
         |> Multi.run(:upsert_record_latest, fn repo, changes ->
-          LiveProjection.upsert_record_latest(repo, changes, projection_ctx(ctx))
+          LiveProjection.upsert_record_latest(repo, changes, projection_ctx(ctx, changes))
         end)
         |> Multi.run(:dual_write_promoted_columns, fn repo, changes ->
-          LiveProjection.dual_write_promoted_columns(repo, changes, projection_ctx(ctx))
+          LiveProjection.dual_write_promoted_columns(repo, changes, projection_ctx(ctx, changes))
         end)
         |> transact(ctx)
         |> interpret_result(fingerprint, prefix)
 
       {:error, _reason} = error ->
         error
+    end
+  end
+
+  # REQ-550 slice I3 (design section 5.1): the completion step of a MODULE write. It runs inside
+  # the transaction, after the type's sequence lock and the idempotency claim and before the event
+  # is inserted, so the document that is stored everywhere is the one the LOCKED row holds: a
+  # values write committed between the module's read and its write survives.
+  #
+  #   * create: the defaults of the type's active extension rows, and nothing else;
+  #   * update: the `x_` keys of the locked row;
+  #   * delete: the `x_` keys of the locked row.
+  #
+  # A tenant write has no completion: its document is final before the transaction.
+  defp payload_completion(%{authority: authority} = ctx) do
+    if owner?(authority) do
+      fn repo, _changes -> complete_module_document(repo, ctx) end
+    end
+  end
+
+  defp complete_module_document(repo, ctx) do
+    case ctx.kind do
+      :create ->
+        defaults = TypeExtensions.active_defaults(ctx.entity_type, ctx.prefix)
+        values = Map.merge(ctx.field_values, defaults)
+        {:ok, %{payload: completed_payload(ctx, values), values: values}}
+
+      _kind ->
+        case Latest.get_for_update(repo, ctx.record_id, ctx.entity_type, ctx.prefix) do
+          %Latest{field_values: stored} ->
+            values = Map.merge(ctx.field_values, TypeExtensions.extension_values(stored))
+            {:ok, %{payload: completed_payload(ctx, values), values: values}}
+
+          nil ->
+            # The row is gone: the concurrent-rebuild conflict of `check_record_version`.
+            {:error, :record_version_conflict}
+        end
+    end
+  end
+
+  # The payload the completed document is stored with. A delete event carries no `field_values`
+  # (the event schema forbids it), so its payload is the envelope alone.
+  defp completed_payload(%{kind: :delete} = ctx, _values),
+    do: Jason.encode!(base_payload(ctx))
+
+  defp completed_payload(ctx, values),
+    do: ctx |> base_payload() |> Map.put("field_values", values) |> Jason.encode!()
+
+  # The values the caller's own later steps write: the completed ones when the completion step
+  # ran, the validated ones otherwise.
+  defp completed_values(changes, ctx) do
+    case Map.get(changes, :complete_payload) do
+      %{values: values} -> values
+      _other -> ctx.field_values
     end
   end
 
@@ -1735,8 +1839,12 @@ defmodule Letflow.Entities.Records do
 
   # Decision 0055 D3: the live projection lives in `LiveProjection`, shared with the module-upgrade
   # writer, which has no definition and passes the row's own version; here it is the definition's.
-  defp projection_ctx(ctx),
-    do: Map.put(ctx, :entity_def_version, ctx.definition.logical_shape_version)
+  # REQ-550 slice I3: the values written are the COMPLETED ones when the completion step ran.
+  defp projection_ctx(ctx, changes),
+    do:
+      ctx
+      |> Map.put(:entity_def_version, ctx.definition.logical_shape_version)
+      |> Map.put(:field_values, completed_values(changes, ctx))
 
   @spec interpret_result(tx_result :: term(), request_fingerprint(), prefix :: String.t()) ::
           {:ok, command_result()} | command_error()
@@ -1828,7 +1936,11 @@ defmodule Letflow.Entities.Records do
       entity_type: ctx.entity_type,
       record_id: if(kind == :create, do: :not_compared, else: ctx.record_id),
       field_values: fingerprint_field_values(ctx),
-      drop_keys: derived_keys(ctx)
+      drop_keys: derived_keys(ctx),
+      # REQ-550 slice I3 (design section 5.2): a module write takes no part in the tenant's `x_`
+      # values, so the replay match drops them from BOTH sides: a tenant edit between a module
+      # write and its retry still returns the original.
+      drop_extension_values: owner?(Map.get(ctx, :authority))
     }
   end
 
@@ -1890,7 +2002,13 @@ defmodule Letflow.Entities.Records do
     with {:ok, entity_type} <- Map.fetch(payload, "entity_type"),
          true <- entity_type == fingerprint.entity_type,
          true <- same_record_id?(payload, fingerprint.record_id),
-         true <- same_field_values?(payload, fingerprint.field_values, fingerprint.drop_keys) do
+         true <-
+           same_field_values?(
+             payload,
+             fingerprint.field_values,
+             fingerprint.drop_keys,
+             fingerprint.drop_extension_values
+           ) do
       true
     else
       _ -> false
@@ -1908,13 +2026,25 @@ defmodule Letflow.Entities.Records do
     end
   end
 
-  defp same_field_values?(_payload, :not_compared, _drop_keys), do: true
+  defp same_field_values?(_payload, :not_compared, _drop_keys, _drop_extension?), do: true
 
-  defp same_field_values?(payload, field_values, drop_keys) do
+  defp same_field_values?(payload, field_values, drop_keys, drop_extension?) do
     case Map.fetch(payload, "field_values") do
-      {:ok, stored} when is_map(stored) -> json_equal?(Map.drop(stored, drop_keys), field_values)
-      {:ok, stored} -> json_equal?(stored, field_values)
-      :error -> false
+      {:ok, stored} when is_map(stored) ->
+        stored = Map.drop(stored, drop_keys)
+
+        stored =
+          if drop_extension?,
+            do: TypeExtensions.drop_extension_values(stored),
+            else: stored
+
+        json_equal?(stored, field_values)
+
+      {:ok, stored} ->
+        json_equal?(stored, field_values)
+
+      :error ->
+        false
     end
   end
 

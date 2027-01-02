@@ -359,7 +359,11 @@ defmodule Letflow.EventStore do
   @spec append_multi(
           multi :: Ecto.Multi.t(),
           attrs :: append_attrs(),
-          opts :: [prefix: String.t(), step_namespace: step_namespace()]
+          opts :: [
+            prefix: String.t(),
+            step_namespace: step_namespace(),
+            payload_completion: (Ecto.Repo.t(), map() -> {:ok, map()} | {:error, term()})
+          ]
         ) ::
           {:ok, Ecto.Multi.t()} | append_error() | {:error, :invalid_step_namespace}
   def append_multi(%Multi{} = multi, attrs, opts) when is_map(attrs) and is_list(opts) do
@@ -392,7 +396,20 @@ defmodule Letflow.EventStore do
         created_at: DateTime.utc_now() |> DateTime.truncate(:microsecond)
       }
 
-      {:ok, build_multi_composable(multi, ctx, namespace)}
+      {:ok, build_multi_composable(multi, ctx, namespace, fetch_payload_completion(opts))}
+    end
+  end
+
+  # The optional payload-completion step (REQ-550 slice I3, decision 0067 D2): a function that
+  # completes the document INSIDE the transaction, after the type's sequence lock and the
+  # idempotency claim and before the event is inserted. It returns `%{payload: binary, values:
+  # term}`: the JSON payload the event is stored with, and the values the caller's own later
+  # steps write (the completed document). Absent, the Multi is exactly the one it was.
+  defp fetch_payload_completion(opts) do
+    case Keyword.get(opts, :payload_completion) do
+      fun when is_function(fun, 2) -> fun
+      nil -> nil
+      _other -> raise ArgumentError, "payload_completion must be a function of arity 2"
     end
   end
 
@@ -614,7 +631,7 @@ defmodule Letflow.EventStore do
   defp build_multi(ctx, bound_lock_wait_ms) do
     Multi.new()
     |> maybe_bound_lock_wait(bound_lock_wait_ms)
-    |> build_multi_composable(Map.put(ctx, :guard_lock, true), nil)
+    |> build_multi_composable(Map.put(ctx, :guard_lock, true), nil, nil)
   end
 
   defp lock_timeout_option!(opts) do
@@ -666,7 +683,7 @@ defmodule Letflow.EventStore do
   # GH #2587: `namespace` nil keeps today's step names; `{:line, i}` names each step
   # `{:line, i, step}` and hands it the namespace-local view of `changes` (run_step/4), so
   # the step functions below keep their fixed-key heads unchanged.
-  defp build_multi_composable(multi, ctx, namespace) do
+  defp build_multi_composable(multi, ctx, namespace, completion) do
     multi
     |> run_step(namespace, :active_instance_guard, fn repo, changes ->
       active_instance_guard(repo, changes, ctx)
@@ -677,10 +694,25 @@ defmodule Letflow.EventStore do
     |> run_step(namespace, :idempotency, fn repo, changes ->
       claim_idempotency(repo, changes, ctx)
     end)
+    |> maybe_complete_payload(ctx, namespace, completion)
     |> run_step(namespace, :insert_event, fn repo, changes -> insert_event(repo, changes, ctx) end)
-    |> maybe_store_oversized_payload(ctx, namespace)
+    |> maybe_store_oversized_payload(ctx, namespace, completion)
     |> run_step(namespace, :update_projection, fn repo, changes ->
       update_projection(repo, changes, ctx)
+    end)
+  end
+
+  # The completion step (REQ-550 slice I3): it runs after the idempotency claim and before the
+  # event is inserted, so the completed document is the one stored everywhere (the event, the
+  # oversized-payload store, the latest row, the promoted columns and the trigger outbox).
+  defp maybe_complete_payload(multi, _ctx, _namespace, nil), do: multi
+
+  defp maybe_complete_payload(multi, _ctx, namespace, completion) do
+    run_step(multi, namespace, :complete_payload, fn repo, changes ->
+      case completion.(repo, changes) do
+        {:ok, %{} = completed} -> {:ok, completed}
+        {:error, reason} -> {:error, reason}
+      end
     end)
   end
 
@@ -703,14 +735,20 @@ defmodule Letflow.EventStore do
     for {{:line, ^i, step}, value} <- changes, into: %{}, do: {step, value}
   end
 
-  defp maybe_store_oversized_payload(multi, %{payload_bytes: payload_bytes} = ctx, namespace)
-       when payload_bytes > @payload_inline_max_bytes do
-    run_step(multi, namespace, :store_oversized_payload, fn repo, changes ->
-      store_oversized_payload(repo, changes, ctx)
-    end)
+  defp maybe_store_oversized_payload(
+         multi,
+         %{payload_bytes: payload_bytes} = ctx,
+         namespace,
+         completion
+       ) do
+    if completion != nil or payload_bytes > @payload_inline_max_bytes do
+      run_step(multi, namespace, :store_oversized_payload, fn repo, changes ->
+        store_oversized_payload(repo, changes, ctx)
+      end)
+    else
+      multi
+    end
   end
-
-  defp maybe_store_oversized_payload(multi, _ctx, _namespace), do: multi
 
   # REQ-140 §3.5 -- the platform-scoped Multi. M1 (active_instance_guard) and
   # M6 (update_projection) are omitted -- not stubbed, not made conditional,
@@ -728,7 +766,7 @@ defmodule Letflow.EventStore do
     |> Multi.run(:assign_sequence, fn repo, changes -> assign_sequence(repo, changes, ctx) end)
     |> Multi.run(:idempotency, fn repo, changes -> claim_idempotency(repo, changes, ctx) end)
     |> Multi.run(:insert_event, fn repo, changes -> insert_event(repo, changes, ctx) end)
-    |> maybe_store_oversized_payload(ctx, nil)
+    |> maybe_store_oversized_payload(ctx, nil, nil)
   end
 
   # M1 -- active-instance guard (invariant 10, ES-01). Update-only per REVIEWER's Step 2d OQ-5
@@ -910,7 +948,7 @@ defmodule Letflow.EventStore do
   # this function no longer stamps it into attrs below. See build_multi/1 and
   # append/2 for why ctx itself still carries the key (left as harmless dead
   # data, design decision, not restructured).
-  defp insert_event(repo, %{assign_sequence: assigned_sequence_number}, %{
+  defp insert_event(repo, %{assign_sequence: assigned_sequence_number} = changes, %{
          event_id: event_id,
          created_at: created_at,
          instance_id: instance_id,
@@ -923,6 +961,8 @@ defmodule Letflow.EventStore do
          payload_bytes: payload_bytes,
          decoded_payload: decoded_payload
        }) do
+    {payload_bytes, decoded_payload} = event_payload(changes, payload_bytes, decoded_payload)
+
     payload_field =
       if payload_bytes <= @payload_inline_max_bytes do
         decoded_payload
@@ -947,25 +987,42 @@ defmodule Letflow.EventStore do
     |> repo.insert(prefix: schema_name)
   end
 
+  # The payload the event is stored with: the completed one when the completion step ran, else the
+  # one the caller supplied (REQ-550 slice I3).
+  defp event_payload(changes, payload_bytes, decoded_payload) do
+    case Map.get(changes, :complete_payload) do
+      %{payload: payload} when is_binary(payload) -> {byte_size(payload), Jason.decode!(payload)}
+      _other -> {payload_bytes, decoded_payload}
+    end
+  end
+
   # M5 -- store the oversized payload (invariant 7, design doc §6.2.5). Only
   # included in the Multi pipeline at all when payload_bytes > 4096 (see
   # maybe_store_oversized_payload/3 above). Must run after M4: the composite
   # FK requires the events row to exist first.
-  defp store_oversized_payload(repo, %{insert_event: %Event{} = event}, %{
+  defp store_oversized_payload(repo, %{insert_event: %Event{} = event} = changes, %{
          payload_bytes: payload_bytes,
          decoded_payload: decoded_payload,
          schema_name: schema_name
        }) do
-    attrs = %{
-      event_id: event.event_id,
-      event_created_at: event.created_at,
-      payload: decoded_payload,
-      byte_size: payload_bytes
-    }
+    {payload_bytes, decoded_payload} = event_payload(changes, payload_bytes, decoded_payload)
 
-    %Letflow.EventStore.StoredPayload{}
-    |> Letflow.EventStore.StoredPayload.insert_changeset(attrs)
-    |> repo.insert(prefix: schema_name)
+    if payload_bytes <= @payload_inline_max_bytes do
+      # The completed payload is small (the caller's own was large): nothing is stored, and the
+      # event carries the payload inline (REQ-550 slice I3).
+      {:ok, :payload_inline}
+    else
+      attrs = %{
+        event_id: event.event_id,
+        event_created_at: event.created_at,
+        payload: decoded_payload,
+        byte_size: payload_bytes
+      }
+
+      %Letflow.EventStore.StoredPayload{}
+      |> Letflow.EventStore.StoredPayload.insert_changeset(attrs)
+      |> repo.insert(prefix: schema_name)
+    end
   end
 
   # M6 -- instance_projections update (invariant 6, DB-03, design doc
