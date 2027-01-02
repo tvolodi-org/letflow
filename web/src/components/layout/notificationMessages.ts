@@ -1,5 +1,6 @@
 /** notificationMessages — strings of the notification bell (T-1561; en, ru, kk). One text per known kind. */
 import type { UiLocale } from '@/i18n/uiLocaleStore'
+import { MODULE_NOTIFICATION_LINKS } from '@/modules/registry'
 
 export interface NotificationCatalog {
   bell: string
@@ -93,16 +94,15 @@ export const notificationMessages: Record<UiLocale, NotificationCatalog> = {
   },
 }
 
-/** Link of a row, built from `kind` + `ref_id`; `null` for an unknown kind (a generic row has no link). */
+/** Link of a row, built from `kind` + `ref_id`; `null` for an unknown kind (a generic row has no link).
+ *  The kinds of the core open the core's own screens; a kind of a module opens the route the module
+ *  declares for it (`MODULE_NOTIFICATION_LINKS`), so this file names no module. */
 export function notificationLink(kind: string, refId: string | null): string | null {
   if (!refId) return null
   const id = encodeURIComponent(refId)
   if (kind === 'task_assigned') return `/tasks?task=${id}`
   if (kind === 'count_assigned') return `/admin/stock/counts/${id}`
-  // The candidate's own assignment: the exam list of the candidate, which holds exactly the exams
-  // that are assigned to them (`GET /modules/exam/exam-sessions/available` lists no other exam).
-  if (kind === 'exam_assigned') return '/exam'
-  return null
+  return MODULE_NOTIFICATION_LINKS[kind] ?? null
 }
 
 export function notificationText(m: NotificationCatalog, kind: string): string {
