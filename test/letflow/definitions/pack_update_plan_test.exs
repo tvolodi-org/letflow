@@ -34,4 +34,24 @@ defmodule Letflow.Definitions.PackUpdatePlanTest do
     assert Definitions.blocking_conflict?(entry)
     refute Definitions.blocking_conflict?(%{entry | resolved: true})
   end
+
+  # F-617-2: an orphaned override does not block on its own, but it does not cancel the base
+  # conflict the entry already had (it was refused with 409 `unresolved_conflict` before REQ-617).
+  test "an orphaned override does not cancel a pre-existing base conflict" do
+    orphaned = %{
+      override_id: Ecto.UUID.generate(),
+      override_version: 1,
+      made_against: "1.0.0",
+      outcome: :orphaned
+    }
+
+    entry = %{classification: :conflict, resolved: false, override: orphaned}
+    assert Definitions.blocking_conflict?(entry)
+    assert PackUpdatePlan.blocking_conflict?(entry)
+    refute Definitions.blocking_conflict?(%{entry | resolved: true})
+
+    # An orphaned override on an entry that carries no base conflict still blocks nothing.
+    clean = %{classification: :clean_update, resolved: false, override: orphaned}
+    refute Definitions.blocking_conflict?(clean)
+  end
 end

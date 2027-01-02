@@ -128,15 +128,17 @@ defmodule Letflow.Definitions.PackUpdatePlan do
   @doc """
   True when a plan entry blocks apply until it is resolved: a base `:conflict`, or an active
   override whose outcome is `:override_conflict` (REQ-617), that has no resolution yet. An entry
-  whose override is `:orphaned` never blocks. One predicate for the plan and for apply, so the two
+  whose override is `:orphaned` blocks nothing on its own, but it does not cancel a base `:conflict`
+  the entry already carried: that conflict was refused with 409 `unresolved_conflict` before
+  REQ-617 and is refused again (F-617-2). One predicate for the plan and for apply, so the two
   cannot drift.
   """
   @spec blocking_conflict?(Definitions.plan_entry()) :: boolean()
   def blocking_conflict?(entry) do
     outcome = override_outcome(Map.get(entry, :override))
 
-    (entry.classification == :conflict or outcome == :override_conflict) and not entry.resolved and
-      outcome != :orphaned
+    not entry.resolved and
+      (entry.classification == :conflict or outcome == :override_conflict)
   end
 
   defp override_outcome(nil), do: nil
