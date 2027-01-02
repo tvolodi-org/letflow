@@ -26,6 +26,14 @@ defmodule Letflow.UserPreferences do
   `notifications.email` is `"on"` (default when absent) or `"off"` (T-1571): the user's opt-out of the
   e-mail copy of the notification bell, which the tenant switch `notifications.email_copy` enables.
 
+  ## The two answers of `GET /me/preferences` (T-5759)
+
+  `effective/3` answers the value that applies to the caller: the stored layout when valid, else the
+  tenant default, else `"row"`; and the e-mail copy of the bell, `"on"` unless the user stored
+  `"off"`. `tenant_defaults/1` answers what the company holds: the layout default and the company
+  switch `notifications.email_copy` (`true` only when the tenant stored `true`, else `false` — the
+  same rule `Letflow.Notifications` reads, absent = off).
+
   ## Rules
 
   `put/3` merges: each listed key is upserted, `nil` deletes the key (reset), unlisted keys are
@@ -73,26 +81,39 @@ defmodule Letflow.UserPreferences do
 
   @layout_key "ui.document_layout"
   @tenant_layout_key "ui.document_layout_default"
+  @email_key "notifications.email"
+  @tenant_email_copy_key "notifications.email_copy"
 
   @doc """
   The tenant defaults as `%{key => value}`: the tenant setting when it holds an allowed value,
-  else `"row"` (a garbage stored value never raises).
+  else `"row"` (a garbage stored value never raises), and the company switch of the e-mail copy
+  `notifications.email_copy` (`true` only when the tenant stored `true`, else `false`).
   """
-  @spec tenant_defaults(term()) :: %{String.t() => String.t()}
+  @spec tenant_defaults(term()) :: %{String.t() => term()}
   def tenant_defaults(tenant_settings) do
-    value = if is_map(tenant_settings), do: Map.get(tenant_settings, @tenant_layout_key)
-    %{@layout_key => if(valid_layout?(value), do: value, else: "row")}
+    settings = if is_map(tenant_settings), do: tenant_settings, else: %{}
+    layout = Map.get(settings, @tenant_layout_key)
+
+    %{
+      @layout_key => if(valid_layout?(layout), do: layout, else: "row"),
+      @tenant_email_copy_key => Map.get(settings, @tenant_email_copy_key) == true
+    }
   end
 
   @doc """
   The effective preferences of one user: the stored user value when valid, else the tenant
-  default, else `"row"`.
+  default, else `"row"`; and the e-mail copy of the bell, `"on"` unless the user stored `"off"`.
   """
   @spec effective(String.t(), String.t(), term()) :: %{String.t() => String.t()}
   def effective(prefix, user_id, tenant_settings) do
-    stored = Map.get(list(prefix, user_id), @layout_key)
+    stored = list(prefix, user_id)
     defaults = tenant_defaults(tenant_settings)
-    %{@layout_key => if(valid_layout?(stored), do: stored, else: defaults[@layout_key])}
+    layout = Map.get(stored, @layout_key)
+
+    %{
+      @layout_key => if(valid_layout?(layout), do: layout, else: defaults[@layout_key]),
+      @email_key => if(Map.get(stored, @email_key) == "off", do: "off", else: "on")
+    }
   end
 
   defp valid_layout?(v), do: is_binary(v) and v in allowed_values(@layout_key)
