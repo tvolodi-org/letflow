@@ -21,11 +21,12 @@ defmodule Letflow.Metrics.ExpositionTest do
     "letflow_db_query_duration_seconds",
     "letflow_http_requests_total",
     "letflow_http_errors_total",
+    "letflow_scope_shadow_would_deny_total",
     "letflow_db_pool_queue_time_microseconds_total",
     "letflow_record_triggers_loop_suppressed_total"
   ]
 
-  test "renders a # HELP and # TYPE line for every one of the six OBS-02 families (plus the staleness gauge)" do
+  test "renders a # HELP and # TYPE line for every one of the registry families (plus the staleness gauge)" do
     body = Exposition.render()
 
     for name <- @prometheus_names do

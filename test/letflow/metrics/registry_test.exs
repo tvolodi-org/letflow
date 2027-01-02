@@ -108,7 +108,7 @@ defmodule Letflow.Metrics.RegistryTest do
     assert Map.get(counters, {:http_errors_total, %{route_template: route}}) == 1
   end
 
-  test "handle_record_triggers_loop_suppressed/3 counts the suppression of lib/letflow/metrics/registry.ex and drops an unknown reason" do
+  test "handle_record_triggers_loop_suppressed/3 counts a loop suppression and drops an unknown reason (lib/letflow/metrics/registry.ex)" do
     key = {:record_triggers_loop_suppressed_total, %{reason: "depth_cap"}}
     before = Map.get(Registry.snapshot().counters, key, 0)
 

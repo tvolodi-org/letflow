@@ -8,7 +8,8 @@ code file an evidence line depends on, so every line citation below still holds 
 the branch now carries. Reviewer: the team's AI agent on task T-5650. The verdicts below answer
 the
 REVIEWER and SECURITY-REVIEWER questions after the merge. They are not an owner confirmation and
-they ratify no decision record. No finding is fixed here.
+they ratify no decision record. This review fixes no finding of its own; a finding closed later
+carries a "Fixed by" note under it (F-606-2 was closed by T-5686 on 2027-01-02).
 
 ## Verdicts
 
@@ -314,10 +315,10 @@ detach.
 - **F-606-2 (minor): the loop-suppression counter has no production subscriber.** The
   suppression emits `[:letflow, :record_triggers, :loop_suppressed]` with `%{count: 1}`
   (`lib/letflow/record_triggers/outbox.ex::suppress!`) and the module's own doc calls it a
-  counter, but `lib/letflow/metrics/registry.ex` attaches no such family, so nothing counts the
-  suppression and no metric exposes it. Criterion 5's "the counter is incremented" holds only in
-  the sense that an event is emitted; the test attaches its own handler to observe it
-  (`test/letflow/record_triggers/outbox_test.exs`, line 509).
+  counter, but in the reviewed tree (`9c0b77f61`) `lib/letflow/metrics/registry.ex` attached no
+  such family, so nothing counted the suppression and no metric exposed it. Criterion 5's "the
+  counter is incremented" holds only in the sense that an event is emitted; the test attaches its
+  own handler to observe it (`test/letflow/record_triggers/outbox_test.exs`, line 509).
   **Fixed by T-5686 (2027-01-02):** the metrics registry now attaches to
   `[:letflow, :record_triggers, :loop_suppressed]` and counts it as
   `letflow_record_triggers_loop_suppressed_total{reason="in_chain"|"depth_cap"}`, the reason
@@ -510,4 +511,5 @@ detach.
 `docs/requirements.yaml` carries one comment line under each of the five requirements, naming
 this file, the verdict and what is left. No status was flipped: every requirement has a finding
 above, and the two decision records are still PROPOSED and unratified. No decision record was
-edited, no finding was fixed, and no run-history event was appended.
+edited, this review fixed no finding, and no run-history event was appended. A finding closed
+later carries its own "Fixed by" note above (F-606-2 was closed by T-5686 on 2027-01-02).
