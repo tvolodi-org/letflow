@@ -149,6 +149,28 @@ reading of `8e39d680d` and keep it; the fourth producer of the bell row came aft
 *What it needs.* Nothing from the owner: no new permission atom, no new grant, no key, no money.
 The only open point is the switch question of criterion 6, which the slice settles itself.
 
+**Delivered (T-5756, 2 January 2027).** The slice is built: the kind `exam_result` is in the
+closed list of `lib/letflow/user_notifications.ex::Letflow.UserNotifications`, the row is written
+by `lib/letflow/modules/exam/notifications.ex::result` next to the mail of the same event — after
+the score of the session is committed, for the candidate of that session and for nobody else (the
+candidate is read in the tenant's own schema, the way the mail of the same event reads its
+recipient) — and it carries the session id as its reference. The row does NOT stand behind
+`exam_notifications_enabled`: the switch is the switch of the exam MAIL channel, the bell row is
+the notice of the platform itself, and the bell rows of the other kinds stand behind no switch
+either (S1 decided so for the assignment row, S2 for the result row). A replayed submit writes no
+second row and a grading-pending outcome writes none: there is no decided result to announce yet.
+The texts of the three languages are in
+`web/src/components/layout/notificationMessages.ts::notificationMessages`. The link is declared by
+the module that owns the screen (`web/src/modules/exam/index.ts::examModuleDefinition`, the map
+`notificationLinks`) and merged into the bell by
+`web/src/modules/registry.ts::MODULE_NOTIFICATION_LINKS`: the core bell names no module, so it
+reads the route of the kind from the module that declares it. The route of the result holds the
+token `{ref}` (the reference of the row), which the bell replaces with the encoded session id, so
+the row opens the candidate's own result of that session (the route `sessions/:sessionId/result`
+of `web/src/modules/exam/examRoutes.tsx::examRouteObjects`). The rows above are the reading of
+`8e39d680d` and keep it; the fifth producer of the bell row (the row of a result) came after that
+revision.
+
 ### S3 — The reminder of assigned work that is due
 
 **Left over: the reminder of assigned work that is due (the exam reminder gets its caller).**
