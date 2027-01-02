@@ -48,6 +48,8 @@ GET /promotions/:id PromotionsRead
 GET /promotions/:id/context PromotionsRead
 GET /promotions/platform-events PromotionsRead
 GET /record-trigger-bindings RecordTriggerBindingsList
+GET /record-trigger-outbox RecordTriggerOutboxList
+GET /record-trigger-outbox/count RecordTriggerOutboxCount
 GET /scheduled-jobs ScheduledJobsManage
 GET /scheduled-jobs/:id ScheduledJobsManage
 GET /script-policy ScriptPolicyRead
@@ -114,6 +116,7 @@ POST /promotions/:review_id/run-assertions PromotionsManage
 POST /promotions/plan PromotionsManage
 POST /public-read-handles PublicReadHandlesIssue
 POST /public-read-handles/revoke PublicReadHandlesIssue
+POST /record-trigger-outbox/:id/requeue RecordTriggerOutboxRequeue
 POST /scheduled-jobs ScheduledJobsManage
 POST /scheduled-jobs/:id/disable ScheduledJobsManage
 POST /scheduled-jobs/:id/enable ScheduledJobsManage

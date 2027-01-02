@@ -332,10 +332,8 @@ defmodule Letflow.Modules.UninstallOrphanedReadTest do
       {{status, body}, _, _} = states
       assert status == 200
       refute body =~ "exam_snapshot\":{"
-      # TASK_WORKER reads sessions tenant-wide by design (snapshot_restrictions_test T-26); the
-      # answer-key part is what must hold: the snapshot is the sentinel in every row.
-      for item <- Jason.decode!(body)["items"],
-          do: assert(item["field_values"]["exam_snapshot"] == "__field_redacted__")
+      # AC2: the worker owns no session record, so no row (all are another user's) is returned
+      assert Jason.decode!(body)["items"] == []
     end
 
     test "R1s: exam-sessions/mine after uninstall is the not-found of an unknown module id" do
