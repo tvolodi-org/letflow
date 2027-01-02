@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** T-1705 (REQ-812) the "Waiting since" block (C-W1, C-W4, C-W5, C-W6 states, C-W8, C-W9). The data hook is mocked with
+/** T-1705 (REQ-812) the "Waiting steps" block (C-W1, C-W4, C-W5, C-W6 states, C-W8, C-W9). The data hook is mocked with
  *  its real shape, so no polling exists and the block's own timer is tested alone; the real hook (paging, requests, retry)
  *  is covered by InstanceWaitingSince.hook.test.tsx. Times are pinned to UTC. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -171,7 +171,8 @@ describe('T-1705 InstanceWaitingSince', () => {
 
   it('C-W9-a11y a labelled region with a heading and a list; time[datetime] in ISO; elapsed is not hidden nor live', () => {
     show()
-    const region = screen.getByRole('region', { name: 'Waiting since' })
+    // T-5459: the block is named for the steps that wait, not for the moment they wait since.
+    const region = screen.getByRole('region', { name: 'Waiting steps' })
     expect(within(region).getByRole('heading', { level: 4 })).toBeInTheDocument()
     expect(within(region).getByRole('list')).toBeInTheDocument()
     const t = region.querySelector('time')!

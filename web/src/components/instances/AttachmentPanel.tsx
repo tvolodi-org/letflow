@@ -15,6 +15,8 @@ import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { formatDateTime } from '@/i18n/format'
 import type { ApiError, Attachment } from '@/types/api'
+import { useInstancePanelsText } from './instancePanelsMessages'
+import { useGlossary } from '@/i18n/glossary'
 
 interface AttachmentPanelProps {
   instanceId: string
@@ -43,12 +45,23 @@ interface UploadErrorState {
  *  generic and the 409-specific branches (both spread the parsed body into
  *  `details`) -- fall back to `error.message` (the `title` field) only if
  *  `detail` is absent. */
-function classifyUploadError(error: ApiError): UploadErrorState {
+function classifyUploadError(error: ApiError, fallback: string): UploadErrorState {
   const detail = typeof error.details?.detail === 'string' ? error.details.detail : undefined
   const message = detail ?? error.message
   if (error.status === 415) return { kind: 'content-type', message }
   if (error.status === 409) return { kind: 'quota', message }
-  return { kind: 'other', message: 'Failed to upload attachment.' }
+  return { kind: 'other', message: fallback }
+}
+
+/** The two numbers of the storage line are shown only when both of them are known: "Used — of —"
+ *  says nothing (the design of 1 Jan 2027). */
+function storageNumbersKnown(usage: { used_bytes: number; allowance_bytes: number }): boolean {
+  return (
+    Number.isFinite(usage.used_bytes) &&
+    usage.used_bytes >= 0 &&
+    Number.isFinite(usage.allowance_bytes) &&
+    usage.allowance_bytes >= 0
+  )
 }
 
 function formatByteSize(bytes: number): string {
@@ -65,6 +78,8 @@ function formatByteSize(bytes: number): string {
 }
 
 export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
+  const t = useInstancePanelsText()
+  const g = useGlossary()
   const attachmentsQuery = useAttachments(instanceId)
   const upload = useUploadAttachment(instanceId)
   const deleteAttachment = useDeleteAttachment(instanceId)
@@ -73,6 +88,9 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [description, setDescription] = useState('')
   const [uploadError, setUploadError] = useState<UploadErrorState | null>(null)
+  // The name of the file that is chosen: the panel says it beside its own button (the native field
+  // of the browser says it in the language of the browser).
+  const [chosenFileName, setChosenFileName] = useState<string | null>(null)
   // REQ-392 §4.2 -- in-row two-click confirm, keyed by attachment id. Only
   // one row's confirm affordance is ever shown at a time.
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null)
@@ -97,14 +115,15 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
 
     upload.mutate(formData, {
       onSuccess: () => {
-        toast.success('Attachment uploaded.')
+        toast.success(t('instances.attachments.uploaded'))
         setDescription('')
         setUploadError(null)
+        setChosenFileName(null)
         if (fileInputRef.current) fileInputRef.current.value = ''
       },
       onError: (error: ApiError) => {
-        setUploadError(classifyUploadError(error))
-        toast.error('Failed to upload attachment.')
+        setUploadError(classifyUploadError(error, t('instances.attachments.uploadFailed')))
+        toast.error(t('instances.attachments.uploadFailed'))
       },
     })
   }
@@ -112,20 +131,20 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
   const onConfirmRemove = (attachmentId: string) => {
     deleteAttachment.mutate(attachmentId, {
       onSuccess: () => {
-        toast.success('Attachment removed.')
+        toast.success(t('instances.attachments.removed'))
         setPendingRemoveId(null)
       },
       onError: () => {
-        toast.error('Failed to remove attachment.')
+        toast.error(t('instances.attachments.removeFailed'))
       },
     })
   }
 
   const columns: DataTableColumn<AttachmentRow>[] = [
-    { id: 'file_name', header: 'File name', accessor: (row) => row.attachment.file_name },
-    { id: 'byte_size', header: 'Size', accessor: (row) => formatByteSize(row.attachment.byte_size) },
-    { id: 'uploaded_by', header: 'Uploaded by', accessor: (row) => row.attachment.uploaded_by },
-    { id: 'created_at', header: 'Uploaded at', accessor: (row) => formatDateTime(row.attachment.created_at) },
+    { id: 'file_name', header: t('instances.attachments.col.fileName'), accessor: (row) => row.attachment.file_name },
+    { id: 'byte_size', header: t('instances.attachments.col.size'), accessor: (row) => formatByteSize(row.attachment.byte_size) },
+    { id: 'uploaded_by', header: t('instances.attachments.col.uploadedBy'), accessor: (row) => row.attachment.uploaded_by },
+    { id: 'created_at', header: t('instances.attachments.col.uploadedAt'), accessor: (row) => formatDateTime(row.attachment.created_at) },
     {
       id: 'view',
       header: '',
@@ -134,7 +153,7 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
           data-testid="attachment-view-link"
           to={`/instances/${instanceId}/attachments/${row.attachment.id}`}
         >
-          View
+          {t('instances.attachments.view')}
         </Link>
       ),
     },
@@ -152,7 +171,7 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
               data-testid="attachment-remove-button"
               onClick={() => setPendingRemoveId(row.attachment.id)}
             >
-              Remove
+              {t('instances.attachments.remove')}
             </Button>
           )
         }
@@ -166,7 +185,7 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
               loading={isDeleting}
               disabled={isDeleting}
             >
-              Confirm remove?
+              {t('instances.attachments.confirmRemove')}
             </Button>
             <Button
               variant="ghost"
@@ -175,7 +194,7 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
               onClick={() => setPendingRemoveId(null)}
               disabled={isDeleting}
             >
-              Cancel
+              {g['action.cancel']}
             </Button>
           </div>
         )
@@ -192,21 +211,50 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
     <section data-testid="attachment-panel">
       <div data-testid="attachment-storage-usage" style={{ fontSize: '.82rem', color: 'var(--color-neutral-700)', marginBottom: '.5rem' }}>
         {storageUsageQuery.isLoading
-          ? 'Loading storage usage…'
+          ? t('instances.attachments.storage.loading')
           : storageUsageQuery.isError
-            ? 'Storage usage unavailable'
-            : storageUsageQuery.data
-              ? `${formatByteSize(storageUsageQuery.data.used_bytes)} of ${formatByteSize(storageUsageQuery.data.allowance_bytes)} used`
+            ? t('instances.attachments.storage.failed')
+            : storageUsageQuery.data && storageNumbersKnown(storageUsageQuery.data)
+              ? t('instances.attachments.storage.used', {
+                  used: formatByteSize(storageUsageQuery.data.used_bytes),
+                  allowance: formatByteSize(storageUsageQuery.data.allowance_bytes),
+                })
               : null}
       </div>
 
       <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', alignItems: 'end', marginBottom: '.85rem' }}>
+        <div style={{ display: 'grid', gap: '.2rem', fontSize: '.82rem', color: 'var(--color-neutral-700)' }}>
+          <span>{t('instances.attachments.file')}</span>
+          <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            {/* The native field of the browser speaks the language of the browser ("Browse… No file
+                selected."), so the panel has its own button. The native field stays, but it leaves
+                the tab order: an invisible control that takes the focus has no visible focus ring
+                (design rule 6). The visible button opens it, so the file dialog is still one
+                keystroke away — as PhotoUploadPicker does it. */}
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="attachment-choose-file"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {t('instances.attachments.chooseFile')}
+            </Button>
+            <span data-testid="attachment-file-name" aria-live="polite" style={{ color: 'var(--text-secondary)' }}>
+              {chosenFileName ?? t('instances.attachments.noFileChosen')}
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              data-testid="attachment-file-input"
+              onChange={(event) => setChosenFileName(event.target.files?.[0]?.name ?? null)}
+            />
+          </div>
+        </div>
         <label style={{ display: 'grid', gap: '.2rem', fontSize: '.82rem', color: 'var(--color-neutral-700)' }}>
-          File
-          <input ref={fileInputRef} type="file" data-testid="attachment-file-input" />
-        </label>
-        <label style={{ display: 'grid', gap: '.2rem', fontSize: '.82rem', color: 'var(--color-neutral-700)' }}>
-          Description (optional)
+          {t('instances.attachments.description')}
           <input
             type="text"
             data-testid="attachment-description-input"
@@ -228,7 +276,7 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
           loading={upload.isPending}
           disabled={upload.isPending}
         >
-          Upload
+          {g['action.upload']}
         </Button>
       </div>
 
@@ -250,7 +298,7 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
           rendererState === 'rate-limit' ? getRetryAfterSeconds(attachmentsQuery.error) : undefined
         }
       >
-        <DataTable columns={columns} data={rows} emptyMessage="No attachments yet." />
+        <DataTable columns={columns} data={rows} emptyMessage={t('instances.attachments.empty')} />
       </QueryStateBoundary>
     </section>
   )
