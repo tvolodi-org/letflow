@@ -555,6 +555,9 @@ defmodule Letflow.Api.Authorization do
           | :EntityTypeHooksDryRun
           | :RecordTriggerBindingsList
           | :RecordTriggerBindingsManage
+          | :RecordTriggerOutboxList
+          | :RecordTriggerOutboxCount
+          | :RecordTriggerOutboxRequeue
           | :UnmatchedPlatformPath
           | :UnmatchedRoute
           | :Unknown
@@ -1465,6 +1468,14 @@ defmodule Letflow.Api.Authorization do
       when method in ["PUT", "DELETE"],
       do: :RecordTriggerBindingsManage
 
+  # REQ-638 part B (GH #3561, decision 0067 D2/D7): the tenant's dead record-trigger rows
+  # (Letflow.Routers.RecordTriggerOutbox). List, count and requeue all need :ScriptsPublish.
+  def endpoint_policy_key("GET", "/record-trigger-outbox"), do: :RecordTriggerOutboxList
+  def endpoint_policy_key("GET", "/record-trigger-outbox/count"), do: :RecordTriggerOutboxCount
+
+  def endpoint_policy_key("POST", "/record-trigger-outbox/:id/requeue"),
+    do: :RecordTriggerOutboxRequeue
+
   # GH 2534 PR 7b-2a (decision 0053 D5, D7): the tenant's script policy
   # (Letflow.Routers.ScriptPolicy, mounted at /script-policy). Distinct route keys over
   # existing permissions (design P3): reads -> :ScriptsWrite, writes -> :ScriptsPublish. 0051
@@ -2070,6 +2081,9 @@ defmodule Letflow.Api.Authorization do
   def required_permission(:EntityTypeHooksDryRun), do: :ScriptsWrite
   def required_permission(:RecordTriggerBindingsList), do: :ScriptsWrite
   def required_permission(:RecordTriggerBindingsManage), do: :ScriptsPublish
+  def required_permission(:RecordTriggerOutboxList), do: :ScriptsPublish
+  def required_permission(:RecordTriggerOutboxCount), do: :ScriptsPublish
+  def required_permission(:RecordTriggerOutboxRequeue), do: :ScriptsPublish
   def required_permission(:MyModulesRead), do: :MyModulesRead
   def required_permission(:MyAccessRead), do: :MyAccessRead
   def required_permission(:MyPreferencesSet), do: :MyPreferencesSet
