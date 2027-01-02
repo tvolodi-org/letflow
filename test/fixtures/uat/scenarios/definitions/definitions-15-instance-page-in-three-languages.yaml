@@ -6,7 +6,7 @@
 # KNOWN, NOT A FAILURE HERE: none. T-5459 (the follow-up of T-5425) took the words of the panels below the tabs out of the code: the History tab's panel
 # (filter "All types", "Loading event history...", the column headers Type, Actor, Time, Payload), the Timeline tab's texts ("Loading timeline...", "No timeline entries"),
 # the loading text of the history slider, the attachments panel ("No attachments yet.") and the dependency panel ("No dependencies are recorded for this process.") are in en/ru/kk now.
-# Step 6 reads them and records which remain English; it neither passes nor fails the scenario on them.
+# Step 6 reads them and records which remain English; an English text in them is a MINOR finding (expected outcome EO-005).
 # NOT UAT-OBSERVABLE (header kept so it survives the merge): the failure texts (cancel failed, timeline failed to load: they need a server fault); the empty states of the field table and "No active tasks."
 # (a running instance with no open task cannot be prepared; covered by web/src/pages/instances/__tests__/InstanceDetailPage.locale.test.tsx); the red button of the page ("Cancel the process"; not pressed: cancelling the shared instance would break definitions-12).
 # The kk texts are machine drafts: a wording remark is a MINOR finding, an English or missing text in a block listed in the expected outcome is not.

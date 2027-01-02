@@ -252,27 +252,32 @@ The English wording the code carried is gone from all of them; the walk that pro
 **kk machine draft for the owner's reading:**
 - the filter of the event history: `Барлық түрлер`, `Басталуы`, `Аяқталуы`, `Қолдану`;
 - the event history: `Оқиға тарихы жүктелуде…`, `Оқиғаларды жүктеу мүмкін болмады.`, `Көрсетілген оқиға`, `Түр`,
-  `Орындаушы`, `Уақыт`, `Деректер`, `Ағымдағы сүзгілерге сәйкес оқиға жоқ.`, `Ауалуы: {from} – {to}`, `жүйе`;
+  `Орындаушы`, `Уақыт`, `Деректер`, `Ағымдағы сүзгілерге сәйкес оқиға жоқ.`, `Аралығы: {from} – {to}`, `жүйе`;
 - the words of the events: `Процесс іске қосылды`, `Процесс тоқтатылды`, `Жүйе айнымалылары белгіленді`,
   `Тәуелділіктер қайта байландырылды`, `Қадам басталды`,
-  `Тапсырма орындалды`, `Жазба өзгерістері қолданылды`, `Қызмет тапсырмасы орындалды`, `Скрипт тапсырмасы орындалды`, `Тіркеме қосылды`,
+  `Тапсырма орындалды`, `Жазба өзгерістері қолданылды`, `Қызмет тапсырмасы орындалды`, `Скрипт тапсырмасы орындалды`, `Скрипт орындалуы жазылды`,
+  `Жазба жасалды`, `Жариялаудан кейінгі тазарту сәтсіз болды`, `Тіркеме қосылды`,
   `Тіркеме жойылды`, `Ішкі процесс аяқталды`, `Таймер іске қосылды`, `Орындау қатесі`, `Анықтама жарияланды`, `Нұсқа қайтарылды`;
-- the timeline: `Уақыт шкаласы жүктелуде…`, `Уақыт шкаласында жазба жоқ.`, `Толығырақ жүктеу`, `Метадеректер`,
+- the timeline: `Жүктелді {count} жазба`, `№ {n}`, `Уақыт шкаласы жүктелуде…`, `Уақыт шкаласында жазба жоқ.`, `Толығырақ жүктеу`, `Метадеректер`,
   `Қадам {id}`, `Тапсырма {id}`, `жаңа`, `уақыт белгісіз`, `жүйе`, `Орындаушы {name}` (the label of the avatar of a
   row, the same word as the column of the history table);
 - the fact the server's sentence carries, named under the row of the event: `Файл: {value}`, `Қате: {value}`,
   `Таймер {value}`, `Процесс {value}`, `белгісіз`;
-- the history scrubber: `{m} оқиғаның {n}-сі`, `Нақты уақытта`, `Ағымдағы оқиғаларға оралу`;
-- the attachments: `Сақтау орны туралы мәлімет жүктелуде…`, `Файл таңдау`, `Файл таңдалмаған`, `Файл атауы`, `Көлемі`,
+- the history scrubber: `{m} оқиғаның {n}-сі`, `{n}-оқиға`, `Жүктелуде…`, `Нақты уақытта`, `Ағымдағы оқиғаларға оралу`;
+- the attachments: `Сақтау орны туралы мәлімет жүктелуде…`, `Файл таңдау`, `Файл таңдалмаған`, `Файл атауы`,
+  `Сақтау орны туралы мәлімет қолжетімсіз.`, `{allowance} ішінен {used} пайдаланылды`, `Сипаттама (міндетті емес)`,
+  `Тіркемені жүктеу мүмкін болмады.`, `Тіркеме жойылды.`, `Тіркемені жою мүмкін болмады.`, `Көлемі`,
   `Жүктеген`, `Жүктелген уақыты`, `Көру`, `Жою`, `Жоюды растау?`, `Тіркеме жүктелді.`, `Тіркемелер жоқ.`;
-- the dependencies: `Автоматты таңдалды`, `Нақты тапсырылды`, `Ата-баба процесінен мұраланды`,
+- the dependencies: `Автоматты таңдалды`, `Нақты тапсырылды`, `Аталық процестен мұраланды`,
   `Қайта байланыстырумен өзгертілді`, `Қызмет`, `Модуль`, `Айнымалылар схемасы`, `Тәуелділік`, `Түр`, `Нұсқа`,
   `Қалай таңдалды`, `Бұл процесс үшін тәуелділіктер жазылмаған.`;
-- the two dialogs: `Процесті тоқтату?`, `Процесс ID:`, `Процесті тоқтату`, `Тоқтатылуда…`, `Мақсатты нұсқа`,
-  `Нұсқаны өзгерту`, `Нұсқаны өзгерту: {ref}`, `Тәуелділікті қайта байланыстыру мүмкін болмады.`
+- the two dialogs: `Процесті тоқтату?`, `Процесс ID:`, `Процесті тоқтату`, `Тоқтатылуда…`, `Себебі (міндетті емес)`,
+  `Ағымдағы нұсқа: {version}`, `Себебі (міндетті)`, `Нұсқа өзгертілуде…`, `Мақсатты нұсқа`,
+  `Нұсқаны өзгерту`, `Нұсқаны өзгерту: {ref}`, `Нұсқаны өзгерту мүмкін болмады.`
   (the title and the progress label of the red button use the same verb as the button itself —
   `тоқтату`; a speaker reads them);
-- the release check of the designer: `Барлық ережелер қайта тексерілуде…`, `Жариялау тоқталды`, `мәселе`;
+- the release check of the designer: `Барлық ережелер қайта тексерілуде…`, `Жариялау тоқталды`, `мәселе`,
+  `Барлық ережелер {time} қайта тексеруден өтті.`, `Жариялауды тексеру сәтсіз болды: {message}`;
 - the sentence of the asset card: `assets.error.asset_in_register` — `Актив әлі есепте тұр. Алдымен «Есептен шығару» құжатын өткізіңіз немесе оны есепке қойған құжатты сторнелеңіз, содан кейін карточканы шығарыңыз.`
   (the wording of T-5658, which built the sentence on the trunk; the draft of the design record said
   «сторнолаңыз», the word the assets and the stock messages already use — a speaker reads both.)
@@ -289,12 +294,10 @@ The English wording the code carried is gone from all of them; the walk that pro
 - the dialog of the version names the version: `Нұсқаны өзгерту: {ref}`, and its button `Нұсқаны өзгерту`.
 
 **The sentence of the check itself comes from the server and stays English.** The release check shows the
-violations of the semantic validation of the server; every one of them carries a code
-(`:undeclared_variable_reference`, `:incompatible_comparison_operand_types`,
-`:required_output_without_variable_schema`, `:variable_never_collected`) and the English sentence the server
-writes (`lib/letflow/definitions/semantic_validation.ex`). The sentence the designer saw ("The step … has no
-assignee.") is not one of them: the server writes no such sentence and sends no code for it, so there is
-nothing to translate on the screen. It stays as it is until the server sends a code.
+violations of the refusal of activate (`lib/letflow/routers/definitions.ex::render_activate`) and of validate,
+from every validator behind them (the graph, the semantic validation, the platform calls, the step mappings and
+the others). Every such sentence is written by the server in English, so a ru or a kk screen shows it in
+English until the screen can translate it by a code of the server. It stays as it is until then.
 
 **The refusal of an upload names the limit in the sentence of the server, and that sentence stays
 English.** The panel of the attachments shows the `detail` of the refusal (REQ-392 AC2: the text must

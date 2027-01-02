@@ -45,7 +45,7 @@ const UI: Record<string, Triple> = {
     'По текущим фильтрам событий нет.',
     'Ағымдағы сүзгілерге сәйкес оқиға жоқ.',
   ],
-  'instances.history.range': ['Range: {from} – {to}', 'Период: {from} – {to}', 'Ауалуы: {from} – {to}'],
+  'instances.history.range': ['Range: {from} – {to}', 'Период: {from} – {to}', 'Аралығы: {from} – {to}'],
   'instances.history.actor.system': ['system', 'система', 'жүйе'],
   'instances.history.payload': ['Payload', 'Данные', 'Деректер'],
   'instances.history.rebind.by': ['By', 'Исполнитель', 'Орындаушы'],
@@ -157,7 +157,7 @@ const UI: Record<string, Triple> = {
 
   // --- the history scrubber ---
   'instances.scrubber.position': ['Event {n} of {m}', 'Событие {n} из {m}', '{m} оқиғаның {n}-сі'],
-  'instances.scrubber.event': ['Event {n}', 'Событие {n}', '{n}-событие'],
+  'instances.scrubber.event': ['Event {n}', 'Событие {n}', '{n}-оқиға'],
   'instances.scrubber.live': ['Live', 'В реальном времени', 'Нақты уақытта'],
   'instances.scrubber.resume': [
     'Resume live',
@@ -227,7 +227,7 @@ const UI: Record<string, Triple> = {
   'instances.pins.source.inherited': [
     'Inherited from the parent process',
     'Унаследовано от родительского процесса',
-    'Ата-баба процесінен мұраланды',
+    'Аталық процестен мұраланды',
   ],
   'instances.pins.source.rebound': ['Changed by a rebind', 'Изменено перепривязкой', 'Қайта байланыстырумен өзгертілді'],
   'instances.pins.kind.catalog_entry': ['Service', 'Сервис', 'Қызмет'],
@@ -259,7 +259,7 @@ const UI: Record<string, Triple> = {
   'instances.cancel.reason': ['Reason (optional)', 'Причина (необязательно)', 'Себебі (міндетті емес)'],
   // The red button says what it does (the design of 1 Jan 2027): "Отмена" means "close without doing".
   'instances.cancel.confirm': ['Cancel the process', 'Отменить процесс', 'Процесті тоқтату'],
-  'instances.cancel.cancelling': ['Cancelling…', 'Отмена…', 'Тоқтатылуда…'],
+  'instances.cancel.cancelling': ['Cancelling…', 'Отменяется…', 'Тоқтатылуда…'],
 
   // --- the dialog "Rebind" ---
   // The dialog changes the version of the dependency; its title names it (the design of 1 Jan 2027).
@@ -272,11 +272,11 @@ const UI: Record<string, Triple> = {
   'instances.rebind.targetVersion': ['Target version', 'Целевая версия', 'Мақсатты нұсқа'],
   'instances.rebind.reason': ['Reason (required)', 'Причина (обязательно)', 'Себебі (міндетті)'],
   'instances.rebind.confirm': ['Change the version', 'Сменить версию', 'Нұсқаны өзгерту'],
-  'instances.rebind.rebinding': ['Rebinding…', 'Перепривязка…', 'Қайта байланыстырылуда…'],
+  'instances.rebind.rebinding': ['Changing the version…', 'Смена версии…', 'Нұсқа өзгертілуде…'],
   'instances.rebind.failed': [
-    'Failed to rebind the dependency.',
-    'Не удалось перепривязать зависимость.',
-    'Тәуелділікті қайта байланыстыру мүмкін болмады.',
+    'Failed to change the version.',
+    'Не удалось сменить версию.',
+    'Нұсқаны өзгерту мүмкін болмады.',
   ],
 }
 

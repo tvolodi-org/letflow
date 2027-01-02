@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -25,6 +25,7 @@ import { AttachmentPanel } from '@/components/instances/AttachmentPanel'
 import { InstancePinsPanel } from '@/components/instances/InstancePinsPanel'
 import { CancelInstanceDialog } from '@/components/instances/CancelInstanceDialog'
 import { RebindPinDialog } from '@/components/instances/RebindPinDialog'
+import { instancePanelsMessages } from '@/components/instances/instancePanelsMessages'
 import ReleaseCheckPanel, { type ReleaseCheckState } from '@/components/canvas/ReleaseCheckPanel'
 import type { TimelineEntry } from '@/types/api'
 
@@ -219,6 +220,8 @@ const ENGLISH_LINES = [
   'Confirm rebind',
   'Rebinding…',
   'Failed to rebind pin',
+  'Failed to rebind the dependency',
+  'Changing the version…',
   'Re-checking every rule',
   'All rules passed a fresh check',
   'Release blocked',
@@ -406,6 +409,61 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
     // the process is not stopped yet.
     expect(screen.getByText(/«Заявка на закупку» процесі тоқтатылады\./)).toBeInTheDocument()
     expect(screen.queryByText(/тоқтатылды\./)).not.toBeInTheDocument()
+  })
+
+  it('names the event under the pointer of the history scrubber in Kazakh', () => {
+    useUiLocaleStore.getState().setLocaleTransient('kk')
+    renderPanel(
+      <HistoryScrubber totalEvents={9} currentPosition={4} onPositionChange={() => {}} isLoading={false} onResumeLive={() => {}} isLiveMode />,
+    )
+
+    // jsdom measures the track as 0 px wide, so a pointer to the right of it stands on the last event.
+    const track = document.querySelector('[tabindex="0"]')
+    if (!track) throw new Error('the scrubber has no track')
+    fireEvent.mouseMove(track, { clientX: 10 })
+
+    expect(screen.getByText('9-оқиға')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['ru', /^Период: 30-12-2026/],
+    ['kk', /^Аралығы: 30-12-2026/],
+  ] as const)('names the applied range of dates of the history in %s', (locale, range) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+    renderPanel(<EventHistoryPanel instanceId="inst-1" />)
+
+    const [date, time] = Array.from(screen.getByTestId('event-history-filter-bar').querySelectorAll('input'))
+    fireEvent.change(date, { target: { value: '30-12-2026' } })
+    fireEvent.change(time, { target: { value: '09:00' } })
+    fireEvent.click(screen.getByTestId('event-history-apply'))
+
+    expect(screen.getByText(range)).toBeInTheDocument()
+  })
+
+  it('says in Russian that the process is being stopped, not that the action is abandoned', () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    renderPanel(
+      <CancelInstanceDialog open instanceId="inst-1" instanceName="x" onConfirm={() => {}} onCancel={() => {}} isPending />,
+    )
+
+    // "Отмена" means "close without doing" (design point 1), so the progress of the red button is a verb.
+    expect(screen.getByRole('button', { name: 'Отменяется…' })).toBeInTheDocument()
+    expect(screen.queryByText('Отмена…')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['en', 'Changing the version…', 'Failed to change the version.'],
+    ['ru', 'Смена версии…', 'Не удалось сменить версию.'],
+    ['kk', 'Нұсқа өзгертілуде…', 'Нұсқаны өзгерту мүмкін болмады.'],
+  ] as const)('uses the verb of the dialog of the version for its progress and failure in %s', (locale, busy, failed) => {
+    expect(instancePanelsMessages[locale]['instances.rebind.rebinding']).toBe(busy)
+    expect(instancePanelsMessages[locale]['instances.rebind.failed']).toBe(failed)
+  })
+
+  it('announces the name of the chosen file to a screen reader', () => {
+    renderPanel(<AttachmentPanel instanceId="inst-1" />)
+
+    expect(screen.getByTestId('attachment-file-name')).toHaveAttribute('aria-live', 'polite')
   })
 
   it('names the events of the filter of the history in the language of the screen', () => {

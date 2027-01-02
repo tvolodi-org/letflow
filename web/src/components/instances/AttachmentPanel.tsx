@@ -239,7 +239,7 @@ export function AttachmentPanel({ instanceId }: AttachmentPanelProps) {
             >
               {t('instances.attachments.chooseFile')}
             </Button>
-            <span data-testid="attachment-file-name" style={{ color: 'var(--text-secondary)' }}>
+            <span data-testid="attachment-file-name" aria-live="polite" style={{ color: 'var(--text-secondary)' }}>
               {chosenFileName ?? t('instances.attachments.noFileChosen')}
             </span>
             <input
