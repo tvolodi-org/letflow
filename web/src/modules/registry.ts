@@ -89,6 +89,13 @@ export const REGISTERED_MODULE_ROUTE_OBJECTS: RouteObject[] =
     children: mod.routeObjects,
   }))
 
+/** The links the bell rows of the module kinds open, merged from the modules that declare them (T-5755).
+ *  A core screen names no module: the module declares the route of its own kind and the core reads the
+ *  merged map. */
+export const MODULE_NOTIFICATION_LINKS: Record<string, string> = Object.fromEntries(
+  REGISTERED_MODULES.flatMap((definition) => Object.entries(definition.notificationLinks ?? {})),
+)
+
 /** One catalogue per UI language from the words the modules declare under `field` (menu words, permission words).
  *  Core screens read module words through this and never name a module. */
 export function mergeModuleWords(

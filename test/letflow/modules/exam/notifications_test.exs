@@ -20,6 +20,7 @@ defmodule Letflow.Modules.Exam.NotificationsTest do
   alias Letflow.Repo
   alias Letflow.Support.RoleScopeGrantsFixture, as: RSG
   alias Letflow.Test.SmtpHelpers, as: S
+  alias Letflow.UserNotifications
 
   @notifier Letflow.LoginDiscovery.Notifier
 
@@ -398,6 +399,73 @@ defmodule Letflow.Modules.Exam.NotificationsTest do
       Process.sleep(100)
       refute_received {:deliver_message, _}
       assert rows(schema) == []
+    end
+  end
+
+  describe "B1 the bell row of the assignment (the slice S1 of the L-06 audit)" do
+    test "the row is written with the flag off: the row is not a mail" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_assignee!("r597-b1")
+      assignment = assign_user!(fx)
+
+      assert :ok = ExamNotifications.assigned(fx.schema_name, assignment)
+
+      assert [%{"kind" => "exam_assigned", "ref_id" => ref, "title" => title}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      assert ref == assignment.record_id
+      assert title == "Safety Basics"
+
+      # The mail of the same event stands behind the flag and stays unwritten.
+      assert rows(fx.schema_name) == []
+    end
+
+    test "another user's bell carries no row of the assignment" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_assignee!("r597-b1b")
+      other = RSG.user!(fx.schema_name)
+      assignment = assign_user!(fx)
+
+      assert :ok = ExamNotifications.assigned(fx.schema_name, assignment)
+
+      assert [%{"kind" => "exam_assigned"}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      assert UserNotifications.list(fx.schema_name, other.id).items == []
+    end
+
+    test "an all, a group or an org_unit assignment writes no row" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_assignee!("r597-b1c")
+      schema = fx.schema_name
+      exam_id = fx.exam.record_id
+
+      for assignment <- [
+            ExamFixtures.assign!(schema, exam_id, "all"),
+            ExamFixtures.assign!(schema, exam_id, "group", Ecto.UUID.generate()),
+            ExamFixtures.assign!(schema, exam_id, "org_unit", Ecto.UUID.generate())
+          ] do
+        assert :ok = ExamNotifications.assigned(schema, assignment)
+      end
+
+      assert UserNotifications.list(schema, fx.user.id).items == []
+      assert rows(schema) == []
+    end
+
+    test "the flag on writes the row and the mail of the same event" do
+      enable!()
+      fx = setup_assignee!("r597-b1d")
+      assignment = assign_user!(fx)
+
+      assert :ok = ExamNotifications.assigned(fx.schema_name, assignment)
+
+      assert [%{"kind" => "exam_assigned", "ref_id" => ref}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      assert ref == assignment.record_id
+      assert_receive {:deliver_message, _}, 2000
+      assert [row] = await_rows(fx.schema_name)
+      assert row.template_key == "exam_assigned"
     end
   end
 
