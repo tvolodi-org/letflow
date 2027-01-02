@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { AccessState } from '@/auth/access/types'
-import { DOCS, LIST, MASTERS, fakeDocument, fakeMasters, rec, renderStock, stockDoc, withPost } from './stockTestKit'
+import { DOCS, LIST, MASTERS, fakeDocument, fakeMasters, queryBodies, rec, renderStock, stockDoc, withPost } from './stockTestKit'
 
 expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
@@ -161,6 +161,35 @@ describe('REQ-959 the Save is blocked when a required reference is missing', () 
     renderStock(`${NEW}?kind=receipt`, asUser)
     await ready()
     expect(screen.getByRole('button', { name: 'Save draft' })).not.toBeDisabled()
+  })
+})
+
+describe('T-5790 a master record made after the list was read is offered by the new document', () => {
+  // Covers stock/documents/DocumentForm.tsx, which asks stock/register/stockPickers.ts (usePickerState) for a fresh read.
+  // The list of documents reads the departments for its filter; the app keeps that answer fresh for 30 s.
+  it.each([
+    ['org_unit', 'Department', 'Main store'],
+    ['location_node', 'Storage place', 'Shelf A'],
+    ['org_employee', 'Responsible', 'Aigul B.'],
+  ])('%s: the form reads it again', async (type, label, shown) => {
+    localStorage.setItem(KEY, JSON.stringify({ locationId: 'l1', responsibleId: 'e1' }))
+    fakeMasters(clientMock, { ...MASTERS, [type]: [] })
+    renderStock(LIST, asUser, 30_000)
+    await waitFor(() => expect(queryBodies(clientMock, 'org_unit').length).toBeGreaterThan(0))
+    // The form is opened once with the list still empty, so that every picker of the form is in the cache.
+    const open = async () => {
+      fireEvent.click((await screen.findAllByRole('button', { name: 'New document' }))[0])
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Receipt' }))
+      await screen.findByTestId('document-form')
+    }
+    await open()
+    await waitFor(() => expect(queryBodies(clientMock, type).length).toBeGreaterThan(0))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen.queryByTestId('document-form')).toBeNull())
+    fakeMasters(clientMock)
+    await open()
+    await waitFor(() => expect(input(label).value).toBe(shown))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save draft' })).not.toBeDisabled())
   })
 })
 
