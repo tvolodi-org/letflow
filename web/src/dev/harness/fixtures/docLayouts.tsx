@@ -1,6 +1,7 @@
 /** Harness fixtures of the document-layout screens (task T-1391). Invented data only. The same document screens in
  *  the `row` and `tabs` layouts (the preferences route answers the layout per screen), the create form in tabs with a
- *  problem badge on the hidden tab, "My settings" and the tenant default section. */
+ *  problem badge on the hidden tab, "My settings" (T-5759: with the company switch of the e-mail channel on and off)
+ *  and the tenant default section. */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -42,7 +43,7 @@ const ROWS = [
   { id: 'doc-draft', kind: 'receipt', state: 'draft', number: null, org_unit_id: 'u1', event_time: null },
 ]
 
-function routes(layout: 'row' | 'tabs', tenant: 'row' | 'tabs' = 'row'): FixtureRoute[] {
+function routes(layout: 'row' | 'tabs', tenant: 'row' | 'tabs' = 'row', companyEmail = true): FixtureRoute[] {
   return [
     {
       match: (path, method) => path === '/api/v1/me/preferences' && method === 'GET',
@@ -50,8 +51,8 @@ function routes(layout: 'row' | 'tabs', tenant: 'row' | 'tabs' = 'row'): Fixture
         status: 200,
         body: {
           preferences: layout === tenant ? {} : { 'ui.document_layout': layout },
-          effective: { 'ui.document_layout': layout },
-          tenant_defaults: { 'ui.document_layout_default': tenant },
+          effective: { 'ui.document_layout': layout, 'notifications.email': 'on' },
+          tenant_defaults: { 'ui.document_layout_default': tenant, 'notifications.email_copy': companyEmail },
         },
       }),
     },
@@ -115,5 +116,7 @@ export const docLayoutScreens: HarnessScreen[] = [
   },
   { name: 'my-settings', routes: routes('row', 'row'), render: () => withAuth(<MySettingsPage />) },
   { name: 'my-settings-tabs', routes: routes('tabs', 'row'), render: () => withAuth(<MySettingsPage />) },
+  // T-5759: the same screen with the company switch of the e-mail channel off.
+  { name: 'my-settings-email-off', routes: routes('row', 'row', false), render: () => withAuth(<MySettingsPage />) },
   { name: 'tenant-layout-default', routes: routes('tabs', 'tabs'), render: () => withAuth(<TenantLayoutDefault />) },
 ]

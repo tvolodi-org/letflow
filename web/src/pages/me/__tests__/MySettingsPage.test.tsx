@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-/** L5, L7 — "My settings": the user picks the document layout (PUT /me/preferences), states, ru and kk. */
+/** L5, L7 — "My settings": the user picks the document layout (PUT /me/preferences), states, ru and kk.
+ *  T-5759: the e-mail copy of the bell — the user's own switch, the company switch and the write error. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -20,10 +21,16 @@ const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi
 vi.mock('@/hooks/useToast', () => ({ useToast: () => toastMock }))
 
 const PREFS = '/api/v1/me/preferences'
-const answer = (own: string | null, effective: string, tenant = 'row') => ({
+const answer = (
+  own: string | null,
+  effective: string,
+  tenant = 'row',
+  email: 'on' | 'off' = 'on',
+  companyEmail: boolean = true,
+) => ({
   preferences: own ? { 'ui.document_layout': own } : {},
-  effective: { 'ui.document_layout': effective },
-  tenant_defaults: { 'ui.document_layout_default': tenant },
+  effective: { 'ui.document_layout': effective, 'notifications.email': email },
+  tenant_defaults: { 'ui.document_layout_default': tenant, 'notifications.email_copy': companyEmail },
 })
 
 function renderPage() {
@@ -113,5 +120,75 @@ describe('L5 My settings', () => {
     await screen.findByTestId('my-layout-picker')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(mySettingsMessages[lang].title)
     expect(screen.getByTestId('my-settings-save')).toHaveTextContent(mySettingsMessages[lang].save)
+  })
+})
+
+describe('T-5759 the e-mail copy of the bell', () => {
+  it('reads the stored value of the server and saves the other one', async () => {
+    clientMock.get.mockResolvedValue(answer(null, 'row', 'row', 'on', true))
+    clientMock.put.mockResolvedValue({ preferences: { 'notifications.email': 'off' } })
+    renderPage()
+    const sw = await screen.findByTestId('my-notifications-email')
+    expect(sw).toBeChecked()
+    expect(screen.getByTestId('my-notifications-hint')).toHaveTextContent(mySettingsMessages.en.emailHint)
+
+    fireEvent.click(sw)
+    await waitFor(() =>
+      expect(clientMock.put).toHaveBeenCalledWith(PREFS, { preferences: { 'notifications.email': 'off' } }),
+    )
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith(mySettingsMessages.en.saved))
+  })
+
+  it('a stored "off" shows the switch off, and turning it on saves "on"', async () => {
+    clientMock.get.mockResolvedValue(answer(null, 'row', 'row', 'off', true))
+    clientMock.put.mockResolvedValue({ preferences: { 'notifications.email': 'on' } })
+    renderPage()
+    const sw = await screen.findByTestId('my-notifications-email')
+    expect(sw).not.toBeChecked()
+
+    fireEvent.click(sw)
+    await waitFor(() =>
+      expect(clientMock.put).toHaveBeenCalledWith(PREFS, { preferences: { 'notifications.email': 'on' } }),
+    )
+  })
+
+  it('the company has the e-mail off: the switch stays usable and the hint says so', async () => {
+    clientMock.get.mockResolvedValue(answer(null, 'row', 'row', 'on', false))
+    clientMock.put.mockResolvedValue({ preferences: { 'notifications.email': 'off' } })
+    renderPage()
+    const sw = await screen.findByTestId('my-notifications-email')
+    expect(screen.getByTestId('my-notifications-hint')).toHaveTextContent(mySettingsMessages.en.emailCompanyOffHint)
+    expect(sw).toBeEnabled()
+
+    fireEvent.click(sw)
+    await waitFor(() =>
+      expect(clientMock.put).toHaveBeenCalledWith(PREFS, { preferences: { 'notifications.email': 'off' } }),
+    )
+  })
+
+  it('a write error shows the reason at the switch, and the switch goes back to the stored value', async () => {
+    clientMock.get.mockResolvedValue(answer(null, 'row', 'row', 'on', true))
+    clientMock.put.mockRejectedValue({
+      status: 422,
+      message: 'x',
+      details: { detail: 'invalid value for preference key: notifications.email' },
+    })
+    renderPage()
+    const sw = await screen.findByTestId('my-notifications-email')
+    fireEvent.click(sw)
+
+    expect(await screen.findByText('invalid value for preference key: notifications.email')).toBeInTheDocument()
+    expect(sw).toBeChecked()
+    expect(toastMock.success).not.toHaveBeenCalled()
+  })
+
+  it.each([['ru'], ['kk']] as const)('renders the switch and its texts in %s', async (lang) => {
+    useUiLocaleStore.getState().setLocaleTransient(lang)
+    clientMock.get.mockResolvedValue(answer(null, 'row', 'row', 'on', false))
+    renderPage()
+    const sw = await screen.findByTestId('my-notifications-email')
+    expect(screen.getByRole('heading', { level: 3, name: mySettingsMessages[lang].notificationsSectionTitle })).toBeInTheDocument()
+    expect(sw.closest('label')).toHaveTextContent(mySettingsMessages[lang].emailSwitchLabel)
+    expect(screen.getByTestId('my-notifications-hint')).toHaveTextContent(mySettingsMessages[lang].emailCompanyOffHint)
   })
 })

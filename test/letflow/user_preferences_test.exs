@@ -13,6 +13,17 @@ defmodule Letflow.UserPreferencesTest do
     assert UserPreferences.allowed_values("nope") == []
   end
 
+  test "T-5759 the company switch of the e-mail copy rides along with the tenant defaults" do
+    td = &UserPreferences.tenant_defaults/1
+
+    assert td.(%{"notifications.email_copy" => true})["notifications.email_copy"] == true
+    assert td.(%{"notifications.email_copy" => false})["notifications.email_copy"] == false
+    # absent = off, and a garbage stored value never raises
+    assert td.(%{})["notifications.email_copy"] == false
+    assert td.(nil)["notifications.email_copy"] == false
+    assert td.(%{"notifications.email_copy" => "yes"})["notifications.email_copy"] == false
+  end
+
   test "invalid input is refused before any database access" do
     # a prefix that does not exist: reaching the database would raise
     p = "no_such_schema"
