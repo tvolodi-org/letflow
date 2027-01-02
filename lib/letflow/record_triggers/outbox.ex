@@ -20,7 +20,9 @@ defmodule Letflow.RecordTriggers.Outbox do
   chain). A binding is suppressed when its id is already in the chain, or when `depth + 1` exceeds
   the cap (`:record_trigger_depth_cap`, default 3, application config only). Counter: the telemetry
   event `[:letflow, :record_triggers, :loop_suppressed]` (`%{count: 1}`, metadata `%{reason: ...}`,
-  no tenant, binding or record id).
+  no tenant, binding or record id); `Letflow.Metrics.Registry` counts it as
+  `letflow_record_triggers_loop_suppressed_total`, labelled by the reason of
+  `suppression_reasons/0` only.
 
   Tenant scope: every `Repo` call passes `prefix: ctx.prefix`; the table has no `tenant_id` column
   (decision 0006 D2). A failure of the step is rescued and returned as `{:error,
@@ -46,6 +48,15 @@ defmodule Letflow.RecordTriggers.Outbox do
   @default_depth_cap 3
   @default_backlog_cap 10_000
   @events %{create: :created, update: :updated, delete: :deleted}
+
+  # The closed vocabulary of suppression reasons. `decide/2` picks one of them and
+  # `suppress!/6` emits it as the `reason` metadata of the
+  # `[:letflow, :record_triggers, :loop_suppressed]` event; `suppression_reasons/0`
+  # exposes the set, so the metric that counts the suppression derives its label
+  # allow-list from here instead of repeating the literals.
+  @reason_in_chain "in_chain"
+  @reason_depth_cap "depth_cap"
+  @suppression_reasons [@reason_in_chain, @reason_depth_cap]
 
   @type lineage :: %{depth: non_neg_integer(), chain: [binary()]}
 
@@ -151,8 +162,8 @@ defmodule Letflow.RecordTriggers.Outbox do
       end
 
     cond do
-      binding.id in chain -> {:suppress, binding, depth, "in_chain"}
-      depth > depth_cap() -> {:suppress, binding, depth, "depth_cap"}
+      binding.id in chain -> {:suppress, binding, depth, @reason_in_chain}
+      depth > depth_cap() -> {:suppress, binding, depth, @reason_depth_cap}
       true -> {:insert, binding, {depth, chain}}
     end
   end
@@ -201,6 +212,17 @@ defmodule Letflow.RecordTriggers.Outbox do
 
   def parse_lineage!(other),
     do: raise(ArgumentError, "invalid trigger_lineage: #{inspect(other)}")
+
+  @doc """
+  The closed set of suppression reasons this module emits as the `reason` metadata of the
+  `[:letflow, :record_triggers, :loop_suppressed]` event.
+
+  `Letflow.Metrics.Registry` derives the label allow-list of its loop-suppression counter
+  from here, so a reason that this module emits is a reason the metric carries, and a
+  reason that is not in this set is dropped instead of becoming an unbounded label.
+  """
+  @spec suppression_reasons() :: [String.t()]
+  def suppression_reasons, do: @suppression_reasons
 
   @doc false
   @spec depth_cap() :: pos_integer()
