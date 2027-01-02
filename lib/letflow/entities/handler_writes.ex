@@ -42,6 +42,14 @@ defmodule Letflow.Entities.HandlerWrites do
   the transaction rolls back and the engine's failure mapping applies; the three contract
   errors of 1-3 are returned to the handler.
 
+  ## The tenant `x_` keys of a handler write (REQ-550 slice I3, owner choice C3)
+
+  A `create` document or an update `set` that NAMES an `x_` key is outside input (a process
+  definition or a step's input names it), so it is refused BY NAME:
+  `{:error, {:extension_key_refused, key}}`. The stored keys a handler update merges in are
+  never refused: they are the record's own, not the outside input's (design
+  `docs/design/x-values-on-module-managed-types.md` section 5.3).
+
   ## Handler-facing read facade: `read/3` and `active?/3` (REQ-829, decision 0073 D6, OQ-R4)
 
   `read(ctx, entity_type, record_id)` answers `{:ok, map}` (the map of `Letflow.Modules.ReadApi.lookup/3`),
@@ -185,6 +193,7 @@ defmodule Letflow.Entities.HandlerWrites do
   @spec create(Multi.t(), HandlerContext.t(), write_command()) ::
           {:ok, Multi.t()}
           | {:error, :target_not_registered | :too_many_writes | :invalid_write_command}
+          | {:error, {:extension_key_refused, String.t()}}
   def create(%Multi{} = multi, %HandlerContext{} = ctx, command) do
     with {:ok, token} <- fetch_token(ctx),
          :not_dry <- dry_mode(token),
@@ -226,6 +235,7 @@ defmodule Letflow.Entities.HandlerWrites do
              | :too_many_writes
              | :invalid_write_command
              | :update_field_not_allowed}
+          | {:error, {:extension_key_refused, String.t()}}
   def update(%Multi{} = multi, %HandlerContext{} = ctx, command) do
     with {:ok, token} <- fetch_token(ctx),
          :not_dry <- dry_mode(token),
@@ -554,6 +564,7 @@ defmodule Letflow.Entities.HandlerWrites do
          :ok <- refuse_extension_key(values) do
       {:ok, type, values}
     else
+      {:error, {:extension_key_refused, _key}} = error -> error
       _invalid -> {:error, :invalid_write_command}
     end
   end
@@ -573,6 +584,7 @@ defmodule Letflow.Entities.HandlerWrites do
          {:ok, record_id} <- Ecto.UUID.cast(record_id) do
       {:ok, type, record_id, expect, set}
     else
+      {:error, {:extension_key_refused, _key}} = error -> error
       _invalid -> {:error, :invalid_write_command}
     end
   end

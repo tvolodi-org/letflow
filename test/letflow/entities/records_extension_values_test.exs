@@ -29,6 +29,9 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
 
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.ManagedImport
+  alias Letflow.Entities.EntityTypeExtension
+  alias Letflow.Entities.HandlerContext
+  alias Letflow.Entities.HandlerWrites
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
   alias Letflow.Entities.StepSource
@@ -36,6 +39,8 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
   alias Letflow.EntityWritesFixture, as: Fx
   alias Letflow.EventStore.Event
   alias Letflow.Modules.FixtureManaged
+  alias Letflow.Routers.Entities.RecordImport
+  alias Letflow.TenantProvisioning
 
   @type_name "fxm_site"
   @actor_id "00000000-0000-0000-0000-0000000000a3"
@@ -56,6 +61,30 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
     record
   end
 
+  defp create_record(schema, entity_type, field_values) do
+    {:ok, %{record: record}} = FixtureManaged.create_record(entity_type, field_values, schema)
+    record
+  end
+
+  # A tenant that held the `x_` rows BEFORE its type was closed (design section 6.1): the rows
+  # stay in the tenant's schema, but the layer does not manage them any more.
+  defp insert_extension_row(ctx, entity_type, name, spec) do
+    {:ok, tenant_id} = TenantProvisioning.tenant_id_for_schema_name(ctx.schema)
+
+    Repo.insert(
+      %EntityTypeExtension{
+        tenant_id: tenant_id,
+        entity_type: entity_type,
+        kind: "field",
+        name: name,
+        spec: spec,
+        position: 1,
+        status: "active"
+      },
+      prefix: ctx.schema
+    )
+  end
+
   # The values route of slice I2b is not built yet: the tenant's values are written into the
   # stored row the way that route writes them.
   defp put_extension_values(schema, record_id, values) do
@@ -74,14 +103,18 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
   end
 
   defp last_event_payload(schema, record_id) do
+    last_event(schema, record_id).payload
+  end
+
+  defp last_event(schema, _record_id) do
     Repo.one(
       from(e in Event,
-        where: e.payload["record_id"] == ^record_id,
+        where: e.event_type == "ENTITY_RECORD_UPDATED",
         order_by: [desc: e.global_seq],
         limit: 1
       ),
       prefix: schema
-    ).payload
+    )
   end
 
   defp event_count(schema), do: Repo.aggregate(Event, :count, prefix: schema)
@@ -176,6 +209,97 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
       record = create_record(ctx.schema)
 
       refute Map.has_key?(record.field_values, "x_kind")
+    end
+
+    test "a module create applies no default of a CLOSED type", ctx do
+      # `fxm_uom` is the closed type of the fixture module (`:non_extensible_entity_types`,
+      # REQ-550 slice I6). A tenant that held the row before the type was closed keeps the row
+      # in its schema, but the layer does not manage it any more -- so the platform must not
+      # write its default either (design section 6.1).
+      insert_extension_row(ctx, "fxm_uom", "x_kind", %{"type" => "string", "default" => "closed"})
+
+      refute TypeExtensions.extensible_type?("fxm_uom", ctx.schema)
+      assert TypeExtensions.active_defaults("fxm_uom", ctx.schema) == %{}
+
+      record = create_record(ctx.schema, "fxm_uom", %{"name" => "unit one"})
+
+      refute Map.has_key?(record.field_values, "x_kind")
+    end
+
+    test "a command_multi line keeps the values written after the line was built", ctx do
+      # The design's race (section 5.1): the values are committed between the module's read and
+      # its write. The completion step reads the LOCKED row inside the transaction, so the new
+      # value survives; a write that took the document from the pre-transaction read would store
+      # the old one (or none).
+      record = create_record(ctx.schema)
+      put_extension_values(ctx.schema, record.record_id, %{"x_note" => "before"})
+
+      source =
+        struct!(StepSource, %{
+          kind: "process_step",
+          instance_id: Ecto.UUID.generate(),
+          task_id: Ecto.UUID.generate(),
+          node_id: "approve_site",
+          definition_id: Ecto.UUID.generate(),
+          definition_version: "3",
+          line_index: 0,
+          activator_id: Ecto.UUID.generate()
+        })
+
+      command = %{
+        kind: :update,
+        entity_type: @type_name,
+        record_id: record.record_id,
+        expected_last_event_global_seq: record.last_event_global_seq,
+        field_values: %{"name" => "site two"},
+        actor_id: @actor_id,
+        source: source
+      }
+
+      assert {:ok, multi} = Records.command_multi(command, ctx.schema, owner())
+
+      # the tenant writes AFTER the line was built and BEFORE the transaction runs
+      put_extension_values(ctx.schema, record.record_id, %{"x_note" => "after"})
+
+      assert {:ok, _changes} = Repo.transaction(multi)
+
+      assert stored_values(ctx.schema, record.record_id) == %{
+               "name" => "site two",
+               "x_note" => "after"
+             }
+    end
+
+    test "a module write of a record with a large x_ value stays updatable", ctx do
+      # The module's own cap is measured without the `x_` portion (design section 5.1 rule 4),
+      # and the completed document is stored as an oversized payload (the event store keeps it
+      # beside the event when it is over 4096 bytes).
+      record = create_record(ctx.schema)
+      big = String.duplicate("v", 300_000)
+      put_extension_values(ctx.schema, record.record_id, %{"x_note" => big})
+
+      {:ok, %{record: updated}} =
+        FixtureManaged.update_record(
+          @type_name,
+          record.record_id,
+          %{"name" => "site two"},
+          ctx.schema
+        )
+
+      assert updated.field_values["x_note"] == big
+      assert stored_values(ctx.schema, record.record_id)["x_note"] == big
+
+      # the completed document is over 4096 bytes, so the event carries a reference and the
+      # payload itself is stored beside it
+      event = last_event(ctx.schema, record.record_id)
+      assert %{"$ref" => _ref} = event.payload
+
+      stored =
+        Repo.one(
+          from(p in Letflow.EventStore.StoredPayload, where: p.event_id == ^event.event_id),
+          prefix: ctx.schema
+        )
+
+      assert stored.payload["field_values"]["x_note"] == big
     end
 
     test "a module write is not blocked by an x_ value that no longer validates", ctx do
@@ -319,7 +443,7 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
         "field_values" => %{"name" => "site one"}
       }
 
-      assert {:ok, [_result]} =
+      assert {:ok, [result]} =
                ManagedImport.run(
                  "fixture_managed",
                  [entry],
@@ -330,6 +454,116 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
                  ctx.schema,
                  false
                )
+
+      # the row really went through the module's own function (it was not refused)
+      assert {:ok, %{outcome: :created, record_id: record_id}} = result
+      assert is_binary(record_id)
     end
+
+    test "a row without an x_ key keeps the stored x_ values of the record", ctx do
+      # the record the row names already exists and holds a tenant value
+      {:ok, %{record: record}} =
+        Records.upsert_record_by_external_ref(
+          %{
+            entity_type: @type_name,
+            external_ref: %{"system" => "req550", "id" => "row one"},
+            field_values: %{"name" => "site one"},
+            actor_id: @actor_id,
+            idempotency_key: Ecto.UUID.generate()
+          },
+          ctx.schema,
+          owner()
+        )
+
+      put_extension_values(ctx.schema, record.record_id, %{"x_note" => "tenant value"})
+
+      entry = %{
+        "record_id" => "row one",
+        "external_ref" => %{"system" => "req550", "id" => "row one"},
+        "field_values" => %{"name" => "site one"}
+      }
+
+      assert {:ok, [result]} =
+               ManagedImport.run(
+                 "fixture_managed",
+                 [entry],
+                 @type_name,
+                 @actor_id,
+                 Ecto.UUID.generate(),
+                 MapSet.new(),
+                 ctx.schema,
+                 false
+               )
+
+      # the row's own values did not change, so the upsert writes nothing (design section 5.2:
+      # the `:unchanged` comparison of a module upsert drops the `x_` keys from both sides)
+      assert {:ok, %{outcome: :unchanged, record_id: record_id}} = result
+      assert record_id == record.record_id
+      assert stored_values(ctx.schema, record_id)["x_note"] == "tenant value"
+    end
+
+    test "the refusal is rendered by name in the answer of the route", _ctx do
+      # Owner choice C3: the refusal names the column the clerk has to fix (design section 5.3).
+      assert RecordImport.import_reason_json({:extension_key_refused, "x_note"}) == %{
+               "type" => "extension_key_refused",
+               "header" => "x_note"
+             }
+    end
+  end
+
+  # ── a handler write refuses an x_ key by name ────────────────────────────────────────────────
+
+  describe "a handler write refuses an x_ key by name" do
+    test "a create document that names an x_ key is refused with the name", ctx do
+      handler_ctx = handler_context(ctx)
+
+      Process.put({HandlerWrites, :call}, %{ctx: handler_ctx, produced: []})
+
+      assert HandlerWrites.create(Ecto.Multi.new(), handler_ctx, %{
+               entity_type: @type_name,
+               field_values: %{"name" => "site one", "x_note" => "value"}
+             }) == {:error, {:extension_key_refused, "x_note"}}
+
+      assert HandlerWrites.update(Ecto.Multi.new(), handler_ctx, %{
+               entity_type: @type_name,
+               record_id: Ecto.UUID.generate(),
+               expect: %{},
+               set: %{"x_note" => "value"}
+             }) == {:error, {:extension_key_refused, "x_note"}}
+    after
+      Process.delete({HandlerWrites, :call})
+    end
+
+    test "a create document without an x_ key is not refused", ctx do
+      handler_ctx = handler_context(ctx)
+
+      Process.put({HandlerWrites, :call}, %{ctx: handler_ctx, produced: []})
+
+      # the target is not registered here, so the refusal that comes is that one, not the
+      # x_ refusal: the command itself was well formed.
+      assert {:error, :target_not_registered} =
+               HandlerWrites.create(Ecto.Multi.new(), handler_ctx, %{
+                 entity_type: @type_name,
+                 field_values: %{"name" => "site one"}
+               })
+    after
+      Process.delete({HandlerWrites, :call})
+    end
+  end
+
+  defp handler_context(ctx) do
+    %HandlerContext{
+      prefix: ctx.schema,
+      instance_id: Ecto.UUID.generate(),
+      node_id: "post",
+      definition_id: Ecto.UUID.generate(),
+      definition_version: "1.0.0",
+      actor_id: @actor_id,
+      subject_id: @actor_id,
+      activator_id: @actor_id,
+      origin: {:task, Ecto.UUID.generate()},
+      line_index: 0,
+      handler: %{module_id: "fixture_managed", name: "write_probe", targets: [@type_name]}
+    }
   end
 end

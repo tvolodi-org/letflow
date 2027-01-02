@@ -237,6 +237,31 @@ defmodule Letflow.Entities.TypeExtensionsTest do
         assert {:ok, %{spec: ^spec}} = create(ctx, "x_ok#{i}", spec)
       end
     end
+
+    test "S3c bounds that contradict each other are refused, with no default of their own", ctx do
+      # A spec whose own bounds contradict each other (`min` 10 with `max` 1) can never be
+      # satisfied by any value, so it is refused at the door. The spec carries NO default, so
+      # the default check cannot be the reason (that check would refuse the S3a specs already).
+      before = audits(ctx)
+
+      assert {:error, :invalid_extension_spec} =
+               create(ctx, "x_bounds", %{"type" => "integer", "min" => 10, "max" => 1})
+
+      assert rows(ctx) == []
+      assert audits(ctx) == before
+    end
+  end
+
+  describe "the x_ keys of a document (REQ-550 slice I3)" do
+    test "a key that is not a binary is not a key of the layer", ctx do
+      assert TypeExtensions.extension_keys(%{"x_note" => 1, :x_atom => 2, "name" => 3}) == [
+               "x_note"
+             ]
+
+      assert TypeExtensions.drop_extension_values(%{"x_note" => 1, :x_atom => 2}) == %{
+               :x_atom => 2
+             }
+    end
   end
 
   describe "Z zero byte (F-609-1)" do

@@ -88,10 +88,15 @@ defmodule Letflow.Entities.TypeExtensions do
   @doc """
   The `x_` keys of a document, in the order the map holds them. A key of the tenant layer is one
   that starts with the layer's prefix; nothing else is (REQ-550 slice I3, decision 0067 D2).
+
+  A key that is not a binary is not a key of the layer: the documents this reads are caller
+  supplied, so an atom key is skipped instead of raising (INV-8).
   """
   @spec extension_keys(map()) :: [String.t()]
   def extension_keys(document) when is_map(document) do
-    document |> Map.keys() |> Enum.filter(&String.starts_with?(&1, @extension_prefix))
+    document
+    |> Map.keys()
+    |> Enum.filter(&(is_binary(&1) and String.starts_with?(&1, @extension_prefix)))
   end
 
   @doc """
@@ -118,35 +123,72 @@ defmodule Letflow.Entities.TypeExtensions do
   section 5.1 rule 2): a module create applies the defaults of the active fields, and applies
   nothing else. The values are NOT validated here: a tenant that tightens a field can never stop
   a posting (design section 5.1 rule 3).
+
+  A type that is not EXTENSIBLE contributes nothing (design section 6.1: a type this slice closes
+  loses its `x_` fields from the layer, and the tenant may not manage them any more, so the
+  platform must not write their defaults either).
   """
   @spec active_defaults(String.t(), schema_prefix :: String.t()) :: map()
   def active_defaults(entity_type, prefix)
       when is_binary(entity_type) and is_binary(prefix) do
-    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix) do
-      rows =
-        Repo.all(
-          from(e in EntityTypeExtension,
-            where:
-              e.tenant_id == ^tenant_id and e.entity_type == ^entity_type and e.status == "active",
-            select: {e.name, e.spec}
-          ),
-          prefix: prefix
-        )
+    if extensible_type?(entity_type, prefix) do
+      with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix) do
+        rows =
+          Repo.all(
+            from(e in EntityTypeExtension,
+              where:
+                e.tenant_id == ^tenant_id and e.entity_type == ^entity_type and
+                  e.status == "active",
+              select: {e.name, e.spec}
+            ),
+            prefix: prefix
+          )
 
-      rows
-      |> Enum.flat_map(fn
-        {name, spec} when is_map(spec) ->
-          case Map.get(spec, "default") do
-            nil -> []
-            default -> [{name, default}]
-          end
+        rows
+        |> Enum.flat_map(fn
+          {name, spec} when is_map(spec) ->
+            case Map.get(spec, "default") do
+              nil -> []
+              default -> [{name, default}]
+            end
 
-        _other ->
-          []
-      end)
-      |> Map.new()
+          _other ->
+            []
+        end)
+        |> Map.new()
+      else
+        {:error, _reason} -> %{}
+      end
     else
-      {:error, _reason} -> %{}
+      %{}
+    end
+  end
+
+  @doc """
+  Whether the type `entity_type` is extensible AT ALL: it has an active definition, it is
+  module-managed, it is not append-only and its module does not close it (the manifest key
+  `:non_extensible_entity_types`, REQ-550 slice I6). The caller's own access to the type is a
+  separate question (`Letflow.Entities.TypeAccess`); this is the rule the layer itself is built
+  on, without a caller.
+  """
+  @spec extensible_type?(String.t(), schema_prefix :: String.t()) :: boolean()
+  def extensible_type?(entity_type, prefix)
+      when is_binary(entity_type) and is_binary(prefix) do
+    case Definitions.get_active_definition_by_name(entity_type, prefix) do
+      {:ok, %EntityDefinition{managed_by: nil}} ->
+        false
+
+      {:ok, %EntityDefinition{definition_json: %{"append_only" => true}}} ->
+        false
+
+      {:ok, %EntityDefinition{managed_by: module_id}} when is_binary(module_id) ->
+        Catalog.extensible?(module_id, entity_type)
+
+      {:ok, %EntityDefinition{}} ->
+        true
+
+      {:error, _reason} ->
+        false
     end
   end
 

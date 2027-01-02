@@ -607,4 +607,31 @@ defmodule Letflow.Modules.Assets.CardsTest do
     assert {:ok, ^r} = Cards.retire_card(s, a["record_id"], opts(rkey))
     assert Enum.count(entries(s), &(&1.action == "assets_card.retired")) == 1
   end
+
+  # REQ-550 slice I3 (design `docs/design/x-values-on-module-managed-types.md` section 5.3): a
+  # module route that takes a record document DROPS an `x_` key of the body. It is not refused
+  # and it changes nothing.
+  describe "an x_ key of the body is dropped, not refused" do
+    test "a create with an x_ key in the body writes the card without it", %{schema: s, unit: u} do
+      assert {:ok, card} =
+               Cards.create_card(s, attrs(u, "X1", %{"x_note" => "attempt"}), opts())
+
+      refute Map.has_key?(card, "x_note")
+    end
+
+    test "an update with an x_ key in the body writes the card without it", %{schema: s, unit: u} do
+      {:ok, card} = Cards.create_card(s, attrs(u, "X2"), opts())
+
+      assert {:ok, updated} =
+               Cards.update_card(
+                 s,
+                 card["record_id"],
+                 %{"name" => "Renamed", "x_note" => "attempt"},
+                 opts()
+               )
+
+      assert updated["name"] == "Renamed"
+      refute Map.has_key?(updated, "x_note")
+    end
+  end
 end
