@@ -342,7 +342,8 @@ detach.
     (`solution_pack_overrides.ex`, lines 488 to 511) and no item at all for an unchanged advance
     (`lib/letflow/definitions/solution_pack.ex`, line 1062).
   - AC3: an `override_conflict` entry sets `resolved` false and `has_unresolved_conflicts` true
-    (`pack_update_plan.ex`, lines 100 to 102, 116 and 135 to 140); the apply refuses with 409
+    (`lib/letflow/definitions/pack_update_plan.ex::compute_pack_update_plan/5` and
+    `lib/letflow/definitions/pack_update_plan.ex::blocking_conflict?/1`); the apply refuses with 409
     (`lib/letflow/definitions/solution_pack.ex`, lines 996 to 1003;
     `lib/letflow/routers/solution_packs.ex::render_update_apply/2`, lines 783 to 788);
     `keep_local` advances, `take_incoming`
@@ -390,20 +391,20 @@ detach.
 
 ### Findings
 
-- **F-617-1 (minor): `property_gone` is not handled "the same way" as `orphaned`, although the
-  record and criterion 5 say it is.** 0069 D3 says an override property that is no longer on the
-  closed list is reported `override_property_gone`, "same handling as orphaned"; criterion 5
-  repeats it. The code splits them: an `:orphaned` entry leaves the base row as it is
-  (`lib/letflow/definitions/solution_pack.ex`, lines 1132 to 1141), while a `:property_gone` entry falls
+- **F-617-1 (minor, closed by T-5685): `override_property_gone` is not treated the way `orphaned`
+  is, although the record and criterion 5 said it was.** 0069 D3 reported an override property
+  that is no longer on the closed list of the incoming version as `override_property_gone` and
+  called it the same as an orphaned artefact; the record and criterion 5 now say what the code
+  does, so the finding is closed. The code splits them: an `:orphaned` entry leaves the base row
+  as it is (`lib/letflow/definitions/solution_pack.ex`, lines 1132 to 1141), while a `:property_gone` entry falls
   through to the classification clause and, for a `:clean_update`, advances the base to the
   incoming content (`solution_pack.ex`, lines 1165 to 1177). The slice's own test shows the difference:
   `action == "advanced_to_incoming"` for property_gone against `action == "left_unchanged"` for
   orphaned (`test/letflow/routers/solution_packs_update_overrides_test.exs`, line 601 against line 588).
   Advancing the base for property_gone is arguably the right call (the artefact is still in the
-  pack; only the property is no longer overridable), but the record's sentence and the criterion
-  say the handling is the same, and the two outcomes behave differently.
+  pack; only the property is no longer overridable).
 - **F-617-2 (minor): an orphaned override suppresses the pre-existing base-conflict refusal.**
-  `lib/letflow/definitions/pack_update_plan.ex`, line 135 to 140 reads
+  `lib/letflow/definitions/pack_update_plan.ex::blocking_conflict?/1` reads
   `(entry.classification == :conflict or outcome == :override_conflict) and not entry.resolved and
   outcome != :orphaned`; the last term vetoes the whole expression, including the **pre-existing**
   `:conflict` term. Before this slice an entry classified `:conflict` with no resolution row was
@@ -416,7 +417,7 @@ detach.
   to 601, the case "theirs differs from base"). Criterion 1 covers only installs **without** an
   override, so no criterion covers this change of behaviour.
 - **F-617-3 (minor, INV-8): the reader of the stored patch has no shape guard.**
-  `lib/letflow/definitions/pack_update_overrides.ex`, line 113 reads
+  `lib/letflow/definitions/pack_update_overrides.ex::evaluate/5` reads
   `override.patch |> Map.keys() |> Enum.sort()` with no guard. The column is `jsonb NOT NULL`
   without a shape constraint
   (`priv/repo/migrations/20261029100001_create_solution_pack_overrides.exs`, line 29) and the REQ-596
@@ -425,6 +426,16 @@ detach.
   migration, a manual repair) makes `Map.keys/1` raise a `BadMapError` inside
   `compute_pack_update_plan/5` and answers a 500 on `POST /solution-packs/:pack_id/update-review`.
   The sibling writer guards the same input (`check_patch/4`); the reader does not.
+- **Closed by T-5685 (2027-01-02): F-617-1, F-617-2 and F-617-3 are fixed.** F-617-1: the
+  sentence of decision 0069 D3 and REQ-617's criterion 5 (and its description) now say what the
+  code does for `property_gone` — the behaviour is unchanged: the artefact is still in the
+  incoming pack, so the base row follows the incoming content and the override is written with
+  status `orphaned` and audit action `property_gone`. F-617-2: an orphaned override no
+  longer suppresses the pre-existing base conflict; the apply refuses it with 409
+  `unresolved_conflict` again (`lib/letflow/definitions/pack_update_plan.ex::blocking_conflict?/1`).
+  F-617-3: a stored patch that is not a map is read as an `override_conflict` and raises nothing
+  (`lib/letflow/definitions/pack_update_overrides.ex::evaluate/5`,
+  `lib/letflow/definitions/solution_pack_override/patch.ex`).
 - **Note (not a defect of the slice):** the slice implements decision 0069, whose Sign-off is
   still pending, and REQ-617's own description says the slice "is implemented only once REQ-562
   records its sign-off and REQ-596 is on main". The code is sound against the record as written;
