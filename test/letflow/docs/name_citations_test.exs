@@ -23,7 +23,10 @@ defmodule Letflow.Docs.NameCitationsTest do
   @pages [
     "docs/roles.md",
     "docs/runbooks/wms-foundation.md",
-    "docs/agents/instructions/security-invariants.md"
+    "docs/agents/instructions/security-invariants.md",
+    # The item audit of L-06 (T-5696): written in the name form from the start, so every
+    # pointer of the report names a symbol the file defines.
+    "docs/status/item-audit-L-06.md"
   ]
 
   @ext "(?:exs|ex|tsx|ts|dart|py|lua)"
