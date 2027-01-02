@@ -35,7 +35,7 @@ The area `tenant-admin` has 49 process(es): 38 implemented, 11 partial. Executed
 | BP-TENANT-ADMIN-22 | Choose whether stock may go negative per ledger | The administrator reads and changes the negative-balance switch of each ledger registration. | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-23 | Read the audit log | The administrator or auditor reads who did what in the company: a filtered, cursor-paged list from the hash-chained audit table, with bef... | TENANT_ADMIN, TENANT_AUDITOR | implemented | direct | yes | no | see report |
 | BP-TENANT-ADMIN-24 | See and read my notifications | A person reads their own bell notifications and marks them read; a person sees only their own. | any user of the company | implemented | direct | yes | no | see report |
-| BP-TENANT-ADMIN-25 | My settings and problem reports | A person sets their own preferences (language, layout) and reports a problem; they see their own reports. | any user of the company | implemented | direct | no | no | see report |
+| BP-TENANT-ADMIN-25 | My settings and problem reports | A person sets their own preferences (language, layout, the e-mail copy of the bell) and reports a problem; they see their own reports. | any user of the company | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-26 | Edit notification templates and read the delivery log | The administrator lists, overrides, previews and removes the company's notification templates and reads the log of sent, failed and skipp... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-27 | Switch currencies on or off and choose the company currency | Everyone reads the currency list; the administrator switches currencies and picks the tenant currency. | TENANT_ADMIN, any user | implemented | direct | yes | no | see report |
 | BP-TENANT-ADMIN-28 | Override screen wording (labels) | Everyone reads the company's label overrides; the administrator sets or removes a wording per language. | TENANT_ADMIN, any user | implemented | direct | no | no | see report |
@@ -885,7 +885,7 @@ A person reads their own bell notifications and marks them read; a person sees o
 
 ## BP-TENANT-ADMIN-25 -- My settings and problem reports
 
-A person sets their own preferences (language, layout) and reports a problem; they see their own reports. REQ-957: the shell has ONE menu of the person -- the trigger in the top bar, and the avatar of the collapsed rail -- and its items My settings and My reports open the two screens of this row; the header of the menu names the person, the role and the organisation.
+A person sets their own preferences (language, layout, the e-mail copy of the bell) and reports a problem; they see their own reports. T-5759: the e-mail copy of the bell has TWO switches -- the person's own (`notifications.email`, saved at once) and the company's (`notifications.email_copy`, read along with the other company defaults); the notice of the bell in the app always arrives, whichever switch stands where. REQ-957: the shell has ONE menu of the person -- the trigger in the top bar, and the avatar of the collapsed rail -- and its items My settings and My reports open the two screens of this row; the header of the menu names the person, the role and the organisation.
 
 **Actors and their permissions.**
 
@@ -894,9 +894,9 @@ A person sets their own preferences (language, layout) and reports a problem; th
 **Steps.**
 
 1. **any user**: screen `me/settings`, call `GET /api/v1/me/preferences`
-   Result: preferences are read
+   Result: preferences are read (the layout, the e-mail copy of the bell and the company's switch of the e-mail channel)
 2. **any user**: screen `me/settings`, call `PUT /api/v1/me/preferences`
-   Result: preferences are saved
+   Result: preferences are saved (the layout, and the e-mail copy of the bell at once)
 3. **any user**: screen `me/problem-reports`, call `POST /api/v1/me/problem-reports`
    Result: a problem report is sent
 4. **any user**: screen `me/problem-reports`, call `GET /api/v1/me/problem-reports`
@@ -905,6 +905,7 @@ A person sets their own preferences (language, layout) and reports a problem; th
 **Refusals.**
 
 - invalid preference values are refused (me_preferences_test)
+- a value of the e-mail copy of the bell that is neither on nor off is refused (me_preferences_test)
 - a person sees only their own reports
 
 **Runner scenario.**

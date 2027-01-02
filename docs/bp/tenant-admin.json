@@ -1773,7 +1773,7 @@
     "id": "BP-TENANT-ADMIN-25",
     "area": "tenant-admin",
     "title": "My settings and problem reports",
-    "description": "A person sets their own preferences (language, layout) and reports a problem; they see their own reports. REQ-957: the shell has ONE menu of the person -- the trigger in the top bar, and the avatar of the collapsed rail -- and its items My settings and My reports open the two screens of this row; the header of the menu names the person, the role and the organisation.",
+    "description": "A person sets their own preferences (language, layout, the e-mail copy of the bell) and reports a problem; they see their own reports. T-5759: the e-mail copy of the bell has TWO switches -- the person's own (`notifications.email`, saved at once) and the company's (`notifications.email_copy`, read along with the other company defaults); the notice of the bell in the app always arrives, whichever switch stands where. REQ-957: the shell has ONE menu of the person -- the trigger in the top bar, and the avatar of the collapsed rail -- and its items My settings and My reports open the two screens of this row; the header of the menu names the person, the role and the organisation.",
     "actors": [
       {
         "role": "any user of the company",
@@ -1794,9 +1794,10 @@
         "code_refs": [
           "lib/letflow/routers/me.ex::GET /api/v1/me/preferences",
           "web/src/router.tsx::me/settings -> MySettingsPage",
-          "web/src/components/layout/UserMenu.tsx"
+          "web/src/components/layout/UserMenu.tsx",
+          "web/src/pages/me/MySettingsPage.tsx"
         ],
-        "result": "preferences are read"
+        "result": "preferences are read (the layout, the e-mail copy of the bell and the company's switch of the e-mail channel)"
       },
       {
         "actor": "any user",
@@ -1808,9 +1809,10 @@
         "code_refs": [
           "lib/letflow/routers/me.ex::PUT /api/v1/me/preferences",
           "web/src/router.tsx::me/settings -> MySettingsPage",
-          "web/src/components/layout/UserMenu.tsx"
+          "web/src/components/layout/UserMenu.tsx",
+          "web/src/pages/me/MySettingsPage.tsx"
         ],
-        "result": "preferences are saved"
+        "result": "preferences are saved (the layout, and the e-mail copy of the bell at once)"
       },
       {
         "actor": "any user",
@@ -1843,14 +1845,17 @@
     ],
     "inputs": [
       "preference values",
+      "the e-mail copy of the bell (on or off)",
       "report text"
     ],
     "outputs": [
       "preferences",
+      "the effective e-mail copy of the bell and the company's switch of the e-mail channel",
       "report"
     ],
     "refusals": [
       "invalid preference values are refused (me_preferences_test)",
+      "a value of the e-mail copy of the bell that is neither on nor off is refused (me_preferences_test)",
       "a person sees only their own reports"
     ],
     "scenario": null,

@@ -66,7 +66,9 @@ defmodule Letflow.Routers.Me do
   8192 bytes) that is stored and returned in its sanitized form.
 
   `GET` also returns `effective` (user value, else tenant default `ui.document_layout_default`, else
-  `"row"`) and `tenant_defaults` (T-1390); the tenant id comes from the auth context only.
+  `"row"`; and the e-mail copy of the bell, `"on"` unless the user stored `"off"`) and
+  `tenant_defaults` (T-1390, plus the company switch `notifications.email_copy`, `true` only when the
+  tenant stored `true`); the tenant id comes from the auth context only.
 
   ## `:MembershipsRead` permission — CANDIDATE deliberately excluded
 
