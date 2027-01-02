@@ -59,7 +59,6 @@ The ru and kk words below are a machine draft. Routes without a word keep the en
 | `/admin/groups` | Groups | Группы | Топтар |
 | `/admin/tokens` | Tokens | Токены | Токендер |
 | `/admin/audit` | Audit | Аудит | Аудит |
-| `/admin/print-templates` | Print Templates | Шаблоны печати | Басып шығару үлгілері |
 | `/admin/import` | Import data | Импорт данных | Деректерді импорттау |
 | `/admin/module-lifecycle` | Module lifecycle | Жизненный цикл модулей | Модульдердің өмірлік циклі |
 | `/admin/health` | Health | Состояние | Күй |
