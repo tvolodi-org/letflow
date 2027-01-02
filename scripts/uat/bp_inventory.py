@@ -96,6 +96,7 @@ AREAS: dict[str, dict] = {
         "routers": [
             "definitions", "instances", "tasks", "documents", "promotions", "solution_packs", "entities",
             "entity_views", "entity_type_extensions", "entity_type_hooks", "record_trigger_bindings",
+            "record_trigger_outbox",
             "scheduled_jobs", "script_rules", "script_policy", "webhooks", "dlq", "integration_mappings",
             "services", "public_read", "public_read_handles",
         ],

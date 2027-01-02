@@ -408,6 +408,8 @@ An administrator binds a published script to the event of an entity type (create
    Result: the bindings are listed
 2. **TENANT_ADMIN**: call `PUT /api/v1/record-trigger-bindings/:entity_type/:event`, `DELETE /api/v1/record-trigger-bindings/:entity_type/:event`
    Result: a binding is set or removed
+3. **TENANT_ADMIN**: call `GET /api/v1/record-trigger-outbox`, `GET /api/v1/record-trigger-outbox/count`, `POST /api/v1/record-trigger-outbox/:id/requeue`
+   Result: the failed triggers are listed and counted, and one is queued again
 
 **Refusals.**
 

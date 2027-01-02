@@ -318,9 +318,15 @@ defmodule Letflow.Modules.Exam.ExamSnapshotLeakTest do
           })
 
         assert {role, sessions.status} == {role, 200}
-        assert [item] = json(sessions)["items"]
-        assert item["field_values"]["exam_snapshot"] == sentinel
         assert_no_snapshot_content!({:query_session, role}, sessions, flow.secrets)
+
+        # REQ-629: the task worker reads only their own sessions (they have none).
+        if role == :worker do
+          assert json(sessions)["items"] == []
+        else
+          assert [item] = json(sessions)["items"]
+          assert item["field_values"]["exam_snapshot"] == sentinel
+        end
 
         options =
           request(flow.tokens[role], flow.slug, "POST", "/api/v1/entities/query", %{
