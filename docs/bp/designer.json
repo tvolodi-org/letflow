@@ -1025,6 +1025,22 @@
           "lib/letflow/routers/record_trigger_bindings.ex::DELETE /api/v1/record-trigger-bindings/:entity_type/:event"
         ],
         "result": "a binding is set or removed"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": [
+          "GET /api/v1/record-trigger-outbox",
+          "GET /api/v1/record-trigger-outbox/count",
+          "POST /api/v1/record-trigger-outbox/:id/requeue"
+        ],
+        "code_refs": [
+          "lib/letflow/routers/record_trigger_outbox.ex::GET /api/v1/record-trigger-outbox",
+          "lib/letflow/routers/record_trigger_outbox.ex::GET /api/v1/record-trigger-outbox/count",
+          "lib/letflow/routers/record_trigger_outbox.ex::POST /api/v1/record-trigger-outbox/:id/requeue"
+        ],
+        "result": "the failed triggers are listed and counted, and one is queued again"
       }
     ],
     "inputs": [
