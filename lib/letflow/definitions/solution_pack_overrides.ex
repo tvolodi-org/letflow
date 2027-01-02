@@ -687,8 +687,14 @@ defmodule Letflow.Definitions.SolutionPackOverrides do
 
   # -- hashing ------------------------------------------------------------------------------
 
-  defp hash_patch(patch),
+  defp hash_patch(patch) when is_map(patch),
     do: Base.encode16(:crypto.hash(:sha256, canonical_json(patch)), case: :lower)
+
+  # INV-8: a stored patch that is not a map (a row written by a path other than the product's
+  # writer) has no canonical map form; the hash of its JSON encoding keeps the write path from
+  # raising when such a row is advanced.
+  defp hash_patch(patch),
+    do: Base.encode16(:crypto.hash(:sha256, Jason.encode!(patch)), case: :lower)
 
   # keys sorted, no whitespace; the patch is a flat map of scalars
   defp canonical_json(patch) do

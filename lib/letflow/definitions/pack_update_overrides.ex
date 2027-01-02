@@ -12,6 +12,8 @@ defmodule Letflow.Definitions.PackUpdateOverrides do
       (`:orphaned`); a patch path is off the closed list (`:property_gone`); the pack did not change
       the artefact (`:kept`); a patched path resolves differently in base and incoming
       (`:override_conflict`); otherwise `:kept` with the warning `:override_kept_pack_changed`.
+      A stored patch that is not a map (the column is jsonb without a shape constraint) is read as
+      `:override_conflict`: it cannot prove that the patched paths are untouched (INV-8).
     * `override_map/2` -- the value a plan entry carries. It never holds the patch.
   """
 
@@ -31,7 +33,8 @@ defmodule Letflow.Definitions.PackUpdateOverrides do
           override_version: pos_integer(),
           made_against: String.t(),
           artefact_type: String.t(),
-          patch: map()
+          # A map in every row the product writes; the reader tolerates any JSON value (INV-8).
+          patch: term()
         }
 
   @type plan_override :: %{
@@ -110,8 +113,16 @@ defmodule Letflow.Definitions.PackUpdateOverrides do
     do: %{outcome: :orphaned, warning: nil}
 
   def evaluate(override, classification, base, incoming, closed_list) do
-    paths = override.patch |> Map.keys() |> Enum.sort()
+    case patch_paths(override) do
+      {:ok, paths} ->
+        evaluate_paths(override, paths, classification, base, incoming, closed_list)
 
+      :error ->
+        %{outcome: :override_conflict, warning: nil}
+    end
+  end
+
+  defp evaluate_paths(override, paths, classification, base, incoming, closed_list) do
     cond do
       Enum.any?(paths, &(not on_closed_list?(closed_list, override.artefact_type, &1))) ->
         %{outcome: :property_gone, warning: nil}
@@ -126,6 +137,15 @@ defmodule Letflow.Definitions.PackUpdateOverrides do
         %{outcome: :kept, warning: :override_kept_pack_changed}
     end
   end
+
+  # INV-8: the stored patch is jsonb without a shape constraint, so a row written by a path other
+  # than the product's writer (a data migration, a manual repair) can hold any JSON value. A patch
+  # that is not a map cannot be read and cannot prove that the patched paths are untouched, so the
+  # entry is a conflict: the apply refuses it until the tenant resolves it.
+  defp patch_paths(%{patch: patch}) when is_map(patch),
+    do: {:ok, patch |> Map.keys() |> Enum.sort()}
+
+  defp patch_paths(_override), do: :error
 
   defp on_closed_list?(closed_list, artefact_type, path) do
     is_binary(path) and
