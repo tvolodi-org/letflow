@@ -18,6 +18,13 @@ export interface MySettingsCatalog {
   tenantLegend: string
   tenantLede: string
   tenantSaved: string
+  /** T-5759: the section of the e-mail copy of the bell. */
+  notificationsSectionTitle: string
+  emailSwitchLabel: string
+  /** The hint under the switch while the company has the e-mail channel on. */
+  emailHint: string
+  /** The hint under the switch while the company has the e-mail channel off. */
+  emailCompanyOffHint: string
 }
 
 export const mySettingsMessages: Record<UiLocale, MySettingsCatalog> = {
@@ -25,7 +32,7 @@ export const mySettingsMessages: Record<UiLocale, MySettingsCatalog> = {
     link: 'My settings',
     eyebrow: 'Account',
     title: 'My settings',
-    lede: 'Choose how document forms are arranged for you.',
+    lede: 'How the system works for you.',
     sectionTitle: 'Document layout',
     legend: 'Layout of document forms',
     save: 'Save',
@@ -38,12 +45,16 @@ export const mySettingsMessages: Record<UiLocale, MySettingsCatalog> = {
     tenantLegend: 'Default layout of document forms',
     tenantLede: 'Users who have not chosen their own layout see this one.',
     tenantSaved: 'Company default saved.',
+    notificationsSectionTitle: 'Notifications',
+    emailSwitchLabel: 'Send me an e-mail when a task is assigned to me',
+    emailHint: 'The notification in the bell always arrives.',
+    emailCompanyOffHint: 'E-mails are currently off for the whole company.',
   },
   ru: {
     link: 'Мои настройки',
     eyebrow: 'Учётная запись',
     title: 'Мои настройки',
-    lede: 'Выберите, как для вас расположены формы документов.',
+    lede: 'Как система работает для вас.',
     sectionTitle: 'Расположение документа',
     legend: 'Расположение форм документов',
     save: 'Сохранить',
@@ -56,12 +67,16 @@ export const mySettingsMessages: Record<UiLocale, MySettingsCatalog> = {
     tenantLegend: 'Расположение форм документов по умолчанию',
     tenantLede: 'Пользователи, не выбравшие своё расположение, видят это.',
     tenantSaved: 'Значение организации сохранено.',
+    notificationsSectionTitle: 'Уведомления',
+    emailSwitchLabel: 'Присылать письмо, когда мне назначили задачу',
+    emailHint: 'Уведомление в колокольчике приходит всегда.',
+    emailCompanyOffHint: 'Сейчас письма выключены для всей компании.',
   },
   kk: {
     link: 'Менің баптауларым',
     eyebrow: 'Есептік жазба',
     title: 'Менің баптауларым',
-    lede: 'Құжат формалары сізге қалай орналасатынын таңдаңыз.',
+    lede: 'Жүйе сізге қалай жұмыс істейді.',
     sectionTitle: 'Құжат орналасуы',
     legend: 'Құжат формаларының орналасуы',
     save: 'Сақтау',
@@ -74,5 +89,9 @@ export const mySettingsMessages: Record<UiLocale, MySettingsCatalog> = {
     tenantLegend: 'Құжат формаларының әдепкі орналасуы',
     tenantLede: 'Өз орналасуын таңдамаған пайдаланушылар осыны көреді.',
     tenantSaved: 'Ұйымның мәні сақталды.',
+    notificationsSectionTitle: 'Хабарландырулар',
+    emailSwitchLabel: 'Тапсырма тағайындалғанда маған хат жіберіңіз',
+    emailHint: 'Қоңыраушадағы хабарландыру әрқашан келеді.',
+    emailCompanyOffHint: 'Қазір хаттар барлық ұйым үшін өшірулі.',
   },
 }
