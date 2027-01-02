@@ -5,7 +5,15 @@ before the review. The trunk moved six commits later (`1f12919fa`, `d3872cc3e`, 
 `37bfd9ae7`, `a8b64cb25`, `bb9f94b15`); of the files this review cites only
 `docs/requirements.yaml` and `docs/status/requirement-sync-batch2.md` changed, and neither is a
 code file an evidence line depends on, so every line citation below still holds against the tree
-the branch now carries. Reviewer: the team's AI agent on task T-5650. The verdicts below answer
+the branch now carries. The two decision records this page cites by line
+(`docs/migration/decisions/0067-after-commit-trigger-outbox.md` and
+`docs/migration/decisions/0071-extension-points-in-module-processes.md`) changed on 2027-01-02 under
+the correction task T-5687 (F-560-1 and F-568-1 to F-568-3 were corrected in them; F-606-1, F-606-3,
+F-754-1 and F-754-2 in `docs/requirements.yaml`), so the line citations into them, and the quotes
+of them, are read at `9c0b77f61`, the revision this page names; the findings below are unchanged.
+In that same correction the register entry of REQ-754 was set to `done` (all five of its criteria
+are proved in the tree); the entries of REQ-560, REQ-568 and REQ-606 stay open.
+Reviewer: the team's AI agent on task T-5650. The verdicts below answer
 the
 REVIEWER and SECURITY-REVIEWER questions after the merge. They are not an owner confirmation and
 they ratify no decision record. This review fixes no finding of its own; a finding closed later
@@ -155,6 +163,7 @@ triggers on managed types, the HTTP status numbers, and the bulk-import volume.
   two grounds (the function refuses a caller-supplied `idempotency_key` or `line_key`, and it
   derives `sys:step:` keys from a mandatory `%StepSource{}` a trigger has none of), so no slice
   changes; but the sentence a reader checks first is false on main and should be re-worded.
+  **Fixed by T-5687 on 2027-01-02:** decision 0067 D3 now says that `Records.command_multi/3` accepts `kind: :create` and `kind: :update` and names the revision it read; the conclusion of D3 stands on its other two grounds, so no slice changes.
 - **Note (read, not a defect):** D3 says the `record_trigger:` idempotency-key prefix is reserved
   by slice T-4 ("slice T-4 adds it to the reserved-prefix refusal so that no request or process
   step can supply one"). That reservation is on main: it landed with slice T-4 part A (commit
@@ -229,6 +238,7 @@ detach.
   109/111, 117/119); **D6** (lines 121 to 127), **D7** (lines 129 to 138) and **D8** (lines 140 to
   144) carry sources but no reasons, and **D9** (lines 146 to 157) carries neither. The
   requirement's own sync note already carries the caveat for D9; D6, D7 and D8 are the same class.
+  **Fixed by T-5687 on 2027-01-02:** decision 0071 D6, D7 and D8 carry a reasons line and D9 carries reasons and sources.
 - **F-568-2 (minor): the "present state" section describes a tree that has moved.** Line 42 says
   "`lib/letflow/engine/service_task.ex` has `@type route_kind :: :inline_url | :catalog_service |
   :script`" — the type has six members today (`lib/letflow/engine/service_task.ex`, line 86 to 87:
@@ -239,6 +249,7 @@ detach.
   three validation errors) and `lib/letflow/definitions.ex`, line 3872
   (`Graph.check_extension_sites/2`). The section names no revision, so a reader cannot tell which
   tree it describes.
+  **Fixed by T-5687 on 2027-01-02:** the "present state" section of decision 0071 names the revision it reads and states that slice X1 built the manifest declaration and the site check.
 - **F-568-3 (minor): D6 names a file that no longer exists.** D6 (line 123) says the
   `DefinitionsWrite` permission is "held by TENANT_ADMIN and PROCESS_DESIGNER in
   `priv/permission_matrix/effective.golden`". That file was removed on 2026-12-17 (commit
@@ -246,6 +257,7 @@ detach.
   `priv/permission_matrix/core.golden`, which does grant `DefinitionsWrite` to PROCESS_DESIGNER
   (line 537) and to TENANT_ADMIN (line 833), so the substance of D6 holds and only the pointer is
   stale.
+  **Fixed by T-5687 on 2027-01-02:** D6 of decision 0071 names `priv/permission_matrix/core.golden`, the file that replaced `effective.golden` on 2026-12-17.
 - **Note (not a defect):** the record's D2 and D3 leave the engine lookup and the dispatch to OP-7
   and mark them "not permitted by 0053/0054". That is the record being honest about its own
   limits, and it is why the record is not ratified by this review: the owner still has to settle
@@ -312,6 +324,7 @@ detach.
   committed") is therefore not satisfied, and cannot be satisfied while a binding on a managed
   type is refused. The requirement's sync note already carries this caveat; it needs to be
   recorded as an unmet criterion, not as delivered.
+  **Fixed by T-5687 on 2027-01-02:** criterion 8 of REQ-606 now carries the HandlerWrites half as unmet and says why it cannot be met.
 - **F-606-2 (minor, closed by T-5686): the loop-suppression counter had no production
   subscriber.** The
   suppression emits `[:letflow, :record_triggers, :loop_suppressed]` with `%{count: 1}`
@@ -333,6 +346,7 @@ detach.
   `test/letflow/record_triggers/outbox_backlog_test.exs`, line 231 to 287 asserts it). The code's
   behaviour is the safer one and follows 0067 D4 ("the write that would have raised the refused
   trigger still commits"); the two texts should be aligned to the code. No code change is needed.
+  **Fixed by T-5687 on 2027-01-02:** the description of REQ-606 and decision 0067 D6 now say that the backlog count is read only when a row would actually be inserted.
 - **Note (history):** PR #3514 and #3526 carry no summary, so the migration file and the way
   existing tenants get the table cannot be read from the merge record; the migration's own
   registration at `lib/letflow/tenant_provisioning.ex`, line 1210 is the evidence.
@@ -504,6 +518,7 @@ detach.
   before the next candidate) holds better this way, and the reason is sound; but the criterion's
   words name a function the code does not call, so the criterion and the code disagree as
   written.
+  **Fixed by T-5687 on 2027-01-02:** criterion 3 of REQ-754 is amended to the tree: the sweep calls the synchronous `Letflow.Notifications.deliver/6`, and the module's own doc gives the reason.
 - **F-754-2 (minor): the trigger ref is not the UUIDv5 the requirement names.** The requirement
   says "the `trigger_ref` is a name-based UUID (RFC 9562 version 5) of the card id and the
   `valid_until` text". The code derives a SHA-256 hash and writes it as a UUID with the **version
@@ -513,6 +528,7 @@ detach.
   construction writes the version 5 nibble
   (`lib/letflow/engine/lua/script_host.ex`, lines 154 to 157), and decision 0053 F12 asks for a UUIDv5
   (`docs/migration/decisions/0053-tenant-scripted-rules.md`, line 111).
+  **Fixed by T-5687 on 2027-01-02:** the dedupe paragraph of the description of REQ-754 is amended to the tree: the trigger ref is a deterministic id, written in the UUID form with the version 4 nibble.
 - **Note (read, not a defect):** the sweep is guarded by the module's own flag and install check
   (`reminders.ex`, lines 66 to 73), and two nodes sweeping one tenant at the same instant are not
   guarded — the module's doc says so (`reminders.ex`, lines 19 to 20). The requirement's own assumption
