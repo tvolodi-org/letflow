@@ -1,0 +1,38 @@
+{
+  "pack_id": "module_fixture_x_key",
+  "version": "0.1.0",
+  "exported_at": "2027-01-02T00:00:00Z",
+  "entity_definitions": [
+    {
+      "entity_definition_id": "00497000-0000-0040-0080-000000000000",
+      "name": "x_key_type",
+      "display_name": "X key type",
+      "logical_shape_version": "0000000000000000000000000000000000000000000000000000000000000000",
+      "definition_json": {
+        "name": "x_key_type",
+        "display_name": "X key type",
+        "description": "REQ-550 slice I6 fixture: a module definition that uses the tenant layer's x_ prefix. No module ships it; the catalog rule is driven against it directly.",
+        "fields": [
+          {
+            "name": "code",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "x_tenant_field",
+            "type": "string"
+          }
+        ],
+        "constraints": [
+          {
+            "name": "x_tenant_constraint",
+            "type": "unique",
+            "fields": [
+              "code"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
