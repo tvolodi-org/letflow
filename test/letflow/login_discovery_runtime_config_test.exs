@@ -4,9 +4,8 @@ defmodule Letflow.LoginDiscoveryRuntimeConfigTest do
   `LETFLOW_LOGIN_DISCOVERY_MODE` in `config/runtime.exs`, observed by a
   controlled-environment child `mix run --no-start` (config is evaluated, no
   application or database is started) -- the same technique, and for the same
-  reason, as `login_directory_runtime_config_test.exs` and
-  `client_ip_runtime_config_test.exs`: `config/runtime.exs` runs once, at boot,
-  so a boot-time `raise` is only observable from a child process.
+  reason, as `login_directory_runtime_config_test.exs`: `config/runtime.exs` runs
+  once, at boot, so the child is the real boot path of a boot-time `raise`.
 
   `System.cmd/3`'s `env:` MERGES onto this VM's environment, so every variable
   under test is explicitly set or explicitly `nil`-ed in every case (never left to
