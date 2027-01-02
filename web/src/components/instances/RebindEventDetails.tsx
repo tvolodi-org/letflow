@@ -6,6 +6,8 @@
  *  unchanged (EventHistoryPanel.tsx).
  */
 
+import { useInstancePanelsText } from './instancePanelsMessages'
+
 interface RebindEventDetailsEntry {
   kind?: string
   ref?: string
@@ -29,6 +31,7 @@ export interface RebindEventDetailsProps {
 }
 
 export function RebindEventDetails({ payload, resolvedActorName }: RebindEventDetailsProps) {
+  const t = useInstancePanelsText()
   const typedPayload = payload as RebindEventPayloadShape
   const entries = typedPayload?.entries ?? []
   const reason = typedPayload?.reason ?? ''
@@ -37,7 +40,7 @@ export function RebindEventDetails({ payload, resolvedActorName }: RebindEventDe
     <div data-testid="rebind-event-details" style={{ fontSize: '.82rem' }}>
       {resolvedActorName && (
         <div style={{ color: 'var(--text-secondary)', marginBottom: '.25rem' }}>
-          By: {resolvedActorName}
+          {t('instances.history.rebind.by')}: {resolvedActorName}
         </div>
       )}
       {entries.map((entry, index) => (
@@ -46,7 +49,7 @@ export function RebindEventDetails({ payload, resolvedActorName }: RebindEventDe
         </div>
       ))}
       <div style={{ marginTop: '.25rem', color: 'var(--text-secondary)' }}>
-        Reason: &ldquo;{reason}&rdquo;
+        {t('instances.history.rebind.reason')}: &ldquo;{reason}&rdquo;
       </div>
     </div>
   )

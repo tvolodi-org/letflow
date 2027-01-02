@@ -42,8 +42,10 @@ function ApplyRange({ children }: { children: ReactElement }): ReactElement {
       const days = dayFirst ? ['01112026', '30112026'] : ['20261101', '20261130']
       ;[days[0], '0900', days[1], '1800'].forEach((value, i) => inputs[i] && write(inputs[i], value))
     }, 300)
+    // T-5459: the button is found by its test id, not by its English word: the word of the button is
+    // the word of the language of the screen (the shot of a ru or a kk screen has no "Apply" to find).
     const apply = window.setTimeout(() => {
-      Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Apply')?.click()
+      (document.querySelector('[data-testid="event-history-apply"]') as HTMLButtonElement | null)?.click()
     }, 600)
     const done = window.setTimeout(release, 1100)
     return () => {
