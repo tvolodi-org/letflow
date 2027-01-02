@@ -205,6 +205,88 @@ defmodule Letflow.Entities.TypeExtensionsTest do
     end
   end
 
+  describe "S3 the default satisfies the spec's own bounds (REQ-550 slice I3)" do
+    test "S3a a default outside the bounds of its own spec is refused with no row", ctx do
+      before = audits(ctx)
+
+      bad = [
+        %{"type" => "integer", "min" => 10, "max" => 1, "default" => 0},
+        %{"type" => "integer", "min" => 10, "default" => 0},
+        %{"type" => "integer", "max" => 5, "default" => 6},
+        %{"type" => "integer", "non_negative" => true, "default" => -1},
+        %{"type" => "integer", "min" => 1, "max" => 5, "default" => 9}
+      ]
+
+      for spec <- bad do
+        assert {:error, :invalid_extension_spec} = create(ctx, "x_bounds", spec), inspect(spec)
+      end
+
+      assert rows(ctx) == []
+      assert audits(ctx) == before
+    end
+
+    test "S3b a default that satisfies its own bounds and enum is accepted", ctx do
+      specs = [
+        %{"type" => "integer", "min" => 1, "max" => 5, "default" => 3},
+        %{"type" => "integer", "min" => 1, "max" => 5},
+        %{"type" => "integer", "non_negative" => true, "default" => 0},
+        %{"type" => "enum", "enum_values" => ["a", "b"], "default" => "b"}
+      ]
+
+      for {spec, i} <- Enum.with_index(specs) do
+        assert {:ok, %{spec: ^spec}} = create(ctx, "x_ok#{i}", spec)
+      end
+    end
+
+    test "S3c bounds that contradict each other are refused, with no default of their own", ctx do
+      # A spec whose own bounds contradict each other (`min` 10 with `max` 1) can never be
+      # satisfied by any value, so it is refused at the door. The spec carries NO default, so
+      # the default check cannot be the reason (that check would refuse the S3a specs already).
+      before = audits(ctx)
+
+      assert {:error, :invalid_extension_spec} =
+               create(ctx, "x_bounds", %{"type" => "integer", "min" => 10, "max" => 1})
+
+      assert rows(ctx) == []
+      assert audits(ctx) == before
+    end
+  end
+
+  describe "the x_ keys of a document (REQ-550 slice I3)" do
+    test "a key that is not a binary is not a key of the layer", _ctx do
+      assert TypeExtensions.extension_keys(%{"x_note" => 1, :x_atom => 2, "name" => 3}) == [
+               "x_note"
+             ]
+
+      assert TypeExtensions.drop_extension_values(%{"x_note" => 1, :x_atom => 2}) == %{
+               :x_atom => 2
+             }
+    end
+
+    test "a row whose default breaks its own bounds is not applied", ctx do
+      # A row written BEFORE the bound check existed carries a default the field itself refuses
+      # (`min` 10 with `max` 1 and a default of 5). The check of `validate_spec/1` runs when the
+      # row is created, not when it is read, so the reader has to refuse the default itself:
+      # a module create would store a value the field refuses.
+      {:ok, tenant_id} = Letflow.TenantProvisioning.tenant_id_for_schema_name(ctx.schema)
+
+      Repo.insert(
+        %EntityTypeExtension{
+          tenant_id: tenant_id,
+          entity_type: @type_name,
+          kind: "field",
+          name: "x_broken",
+          spec: %{"type" => "integer", "min" => 10, "max" => 1, "default" => 5},
+          position: 1,
+          status: "active"
+        },
+        prefix: ctx.schema
+      )
+
+      assert TypeExtensions.active_defaults(@type_name, ctx.schema) == %{}
+    end
+  end
+
   describe "Z zero byte (F-609-1)" do
     test "Z1 a zero byte or invalid UTF-8 in a spec string is refused with no row", ctx do
       before = audits(ctx)

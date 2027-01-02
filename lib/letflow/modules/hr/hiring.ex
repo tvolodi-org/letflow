@@ -24,6 +24,7 @@ defmodule Letflow.Modules.Hr.Hiring do
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
+  alias Letflow.Entities.TypeExtensions
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.ContractRules
   alias Letflow.Modules.Hr.DocumentSigner
@@ -233,7 +234,12 @@ defmodule Letflow.Modules.Hr.Hiring do
 
   # A save of the same data writes nothing (no second event of the record): the stored document and the
   # new values hold the same non-empty keys with the same values (an amount compares as a number).
+  # REQ-550 slice I3 (design `docs/design/x-values-on-module-managed-types.md` section 5.2): the
+  # comparison is of two WHOLE documents, so the tenant's `x_` keys are dropped from both sides: a
+  # tenant value on the record must not make the module believe the contract changed.
   defp same_contract?(stored, values) do
+    stored = TypeExtensions.drop_extension_values(stored)
+    values = TypeExtensions.drop_extension_values(values)
     keys = Enum.uniq(Map.keys(stored) ++ Map.keys(values))
 
     Enum.all?(keys, fn key ->

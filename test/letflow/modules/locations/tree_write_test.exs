@@ -207,6 +207,25 @@ defmodule Letflow.Modules.Locations.TreeWriteTest do
       assert seqs(schema) == before
     end
 
+    test "U-02x: an x_ key of the body is dropped, not refused (REQ-550 slice I3)", %{
+      schema: schema
+    } do
+      # Design section 5.3: a module route that takes a record document drops an `x_` key of the
+      # body. `location_node` is an EXTENSIBLE type (the locations module closes none).
+      a = mk!(schema, "A")
+
+      assert {:ok, updated} =
+               Locations.update_node(
+                 schema,
+                 a["record_id"],
+                 %{"name" => "N A2", "x_note" => "attempt"},
+                 opts()
+               )
+
+      assert updated["name"] == "N A2"
+      refute Map.has_key?(updated, "x_note")
+    end
+
     test "U-03/U-04: blank kind and dashed segment are invalid", %{schema: schema} do
       a = mk!(schema, "A")
 

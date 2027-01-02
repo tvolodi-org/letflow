@@ -3,8 +3,11 @@
 Status: **ACCEPTED** (owner decision of 2 January 2027, "all as recommended"; the choices are
 recorded in section 9). Built in slices: **I6 is built** (the catalog flag
 `:non_extensible_entity_types`, the closed-type list of every platform module and the rule that a
-module may not use an `x_` key). I3 (the merge into write validation), I2b (the values route and
-the permission `EntitiesExtensionValuesWrite`) and I4 (the read surface) are still to come.
+module may not use an `x_` key) and **I3 is built** (the merge into the write validation: a module
+write carries the stored `x_` values through, a module route drops an `x_` key of the body, a
+managed import refuses an `x_` column by name, and the spec refuses a default that breaks its own
+bounds). I2b (the values route and the permission
+`EntitiesExtensionValuesWrite`) and I4 (the read surface) are still to come.
 
 Answers findings F-550-1 and F-550-2 of `docs/status/after-merge-review-t5649.md`. It builds on
 `docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md` (called
@@ -174,8 +177,8 @@ payload-completion step, used only by `Records`:
 - it locks the record row `FOR UPDATE` (the lock order `check_record_version` uses today) and
   puts the row's `x_` keys into `field_values`;
 - the completed document is the one stored everywhere: the event, the oversized-payload store
-  (whether it is needed is decided from the completed size), the latest row, the promoted
-  columns and the trigger outbox;
+  (whether it is needed is decided from the completed size), the latest row and the promoted
+  columns;
 - it adds no version check, so an unpinned module write does not start to fail. A row that is
   absent at this point is the existing concurrent-rebuild conflict of `check_record_version`.
 
@@ -211,23 +214,34 @@ record reads return `x_` values, retired ones included. Refusing every `x_` key 
 a screen as soon as a tenant filled one field. So:
 
 - **Module routes that take a record document:** an `x_` key in it is **dropped**, by the rule
-  of 5.1. It is not refused and it changes nothing; the stored value stays, active or retired. No
-  client and no module router needs a change for this. The route's own restricted-field check
-  still runs on the body as sent. The cost: a client that meant to change a value through a
-  module route gets success and an unchanged value, which the returned record shows. The values
-  route of section 3 is the only way to change it. Refusing only a *changed* value is rejected:
-  it needs a comparison with the stored record, which refuses a stale echo and tells a caller
-  whether a guess matched a value.
+  of 5.1. It is not refused and it changes nothing; the stored value stays, active or retired.
+  No client needs a change for this. The key allow-list of a module write path must not refuse an
+  `x_` key, and ONE predicate says so for every path that keeps its own allow-list:
+  `Letflow.Entities.ImportRow.extension_key?/1`. The shared allow-list of the module record
+  create and update paths (`lib/letflow/entities/import_row.ex::check_keys/2`) asks it, and so
+  does every module that keeps a private one (the locations tree, the maintenance classes and
+  meters, the HR signers, the MES recipe route). The document the module writes never carries the
+  key (5.1). The route's own restricted-field check still runs on the body as sent. The cost: a
+  client that meant to change a value through a module route gets success and an unchanged value,
+  which the returned record shows. The values route of section 3 is the only way to change it.
+  Refusing only a *changed* value is rejected: it needs a comparison with the stored record.
 - **Imports** are explicit columns or rows written by a person, not an echo, so they **refuse an
   `x_` column or key by name** (section 9, C3). This covers the generic import route for a managed
   type with a registered import function (JSON rows, CSV and XLSX; the refusal sits in the core
-  half, `lib/letflow/entities/managed_import.ex`, before the module's function is called) and
-  every module's own file import. Rows without one import as today and keep the stored `x_`
+  half, `lib/letflow/entities/managed_import.ex`, before the module's function is called, and the
+  route renders it as `extension_key_refused` with the column in `header`) and
+  every module's own file import (its file columns are checked by
+  `lib/letflow/entities/import_row.ex::check_cells/3`, which refuses an unknown column).
+  Rows without one import as today and keep the stored `x_`
   values. A file exported from records that hold `x_` values needs those columns removed first.
 - **Handler writes:** an `x_` key that a process definition or a step's input names, in a `set`
-  or in a create document, is refused. A document that the module's own handler code builds from
-  stored records is not outside input: 5.1 drops its `x_` keys. The stored keys a handler update
-  merges in are never refused.
+  or in a create document, is refused by name (`{:extension_key_refused, key}`). The stored keys a
+  handler update merges in are never refused: the merge happens below the check and 5.1 drops them
+  from the document the module writes. A create document that the module's own handler code
+  builds from a stored record would carry the stored `x_` keys, and the check cannot tell that
+  copy from a step input that names an `x_` key: both arrive as the same map. No handler of an
+  open type copies a stored record today, so the refusal is the safe side of the ambiguity (the
+  write fails loudly instead of dropping the key silently).
 
 These rules change 0067 D3: "a record whose untouched `x_` value no longer validates fails its
 next update" holds for the tenant's own route, not for module writes, and on a module type a
@@ -287,7 +301,8 @@ A tenant that already holds `x_` fields on a type that this slice closes loses t
 layer: `list` and `retire` answer the same uniform `:not_found` as for an unknown type, because
 the refusal comes before the access check. Nothing is deleted; the rows stay in the tenant's
 schema. auto-CD deploys `main` to QA, so a QA tenant that holds such rows sees them disappear from
-the list.
+the list. The platform writes no default of a closed type either: the defaults a module create
+applies come from the ACTIVE rows of an EXTENSIBLE type only (5.1 rule 2).
 
 ## 7. Permission
 
@@ -306,8 +321,8 @@ Reading needs no new permission: `x_` values are read and redacted like other fi
 
 ## 8. Slices and tests
 
-Order: I6 (catalog flag and `x_` key rule), then I3 (merge, including section 5), then the
-values route (new slice **I2b**), then I4 (read surface).
+Order: I6 (catalog flag and `x_` key rule, **built**), then I3 (merge, including section 5,
+**built**), then the values route (new slice **I2b**), then I4 (read surface).
 
 I3 and I2b must at least test:
 
@@ -341,6 +356,47 @@ I3 and I2b must at least test:
 I3 also needs the spec checks the review asked for before any default is applied: a size bound,
 no zero byte (F-609-1, F-609-2), and a default that satisfies its own bounds and enum.
 
+### 8.1 What slice I3 covers of the list above
+
+Built and tested in slice I3 (`test/letflow/entities/{records_extension_values,type_extensions,import_row}_test.exs`
+and the test files of the module routes below):
+
+- a module update keeps the `x_` values byte for byte (the fixture module and `assets_card`);
+- a `command_multi/3` line keeps the values that were committed after the line was built (the
+  race of 5.1), and a line that carries the stored `x_` keys (the shape a handler update sends)
+  passes the validation of the module definition and keeps them;
+- an `x_` key of the body is dropped, the stored value stays;
+- a module create applies the default of an ACTIVE row of an EXTENSIBLE type, and none of a
+  retired row, of a CLOSED type or of an append-only type; a row whose own default breaks its own
+  bounds is not applied at all;
+- a module write is not blocked by an `x_` value that no longer validates;
+- a module write retried with the same key after a tenant edit returns the original;
+- a re-import of an unchanged row that holds `x_` values is `:unchanged` and writes nothing, and
+  an upsert whose body carries an `x_` key drops it and keeps the stored value;
+- a managed import refuses an `x_` column or key by name (nothing written), a row without one
+  reaches the module's own function and keeps the stored `x_` values;
+- a module route drops an `x_` key of the body: the EXTENSIBLE types of every module whose write
+  path keeps its own key allow-list (`assets_card`, `location_node`, `maintenance_class`,
+  `maintenance_meter`, `hr_company_signer`, `mes_recipe`) are covered;
+- a handler create document and a handler `set` that name an `x_` key are refused by name;
+- a save of the same HR contract over a record that holds a tenant value writes no second event;
+- a spec whose own bounds contradict each other, and a default that breaks its own bounds, are
+  refused.
+
+The write path of every EXTENSIBLE type of every module was swept (the manifest of the module
+names the closed types), and the paths that take a record document are the ones above, each in
+the test file of its module (`test/letflow/modules/assets/cards_test.exs`,
+`test/letflow/modules/hr/{hiring,signers}_test.exs`,
+`test/letflow/modules/locations/tree_write_test.exs`,
+`test/letflow/modules/maintenance/{classes_router,meters_router}_test.exs`,
+`test/letflow/modules/mes_core/recipes_routes_test.exs`); the other paths are action bodies (a
+status, a reason, a move), which carry no record document.
+
+Left to the slices that follow: the values route and the read surface (I2b, I4), the freeze
+predicate, the `x_` byte cap of section 9 C4, and the races that need a second connection (the
+unpinned delete of 5.1 rule 5 is covered by the contract of the rule, not by a forced
+interleaving).
+
 Module read views return record documents, so I4 covers them too: a restricted `x_` value is
 redacted there as anywhere else (0067 D5).
 
@@ -355,7 +411,7 @@ The owner took every recommendation of this table ("all as recommended", relayed
 |---|---|---|---|---|
 | C1 | Who may fill `x_` values | TENANT_ADMIN only / also assignable to tenant-defined roles (0088) / whoever may write that module's records | TENANT_ADMIN, assignable to tenant-defined roles | **The proposed option.** A new tenant-scope permission `EntitiesExtensionValuesWrite`, held by TENANT_ADMIN (and PLATFORM_ADMIN in the platform tenant only) and assignable to a tenant-defined role. It gates the values route only. Built with the route (slice I2b). |
 | C2 | `x_` values on a posted, approved or closed record | always editable / frozen with the record (each module says when) | frozen; needs a per-module predicate, so until a module gives one its document types stay closed | **The proposed option.** A module gives the predicate; a module that gives none keeps its document types closed. The closure mechanism is the catalog flag of section 6, built in slice I6 as the manifest key `:non_extensible_entity_types`: the list of every platform module is set in that slice (section 6.1), so a document type is closed today, and it opens when its module gives the freeze predicate with the values route (slice I2b). |
-| C3 | `x_` columns in a managed import | refused by name / imported by the same rules as section 3 | refused in the first release | **The proposed option.** An `x_` column or key is refused by name in a managed import (section 5.3). Built with the merge (slice I3). |
+| C3 | `x_` columns in a managed import | refused by name / imported by the same rules as section 3 | refused in the first release | **The proposed option.** An `x_` column or key is refused by name in a managed import (section 5.3). Built with the merge (slice I3, **built**). |
 | C4 | Byte cap of the `x_` portion of one record | a number | 64 KiB in total | **The proposed option.** 64 KiB in total, checked before any per-character work. Built with the values route (slice I2b). |
 
 0067's own open points (OP-1 to OP-9) stay as they are. OP-1 is settled by the flag of section 6:

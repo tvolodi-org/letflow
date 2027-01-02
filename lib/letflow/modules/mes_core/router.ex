@@ -131,6 +131,7 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Documents.CompanyFacts
   alias Letflow.Documents.FormPrint
   alias Letflow.Documents.PrintHeaders
+  alias Letflow.Entities.TypeExtensions
   alias Letflow.Modules.MesCore.BatchMovements
   alias Letflow.Modules.MesCore.BatchReport
   alias Letflow.Modules.MesCore.Certificate
@@ -220,7 +221,9 @@ defmodule Letflow.Modules.MesCore.Router do
   }
 
   authz_post "/recipes", :MesRecipeManage do
-    write(conn, ["product_item_id", "code", "name"], 201, fn prefix, body, opts ->
+    write(conn, &check_record_document(&1, ["product_item_id", "code", "name"]), 201, fn prefix,
+                                                                                         body,
+                                                                                         opts ->
       Recipes.create_recipe(prefix, body, opts)
     end)
   end
@@ -718,6 +721,15 @@ defmodule Letflow.Modules.MesCore.Router do
   end
 
   defp check_body(_other, _allowed), do: {:error, {:field_invalid, "body"}}
+
+  # REQ-550 slice I3 (design `docs/design/x-values-on-module-managed-types.md` section 5.3): the
+  # body of a route that takes a record document of an EXTENSIBLE type (`mes_recipe`) DROPS an
+  # `x_` key instead of refusing it. The other bodies of this router (a line of a closed type, an
+  # action) keep their own check.
+  defp check_record_document(%{"_json" => _}, _allowed), do: {:error, {:field_invalid, "body"}}
+
+  defp check_record_document(body, allowed) when is_map(body),
+    do: check_body(Map.drop(body, TypeExtensions.extension_keys(body)), allowed)
 
   # The version of the path must belong to the recipe of the path (INV-5: otherwise the same 404).
   defp own_version(prefix, params) do

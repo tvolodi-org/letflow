@@ -165,6 +165,25 @@ defmodule Letflow.Modules.Maintenance.ClassesRouterTest do
       assert [] == ok!(mnt(ctx.tok_a, :get, "/classes?active=true"), 200)["rows"]
     end
 
+    test "CL-1x: an x_ key of the body is dropped, not refused (REQ-550 slice I3)", ctx do
+      # Design section 5.3: a module route that takes a record document drops an `x_` key of the
+      # body. `maintenance_class` is an EXTENSIBLE type (the module closes request and order).
+      c =
+        ok!(
+          mnt(ctx.tok_a, :post, "/classes", %{
+            "code" => "PUMPX",
+            "name" => "Pumps",
+            "work_types" => @wts,
+            "x_note" => "attempt",
+            "idempotency_key" => key()
+          }),
+          201
+        )
+
+      assert c["code"] == "PUMPX"
+      refute Map.has_key?(c, "x_note")
+    end
+
     test "CL-2 refusals write nothing", ctx do
       w = hd(@wts)
 

@@ -863,6 +863,14 @@ defmodule Letflow.Routers.Entities.RecordImport do
     %{"type" => "payload_validation_failed"}
   end
 
+  # REQ-550 slice I3 (owner choice C3, design
+  # `docs/design/x-values-on-module-managed-types.md` section 5.3): an `x_` column or key of a
+  # managed import is refused BY NAME. The name is the column the clerk has to fix, so it is
+  # rendered like the other named refusals of this route.
+  defp base_reason_json({:extension_key_refused, key}) when is_binary(key) do
+    %{"type" => "extension_key_refused", "header" => key}
+  end
+
   # GH #2543: two entries in one call sharing a `record_id` (so a key) but
   # with different field_values -- the second is refused, not dropped.
   defp base_reason_json(:idempotency_key_reuse) do

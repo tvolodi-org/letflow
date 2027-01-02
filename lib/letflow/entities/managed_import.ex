@@ -46,6 +46,7 @@ defmodule Letflow.Entities.ManagedImport do
   require Logger
 
   alias Letflow.Entities.ImportUpsert
+  alias Letflow.Entities.TypeExtensions
   alias Letflow.Modules.Catalog
   alias Letflow.Repo
 
@@ -185,6 +186,40 @@ defmodule Letflow.Entities.ManagedImport do
   end
 
   defp call(module_id, entity_type, prefix, entry, ctx) do
+    case refuse_extension_key(entry) do
+      {:ok, _entry} ->
+        call_import_function(module_id, entity_type, prefix, entry, ctx)
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  # REQ-550 slice I3 (owner choice C3, design section 5.3): an import is an explicit column or
+  # row written by a person, not an echo of a stored document, so an `x_` column or key is REFUSED
+  # by name. The refusal sits in the core half, before the module's own function is called, so it
+  # covers every module's file import (they all come through here).
+  #
+  # The entry the core hands the module's function carries the row's own cells under
+  # `:field_values` (a CSV or XLSX column arrives as a key of that map, a JSON row as its own
+  # key), so the refusal reads that map.
+  defp refuse_extension_key(entry) when is_map(entry) do
+    case TypeExtensions.extension_keys(entry_field_values(entry)) do
+      [] -> {:ok, entry}
+      [key | _rest] -> {:error, {:extension_key_refused, key}}
+    end
+  end
+
+  defp refuse_extension_key(_entry), do: {:ok, nil}
+
+  defp entry_field_values(entry) do
+    case Map.get(entry, :field_values) || Map.get(entry, "field_values") do
+      values when is_map(values) -> values
+      _other -> %{}
+    end
+  end
+
+  defp call_import_function(module_id, entity_type, prefix, entry, ctx) do
     case Catalog.call_import_function(module_id, entity_type, prefix, entry, ctx) do
       {:ok, %{record_id: _, outcome: outcome} = ok}
       when outcome in [:created, :updated, :unchanged] ->

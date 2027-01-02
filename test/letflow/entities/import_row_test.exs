@@ -35,6 +35,17 @@ defmodule Letflow.Entities.ImportRowTest do
       assert {:error, {:field_not_allowed, "active"}} =
                ImportRow.check_keys(%{"name" => 1, "zz" => 2, "active" => 3}, ["name"])
     end
+
+    test "an x_ key is not a caller key: it is dropped, not refused (REQ-550 slice I3)" do
+      # The tenant layer's key (design section 5.3): a module route that takes a record document
+      # drops it, and `Letflow.Entities.Records` drops it before the document is written.
+      assert :ok = ImportRow.check_keys(%{"x_note" => "value"}, ["name"])
+      assert :ok = ImportRow.check_keys(%{"name" => 1, "x_note" => 2}, ["name"])
+
+      # every other unknown key is still refused
+      assert {:error, {:field_not_allowed, "zz"}} =
+               ImportRow.check_keys(%{"x_note" => 1, "zz" => 2}, ["name"])
+    end
   end
 
   describe "text?/1" do

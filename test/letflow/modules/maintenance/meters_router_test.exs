@@ -196,6 +196,27 @@ defmodule Letflow.Modules.Maintenance.MetersRouterTest do
     assert n == 20
   end
 
+  test "MT-1x create: an x_ key of the body is dropped, not refused (REQ-550 slice I3)", ctx do
+    # Design section 5.3: a module route that takes a record document drops an `x_` key of the
+    # body. `maintenance_meter` is an EXTENSIBLE type (the module closes request and order).
+    card = card!(ctx.a.schema_name, ctx.unit_a)
+
+    m =
+      ok!(
+        mnt(ctx.tok_a, :post, "/meters", %{
+          "asset_card_id" => card,
+          "code" => "HX",
+          "unit" => "hours",
+          "x_note" => "attempt",
+          "idempotency_key" => key()
+        }),
+        201
+      )
+
+    assert m["code"] == "HX"
+    refute Map.has_key?(m, "x_note")
+  end
+
   test "MT-2 and MT-3 enter a reading, the card shows the last value and the reader", ctx do
     card = card!(ctx.a.schema_name, ctx.unit_a)
     m = meter!(ctx, card)

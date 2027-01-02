@@ -42,6 +42,14 @@ defmodule Letflow.Entities.HandlerWrites do
   the transaction rolls back and the engine's failure mapping applies; the three contract
   errors of 1-3 are returned to the handler.
 
+  ## The tenant `x_` keys of a handler write (REQ-550 slice I3, owner choice C3)
+
+  A `create` document or an update `set` that NAMES an `x_` key is outside input (a process
+  definition or a step's input names it), so it is refused BY NAME:
+  `{:error, {:extension_key_refused, key}}`. The stored keys a handler update merges in are
+  never refused: they are the record's own, not the outside input's (design
+  `docs/design/x-values-on-module-managed-types.md` section 5.3).
+
   ## Handler-facing read facade: `read/3` and `active?/3` (REQ-829, decision 0073 D6, OQ-R4)
 
   `read(ctx, entity_type, record_id)` answers `{:ok, map}` (the map of `Letflow.Modules.ReadApi.lookup/3`),
@@ -127,6 +135,7 @@ defmodule Letflow.Entities.HandlerWrites do
   alias Letflow.Entities.Records
   alias Letflow.Entities.StepSource
   alias Letflow.Entities.StepWrites
+  alias Letflow.Entities.TypeExtensions
   alias Letflow.EventStore
   alias Letflow.Ledger.HandlerPost
   alias Letflow.Modules.Catalog
@@ -184,6 +193,7 @@ defmodule Letflow.Entities.HandlerWrites do
   @spec create(Multi.t(), HandlerContext.t(), write_command()) ::
           {:ok, Multi.t()}
           | {:error, :target_not_registered | :too_many_writes | :invalid_write_command}
+          | {:error, {:extension_key_refused, String.t()}}
   def create(%Multi{} = multi, %HandlerContext{} = ctx, command) do
     with {:ok, token} <- fetch_token(ctx),
          :not_dry <- dry_mode(token),
@@ -225,6 +235,7 @@ defmodule Letflow.Entities.HandlerWrites do
              | :too_many_writes
              | :invalid_write_command
              | :update_field_not_allowed}
+          | {:error, {:extension_key_refused, String.t()}}
   def update(%Multi{} = multi, %HandlerContext{} = ctx, command) do
     with {:ok, token} <- fetch_token(ctx),
          :not_dry <- dry_mode(token),
@@ -549,7 +560,13 @@ defmodule Letflow.Entities.HandlerWrites do
        )
        when map_size(command) == 2 and is_binary(type) and is_map(values) and
               not is_struct(values) do
-    if valid_context?(ctx), do: {:ok, type, values}, else: {:error, :invalid_write_command}
+    with true <- valid_context?(ctx),
+         :ok <- refuse_extension_key(values) do
+      {:ok, type, values}
+    else
+      {:error, {:extension_key_refused, _key}} = error -> error
+      _invalid -> {:error, :invalid_write_command}
+    end
   end
 
   defp check_command(_ctx, _command), do: {:error, :invalid_write_command}
@@ -563,9 +580,11 @@ defmodule Letflow.Entities.HandlerWrites do
               map_size(set) > 0 do
     with true <- valid_context?(ctx),
          true <- Enum.all?(Map.keys(expect) ++ Map.keys(set), &is_binary/1),
+         :ok <- refuse_extension_key(set),
          {:ok, record_id} <- Ecto.UUID.cast(record_id) do
       {:ok, type, record_id, expect, set}
     else
+      {:error, {:extension_key_refused, _key}} = error -> error
       _invalid -> {:error, :invalid_write_command}
     end
   end
@@ -585,6 +604,17 @@ defmodule Letflow.Entities.HandlerWrites do
       :ok
     else
       _not_allowed -> {:error, :update_field_not_allowed}
+    end
+  end
+
+  # REQ-550 slice I3 (owner choice C3, design section 5.3): a `set` or a create document that
+  # NAMES an `x_` key is outside input (a process definition or a step's input), so it is refused
+  # by name. The stored keys a handler update merges in are never refused: they are not named by
+  # the outside input, they are the record's own (design section 5.3).
+  defp refuse_extension_key(map) when is_map(map) do
+    case TypeExtensions.extension_keys(map) do
+      [] -> :ok
+      [key | _rest] -> {:error, {:extension_key_refused, key}}
     end
   end
 

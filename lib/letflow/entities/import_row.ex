@@ -17,14 +17,44 @@ defmodule Letflow.Entities.ImportRow do
   @doc """
   The first key of `attrs` (sorted) that is not in `allowed`: `{:error, {:field_not_allowed, key}}`,
   else `:ok`. One check for the module write paths (create/update key lists).
+
+  An `x_` key is NOT a caller key: it belongs to the tenant's extension layer, and a module route
+  that takes a record document DROPS it instead of refusing it (REQ-550 slice I3, design
+  `docs/design/x-values-on-module-managed-types.md` section 5.3). The stored value stays and the
+  document the module writes never carries the key (`Letflow.Entities.Records` drops it for an
+  `Owner` write, design section 5.1).
+
+  The import path keeps refusing an `x_` column: a file's columns are checked by `check_cells/3`
+  before this check runs, and an import is an explicit column list written by a person, not an
+  echo of a stored document (owner choice C3).
   """
   @spec check_keys(map(), [String.t()]) :: :ok | {:error, {:field_not_allowed, String.t()}}
   def check_keys(attrs, allowed) do
-    case attrs |> Map.keys() |> Enum.reject(&(&1 in allowed)) |> Enum.sort() do
+    case attrs
+         |> Map.keys()
+         |> Enum.reject(&(&1 in allowed))
+         |> Enum.reject(&extension_key?/1)
+         |> Enum.sort() do
       [] -> :ok
       [key | _] -> {:error, {:field_not_allowed, key}}
     end
   end
+
+  # The tenant layer's key prefix (decision 0067 D2). The layer itself is
+  # `Letflow.Entities.TypeExtensions`; this module must not depend on it (the module write paths
+  # depend on this one), so the prefix is stated here as well.
+  @extension_prefix "x_"
+
+  @doc """
+  True for a key of the tenant's extension layer (a key that starts with `x_`).
+
+  ONE predicate for every module write path that refuses a key of a body (REQ-550 slice I3, design
+  `docs/design/x-values-on-module-managed-types.md` section 5.3): a module route that takes a
+  record document DROPS an `x_` key instead of refusing it, and every module that keeps its own
+  key allow-list asks this function. A key that is not a binary is not a key of the layer.
+  """
+  @spec extension_key?(term()) :: boolean()
+  def extension_key?(key), do: is_binary(key) and String.starts_with?(key, @extension_prefix)
 
   @doc "True for a binary with something other than whitespace in it."
   @spec text?(term()) :: boolean()
