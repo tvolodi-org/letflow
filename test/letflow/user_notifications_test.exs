@@ -29,7 +29,7 @@ defmodule Letflow.UserNotificationsTest do
     u = Ecto.UUID.generate()
 
     assert UserNotifications.kinds() ==
-             ~w(task_assigned count_assigned exam_assigned problem_report_received problem_report_in_work problem_report_question problem_report_answered problem_report_fixed problem_report_not_done)
+             ~w(task_assigned count_assigned exam_assigned exam_result problem_report_received problem_report_in_work problem_report_question problem_report_answered problem_report_fixed problem_report_not_done)
 
     assert :ok = UserNotifications.notify(p, tid, u, "task_assigned", Ecto.UUID.generate(), "T")
 

@@ -220,7 +220,7 @@ sheet's stored `book_value` and prints only on a book line of a card whose curre
   signing uses `AssetsRead` plus the configured role (section 5). No step needs PLATFORM_ADMIN.
 - Flag: module setting `count_enabled` (boolean) of `assets`; absent or false, every asset count route answers 404 as for
   a tenant without the module. Set to true in the test tenant only.
-- Bell notification: out of scope (the closed kind list `task_assigned count_assigned` of
+- Bell notification: out of scope (the closed kind list of
   `lib/letflow/user_notifications.ex` points `count_assigned` at the stock count screen).
 
 ## 9. Build slices
