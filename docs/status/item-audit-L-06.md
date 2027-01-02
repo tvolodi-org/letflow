@@ -2,18 +2,27 @@
 
 **The item.** L-06 of the Letflow dashboard (the portfolio's `ROADMAP.md`, the Letflow table, row
 `L-06`): "Notifications to users (REQ-584)", area `core`, the state the dashboard gives it
-`design` (the task's wording: `designed`), the open task it names `T-0919`.
+`design` (the task's wording: `designed`), and the task the row names `T-0919` — which is finished
+(it wrote the three REQ-584 delivery scenarios under
+`test/fixtures/uat/scenarios/tenant-administration/`).
 
 **The outcome audited.** "Users get notified of assigned work and results".
 
-**Read at.** The product's `origin/main` = `2b9ed01bd4` (2 January 2027) — the tree this branch is
-cut from and the tree this page ships with. Every part below is read in the code, the screens, the
-business-process map and the requirement file; nothing is taken from the dashboard's own state or
-from the wording of a document.
+**Read at.** The product's `origin/main` = `58e2b40f5` (2 January 2027) — the tree this branch
+carries after the merge of the trunk and the tree this page ships with. Every part below is read in
+the code, the screens, the business-process map and the requirement file; nothing is taken from the
+dashboard's own state or from the wording of a document.
 
-*Re-read for this revision.* The claim of every part was re-read in the tree of `2b9ed01bd4`. That
-commit moves REQ-967 in `docs/requirements.yaml` and writes `docs/status/req-967-ac6-ac8-record.md`;
-it touches no notification surface, and every evidence below was checked against it again.
+*Re-read for this revision.* The claim of every part was re-read in the tree of `58e2b40f5`. Since
+the revision the previous reading used (`2b9ed01bd4`) the trunk moved three commits: the owner
+ruling of 2 January 2027 amends REQ-559 and REQ-617 in `docs/requirements.yaml` and the decision
+record `docs/migration/decisions/0067-form-hook-script-validation.md` (both about the form-hook
+record, not about notifications), and two sibling item audits land
+(`docs/status/item-audit-L-01-L-02-L-03-L-04.md` and `docs/status/item-audit-L-19-L-20-L-21.md`).
+None of them touches a notification surface, and every evidence below was checked against the new
+tree again: the eight kinds of the closed list, the three producers of a bell row, the ten
+registered keys and the eight of them that carry their own texts, the two switches that are false in
+the shipped configuration and the delivery-log route are all as they are written here.
 
 **Sources used.** `docs/requirements.yaml` (REQ-563, REQ-584, REQ-597, REQ-800, REQ-815),
 `docs/bp/tenant-admin.json` (BP-TENANT-ADMIN-24, BP-TENANT-ADMIN-26), `docs/bp/exam.json`
@@ -28,8 +37,8 @@ it touches no notification surface, and every evidence below was checked against
 
 | # | Part of the outcome | State | Evidence |
 |---|---|---|---|
-| 1 | The in-app notice that a task was assigned to me | built | The assignment writes the bell row after the commit: `lib/letflow/tasks.ex::notify_assigned` → `lib/letflow/user_notifications.ex::notify` (kind `task_assigned`; REQ-584 and REQ-800). Read: `lib/letflow/routers/me.ex::handle_list_notifications` and `lib/letflow/routers/me.ex::handle_read_notifications`. Screen: `web/src/components/layout/NotificationBell.tsx::NotificationBell` in the shell (`web/src/components/layout/AppShell.tsx::AppShell`), with en/ru/kk texts. Map: BP-TENANT-ADMIN-24 (state `implemented`). A stock count writes its own row too (`lib/letflow/modules/stock/counts.ex::issue`, kind `count_assigned`); a problem report writes six kinds (`lib/letflow/problem_reports/status.ex::notify`). |
-| 2 | The e-mail copy of that notice | built, off by default | `lib/letflow/notifications.ex::after_assignment` → `lib/letflow/notifications.ex::deliver_assignment_copy` → `lib/letflow/notifications.ex::deliver_task_assigned`: one mail per committed (re)assignment and one row in the delivery log. Two gates stand in front of it: the company setting `notifications.email_copy` (absent = off) and the user's own opt-out (`lib/letflow/user_preferences.ex::email_opt_out?`). On QA the mail adapter is the Noop one, so every attempt is written down as `skipped`/`adapter_noop` and nothing leaves the platform (`docs/testing/uat-mail-trap.md`). |
+| 1 | The in-app notice that a task was assigned to me | built | The assignment writes the bell row after the commit: `lib/letflow/tasks.ex::notify_assigned` → `lib/letflow/user_notifications.ex::notify` (kind `task_assigned`; REQ-800 is the requirement of the bell). Read: `lib/letflow/routers/me.ex::handle_list_notifications` and `lib/letflow/routers/me.ex::handle_read_notifications`. Screen: `web/src/components/layout/NotificationBell.tsx::NotificationBell` in the shell (`web/src/components/layout/AppShell.tsx::AppShell`), with en/ru/kk texts. Map: BP-TENANT-ADMIN-24 (state `implemented`). A stock count writes its own row too (`lib/letflow/modules/stock/counts.ex::issue`, kind `count_assigned`); a problem report writes six kinds (`lib/letflow/problem_reports/status.ex::notify`). |
+| 2 | The e-mail copy of that notice | built, off by default | `lib/letflow/notifications.ex::after_assignment` → `lib/letflow/notifications.ex::deliver_assignment_copy` → `lib/letflow/notifications.ex::deliver_task_assigned`: one mail per committed (re)assignment and one row in the delivery log (REQ-584 is the requirement of this mail and of the log). Two gates stand in front of it: the company setting `notifications.email_copy` (absent = off) and the user's own opt-out (`lib/letflow/user_preferences.ex::email_opt_out?`). On QA the mail adapter is the Noop one, so every attempt is written down as `skipped`/`adapter_noop` and nothing leaves the platform (`docs/testing/uat-mail-trap.md`). |
 | 3 | The in-app notice of an exam assignment | NOT built | The closed list of kinds holds eight kinds and none of them is an exam kind (`lib/letflow/user_notifications.ex::Letflow.UserNotifications`); the bell row has exactly three producers — `lib/letflow/tasks.ex::notify_assigned`, `lib/letflow/modules/stock/counts.ex::issue` and `lib/letflow/problem_reports/status.ex::notify` — and the exam is none of them. The exam creates no platform task either (no file under `lib/letflow/modules/exam/` names `Letflow.Tasks`), so a candidate gets no `task_assigned` row. The screen carries no text for such a kind (`web/src/components/layout/notificationMessages.ts::notificationMessages`). |
 | 4 | The e-mail of an exam assignment | built, off by default | `lib/letflow/modules/exam/notifications.ex::assigned` starts the `exam_assigned` delivery of a freshly written assignment, and the router calls it when the assignment is written (`lib/letflow/modules/exam/router.ex::handle_create_assignment`). The application switch is false in the shipped configuration (`config/config.exs::exam_notifications_enabled`), so the candidate receives nothing today; the UAT scenario of this message is blocked by the environment (`test/fixtures/uat/scenario-env-limitations/bilimbaga-exam-notifications-3-assignment-message-person-only.yaml`). |
 | 5 | The in-app notice of a result | NOT built | The closed list of kinds holds `task_assigned`, `count_assigned` and the six `problem_report_*` kinds (`lib/letflow/user_notifications.ex::Letflow.UserNotifications`). The problem-report kinds ARE notices of a result — the text of each of them is in the screen (`web/src/components/layout/notificationMessages.ts::notificationMessages`) — but the result of a FINISHED piece of work (a task, an exam session) has no kind and no producer: the result of a session is written only as a mail (`lib/letflow/modules/exam/notifications.ex::result`). |
