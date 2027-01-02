@@ -152,8 +152,9 @@ cannot (see Consistency, 0053 D7).
 - **The write entry points (decided; the code read on 2026-10-25, re-read on 2027-01-02).** `Records.command_multi/3`
   is NOT used for trigger results: it accepts `kind: :create` and `kind: :update` and no other kind
   (`check_step_command/1` answers `{:command_kind_not_supported, kind}` otherwise; the `:update` clause was added on
-  2026-11-09, so the revision read on 2026-10-25 carried `:create` only), it refuses any command that carries its
-  own `idempotency_key` or `line_key`
+  2026-11-09, so the revision read on 2026-10-25 carried `:create` only; the `:update` line is the module write
+  handler's form, `Letflow.Entities.HandlerWrites.update/3`, and a `StepWrites` line is create-only), it refuses any
+  command that carries its own `idempotency_key` or `line_key`
   (`reject_caller_keys`, `:invalid_step_source`) because it derives `sys:step:<origin id>:<line index>` from a
   mandatory `%StepSource{}` that describes a process-step origin, and a trigger has none; and a duplicate key is
   `:idempotency_conflict`, never the original. The conclusion holds on the other two grounds, so no slice changes.
@@ -427,7 +428,8 @@ Not in the list: bulk import volume handling, outbox pruning of `done` rows, a t
   - D5 "The triggering user id is recorded for attribution, not used for access": a trigger has no user at run
     time; the actor of the original write is recorded for attribution (D5).
 - **0054 / REQ-499** (no amendment): the process-step write path (`HandlerWrites`, `StepWrites` over
-  `Records.command_multi/3`, `sys:step:` keys, create-only) raises triggers through the shared Multi (D1) and its
+  `Records.command_multi/3`, `sys:step:` keys; the kinds are the ones of D3: `StepWrites` writes `kind: :create`
+  only, `HandlerWrites` writes `kind: :create` and `kind: :update`) raises triggers through the shared Multi (D1) and its
   semantics are unchanged; trigger RESULTS do not use `command_multi/3` (D3). D3's lock order is unchanged. Unlike
   0065 D1, no step-path refusal of the write is needed; the only step-path addition is the `trigger_backlog_full`
   refusal code (D6).
