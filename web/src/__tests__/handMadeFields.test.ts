@@ -19,7 +19,6 @@ const SRC_ROOT = path.resolve(__dirname, '..')
 
 const HAND_MADE: Record<string, { count: number; reason?: string }> = {
   'auth/CompanyNotFound.tsx': { count: 1 },
-  'components/admin/PrintLayoutEditor.tsx': { count: 3 },
   'components/canvas/ConditionDialog.tsx': { count: 1 },
   'components/entities/EntityFilterBuilder.tsx': { count: 3 },
   'components/entities/EntityViewBar.tsx': { count: 3 },
@@ -67,7 +66,6 @@ const HAND_MADE: Record<string, { count: number; reason?: string }> = {
   'modules/stock/documents/LinesEditor.tsx': { count: 2 },
   'pages/LoginPage.tsx': { count: 2 },
   'pages/admin/AppearanceSettingsPage.tsx': { count: 1 },
-  'pages/admin/PrintTemplatesPage.tsx': { count: 3 },
   'pages/admin/moduleLifecycle/ModuleUninstallPage.tsx': { count: 3 },
   'pages/admin/modules/ProcessModulesPage.tsx': { count: 1 },
   'pages/admin/onboarding/OnboardingResultPage.tsx': { count: 1 },

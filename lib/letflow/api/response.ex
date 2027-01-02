@@ -346,6 +346,14 @@ defmodule Letflow.Api.Response do
   def form_hook_failed(conn, code), do: send_problem(conn, Error.form_hook_failed(code))
 
   @doc """
+  HTTP 409 — the tenant's script kill switch is on, so the form check did not run (L08-S5);
+  see `Error.form_hook_scripts_disabled/0`.
+  """
+  @spec form_hook_scripts_disabled(Plug.Conn.t()) :: Plug.Conn.t()
+  def form_hook_scripts_disabled(conn),
+    do: send_problem(conn, Error.form_hook_scripts_disabled())
+
+  @doc """
   HTTP 422 — a definition binding a tenant script that is not runnable as bound (GH 2534 PR
   7c-1, design gh2534-7c-script-handler.md 4.5). The node id is the caller's own graph; the
   reason is a closed code. One body for every route that activates a definition (activate,

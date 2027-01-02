@@ -32,5 +32,7 @@ export const examModuleDefinition: ModuleDefinition = {
   navLabels: examNavLabels,
   // T-5755: the bell row of an exam assignment opens the candidate's own exam list. The core bell
   // names no module, so the module declares the route of its own kind here.
-  notificationLinks: { exam_assigned: '/exam' },
+  // T-5756: the bell row of a result opens the candidate's own result of that session; the token
+  // `{ref}` is the reference of the row (the session id).
+  notificationLinks: { exam_assigned: '/exam', exam_result: '/exam/sessions/{ref}/result' },
 }

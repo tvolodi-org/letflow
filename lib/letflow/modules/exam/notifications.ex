@@ -20,12 +20,21 @@ defmodule Letflow.Modules.Exam.Notifications do
   of the exam MAIL channel, the bell row is the notice of the platform itself, and the bell rows
   of the other kinds stand behind no flag either. The slice of `docs/status/item-audit-L-06.md`
   (S1) decides so and says why.
+
+  The bell row of a RESULT (`Letflow.UserNotifications`, the kind `exam_result`) is written by
+  `result/3` next to the mail of the same event, and it does NOT stand behind the flag either,
+  for the same reason: the flag switches the exam MAIL channel, the bell row is the notice of
+  the platform itself (S2 of the same audit decides so and says why). The row is written for the
+  candidate of the scored session and for nobody else, and it carries the session id as its
+  reference. A replayed submit writes no row (the session was already scored) and a
+  grading-pending outcome (`passed: nil`) writes none either: there is no result to announce yet.
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.Entities.Record.Latest
   alias Letflow.Identity.Tenant
+  alias Letflow.Identity.User
   alias Letflow.Notifications
   alias Letflow.Notifications.Delivery
   alias Letflow.Repo
@@ -41,17 +50,24 @@ defmodule Letflow.Modules.Exam.Notifications do
   @doc """
   Starts the `exam_result` delivery for a freshly scored session. `ref` carries the session,
   user and exam ids taken from the locked session row.
+
+  The in-app bell row of the same event (`Letflow.UserNotifications`, the kind `exam_result`) is
+  written for the candidate whatever the flag says (the row is not a mail): see the moduledoc.
   """
   @spec result(String.t(), map(), map()) :: :ok
   def result(prefix, %{session_id: session_id, user_id: user_id, exam_id: exam_id}, outcome) do
-    if enabled?() and sendable?(outcome) do
-      Notifications.start_delivery(
-        "exam_result",
-        user_id,
-        session_id,
-        fn user, prefix, tenant -> values(user, prefix, tenant, exam_id, outcome) end,
-        prefix
-      )
+    if sendable?(outcome) do
+      bell_result(prefix, user_id, session_id, exam_id)
+
+      if enabled?() do
+        Notifications.start_delivery(
+          "exam_result",
+          user_id,
+          session_id,
+          fn user, prefix, tenant -> values(user, prefix, tenant, exam_id, outcome) end,
+          prefix
+        )
+      end
     end
 
     :ok
@@ -130,6 +146,42 @@ defmodule Letflow.Modules.Exam.Notifications do
     _exception -> :ok
   catch
     _kind, _reason -> :ok
+  end
+
+  # The in-app bell row of the result (the slice S2 of docs/status/item-audit-L-06.md).
+  # Written for the candidate of the scored session only; the row carries the session id as its
+  # reference. Best effort: it never raises and never keeps the mail of the same event from being
+  # started.
+  defp bell_result(prefix, user_id, session_id, exam_id) do
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
+         {:ok, candidate_id} <- Ecto.UUID.cast(user_id),
+         %User{} <- candidate(prefix, candidate_id) do
+      UserNotifications.notify(
+        prefix,
+        tenant_id,
+        candidate_id,
+        "exam_result",
+        session_id,
+        bell_title(exam_id, prefix, tenant_locale(tenant_id))
+      )
+    end
+
+    :ok
+  rescue
+    _exception -> :ok
+  catch
+    _kind, _reason -> :ok
+  end
+
+  # The candidate of the session, read in the tenant's OWN schema: a row is written for a user of
+  # this tenant only, the way the mail of the same event reads its recipient (INV-1). A user id of
+  # another tenant (or of no tenant) writes no row.
+  defp candidate(prefix, user_id) do
+    Repo.get(User, user_id, prefix: prefix)
+  rescue
+    _exception -> nil
+  catch
+    _kind, _reason -> nil
   end
 
   # The title of the row is the name of the exam in the locale of the tenant. A title that cannot

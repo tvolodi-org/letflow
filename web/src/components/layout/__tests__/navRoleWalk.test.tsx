@@ -121,8 +121,8 @@ const REFUSED = ['permission-denied', 'access-error', 'not-found-page']
 // assets settings entry; T-4368 adds the maintenance calendar; T-4409 adds the HR officers entry, which T-4555 removes again with the list it belonged to). T-4774 adds the Dictionaries entry (59). T-4513: Promotion
 // Reviews and DLQ left the company administrator's menu (they are tools of the platform now), so the count is two lower.
 // REQ-780: the storekeeper (CodesRead) sees Codes, so 13.
-// T-4953 adds the two maintenance entries of the classes and the settings (61). T-4957 adds the plans entry (62).
-const EXPECTED_COUNT: Record<NavRole, number> = { admin: 62, storekeeper: 13, worker: 4, scoped: 2 }
+// T-4953 adds the two maintenance entries of the classes and the settings (61). T-4957 adds the plans entry (62). T-5732 removes Print templates (61).
+const EXPECTED_COUNT: Record<NavRole, number> = { admin: 61, storekeeper: 13, worker: 4, scoped: 2 }
 
 describe('T-1522 walk: every visible sidebar entry opens a page, for each role', () => {
   it.each(['admin', 'storekeeper', 'worker', 'scoped'] as const)('%s', async (role) => {

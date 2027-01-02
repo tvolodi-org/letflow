@@ -3,6 +3,9 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
   REQ-563 / GH #3199: R1 the registry key set and allow-list, N1 no secret-looking name.
   REQ-815 / GH #4340: R4..R7 the six registered mail templates in the three languages of the
   platform, the language part of the locale and the moduledoc that states the rule.
+  L-06 S4 (item audit `docs/status/item-audit-L-06.md`, slice S4): S4a..S4g the two keys that
+  shipped no texts of their own (`problem_report_status`, `tenant_registered`) carry their own
+  Russian and Kazakh texts, and the fallback of the registry is left as it is.
   """
 
   use ExUnit.Case, async: true
@@ -19,12 +22,23 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
   # The keys that shipped their own texts before REQ-815 (T-3027, T-4606).
   @translated_before ~w(problem_report_handled stock_conclusion_expiry)
 
+  # L-06 S4: the two keys that shipped NO texts of their own until this slice.
+  @translated_l06 ~w(problem_report_status tenant_registered)
+
   defp placeholders_in(text) do
     ~r/\{([a-z_]+)\}/
     |> Regex.scan(text)
     |> Enum.map(fn [_whole, name] -> name end)
     |> Enum.uniq()
     |> Enum.sort()
+  end
+
+  # The placeholder names of a text in the ORDER they appear in it: the Russian and the
+  # Kazakh text of a key carry the placeholders of the English text in the same order.
+  defp placeholders_in_order(text) do
+    ~r/\{([a-z_]+)\}/
+    |> Regex.scan(text)
+    |> Enum.map(fn [_whole, name] -> name end)
   end
 
   test "RG1 the ten keys have the exact allow-lists" do
@@ -109,8 +123,10 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
     assert Registry.default("problem_report_handled", :subject, "de") ==
              Registry.default("problem_report_handled", :subject)
 
-    # a key without translations answers the same text in every locale
-    for locale <- ~w(en ru kk) do
+    # the fallback of the registry: a LOCALE the key does not translate answers the English
+    # text. Since L-06 S4 every registered key carries its own ru and kk texts, so the
+    # fallback is the one of the locale, not the one of a key without translations.
+    for locale <- ["de", "uz", "en-GB", nil] do
       assert Registry.default("tenant_registered", :subject, locale) ==
                Registry.default("tenant_registered", :subject)
     end
@@ -199,7 +215,8 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
       end
 
       # a key that ships a ru and a kk text answers it for the language of the locale
-      for key <- @translated ++ @translated_before, field <- [:subject, :body] do
+      for key <- @translated ++ @translated_before ++ @translated_l06,
+          field <- [:subject, :body] do
         assert Registry.default(key, field, "ru-KZ") == Registry.default(key, field, "ru")
         assert Registry.default(key, field, "kk-KZ") == Registry.default(key, field, "kk")
       end
@@ -236,6 +253,97 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
 
       assert moduledoc =~ "MACHINE DRAFT"
       assert moduledoc =~ "reader"
+    end
+  end
+
+  describe "L-06 S4 the two keys that shipped no texts of their own" do
+    test "S4a problem_report_status answers its own ru and kk texts" do
+      assert Registry.default("problem_report_status", :subject, "ru") ==
+               "Ваше обращение {report_number}: {status_text}"
+
+      assert Registry.default("problem_report_status", :body, "ru") ==
+               "Здравствуйте, {user_name}! Ваше обращение {report_number} изменилось: " <>
+                 "{status_text}. {reply_text} {tenant_name}"
+
+      assert Registry.default("problem_report_status", :subject, "kk") ==
+               "Сіздің өтінішіңіз {report_number}: {status_text}"
+
+      assert Registry.default("problem_report_status", :body, "kk") ==
+               "Сәлемсіз, {user_name}! Сіздің өтінішіңіз {report_number} өзгерді: " <>
+                 "{status_text}. {reply_text} {tenant_name}"
+    end
+
+    test "S4b tenant_registered answers its own ru and kk texts" do
+      assert Registry.default("tenant_registered", :subject, "ru") ==
+               "Компания {tenant_slug} зарегистрирована"
+
+      assert Registry.default("tenant_registered", :body, "ru") ==
+               "Здравствуйте, {registered_by}! Компания {tenant_name} ({tenant_slug}) " <>
+                 "зарегистрирована."
+
+      assert Registry.default("tenant_registered", :subject, "kk") ==
+               "Компания {tenant_slug} тіркелді"
+
+      assert Registry.default("tenant_registered", :body, "kk") ==
+               "Сәлемсіз, {registered_by}! Компания {tenant_name} ({tenant_slug}) тіркелді."
+    end
+
+    test "S4c neither of the two answers the English text in a ru or a kk locale" do
+      for key <- @translated_l06, field <- [:subject, :body] do
+        refute Registry.default(key, field, "ru") == Registry.default(key, field),
+               "#{key} #{field}"
+
+        refute Registry.default(key, field, "kk") == Registry.default(key, field),
+               "#{key} #{field}"
+
+        refute Registry.default(key, field, "ru") == Registry.default(key, field, "kk"),
+               "#{key} #{field}"
+      end
+    end
+
+    test "S4d a locale outside ru, kk and en answers the English text" do
+      for key <- @translated_l06,
+          field <- [:subject, :body],
+          locale <- ["de", "uz", "en-GB", nil] do
+        assert Registry.default(key, field, locale) == Registry.default(key, field, "en"),
+               "#{key} #{field} #{inspect(locale)}"
+      end
+    end
+
+    test "S4e the ru and the kk text carry the placeholders of the English text in the same order" do
+      for key <- @translated_l06, field <- [:subject, :body] do
+        en = placeholders_in_order(Registry.default(key, field, "en"))
+        ru = placeholders_in_order(Registry.default(key, field, "ru"))
+        kk = placeholders_in_order(Registry.default(key, field, "kk"))
+
+        assert ru == en, "#{key} #{field}"
+        assert kk == en, "#{key} #{field}"
+
+        for name <- en do
+          assert name in Registry.placeholders(key), "#{key} #{field} #{name}"
+        end
+      end
+    end
+
+    test "S4f the allow-list of the two entries does not change" do
+      assert Registry.placeholders("problem_report_status") ==
+               ~w(user_name report_number status_text reply_text tenant_name)
+
+      assert Registry.placeholders("tenant_registered") ==
+               ~w(tenant_name tenant_slug registered_by)
+    end
+
+    test "S4g the texts of the two keys pass the validation a tenant's own text passes" do
+      for key <- @translated_l06, locale <- ~w(en ru kk), field <- [:subject, :body] do
+        text = Registry.default(key, field, locale)
+
+        checked =
+          if field == :subject,
+            do: NotificationTemplates.validate_subject(key, text),
+            else: NotificationTemplates.validate_body(key, text)
+
+        assert {:ok, _} = checked, "#{key} #{field} #{locale}"
+      end
     end
   end
 end

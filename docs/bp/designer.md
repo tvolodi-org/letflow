@@ -1072,12 +1072,13 @@ A script runs with no access to the file system, network or other tenants; the k
 
 **Steps.**
 
-1. **TENANT_ADMIN**: call `PUT /api/v1/script-policy/kill-switch`, function `Letflow.Scripts.Runtime`
-   Result: the kill switch stops script runs
+1. **TENANT_ADMIN**: call `PUT /api/v1/script-policy/kill-switch`, function `Letflow.Scripts.Runtime`, `Letflow.Scripts.FormValidation`
+   Result: the kill switch stops script runs: the service task, the record hook and the form check
 
 **Refusals.**
 
 - script_busy / killed: the run is refused, the record write fails closed
+- the kill switch on: the form check answers 409 scripts_disabled and the script does not run
 
 **Runner scenario.**
 

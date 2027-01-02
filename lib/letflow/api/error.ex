@@ -604,6 +604,29 @@ defmodule Letflow.Api.Error do
   end
 
   @doc """
+  HTTP 409 — Scripts Disabled (the tenant's own kill switch, L08-S5). The tenant's script kill
+  switch is on, so the node's `form_validation` script did not run and the completion was refused;
+  nothing was written.
+
+  The body carries the constant `code` `"scripts_disabled"` and nothing else: no source, key,
+  version, sha256 or submitted value can reach it (INV-2, INV-4). The status is 409 and not the 503
+  of `form_hook_failed/1`: the switch is a decision of the tenant's own administrator and not a
+  fault of the platform, and it does not clear on a retry (the record hook answers the same switch
+  with 409).
+  """
+  @spec form_hook_scripts_disabled() :: t()
+  def form_hook_scripts_disabled do
+    %__MODULE__{
+      type: @problems_base <> "scripts-disabled",
+      title: "Scripts Disabled",
+      status: 409,
+      detail:
+        "the tenant's script kill switch is on, so the check script did not run; ask an administrator",
+      extensions: %{"code" => "scripts_disabled"}
+    }
+  end
+
+  @doc """
   HTTP 422 — a completion submitted the redaction sentinel for a restricted variable the caller
   cannot read (decision 0062 R8/R9). Nothing was written. The body carries the constant `code`
   `"redacted_value_submitted"` and the sorted key NAMES; no value, label or sentinel text.

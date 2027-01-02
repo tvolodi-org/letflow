@@ -471,6 +471,60 @@ defmodule Letflow.Scripts.FormValidationRunTest do
     end
   end
 
+  describe "L08-S5: the tenant's own kill switch" do
+    test "the switch on refuses the run with scripts_disabled and starts no sandbox", %{
+      schema: schema
+    } do
+      stub!()
+      rule = publish!(schema, "k1", "return { ok = true }")
+      P.kill_switch!(schema, true)
+
+      assert FormValidation.run(schema, pin(rule), facts()) ==
+               {:error, :scripts_disabled, @not_started}
+
+      assert StubRunner.calls() == []
+    end
+
+    test "the switch is read before the row of the version is loaded", %{schema: schema} do
+      stub!()
+      # A pin that names no version at all: with the switch off the row load refuses
+      # (script_rejected), with the switch on the refusal is the switch's own code.
+      P.kill_switch!(schema, true)
+
+      assert FormValidation.run(
+               schema,
+               %{script_key: "nowhere", script_version: 1, script_sha256: "0"},
+               facts()
+             ) ==
+               {:error, :scripts_disabled, @not_started}
+
+      assert StubRunner.calls() == []
+    end
+
+    test "the switch off runs the script as it does today", %{schema: schema} do
+      stub!()
+      StubRunner.reply(ok_reply())
+      rule = publish!(schema, "k2", "return { ok = true }")
+      P.kill_switch!(schema, false)
+
+      assert {:ok, :accepted} = FormValidation.run(schema, pin(rule), facts())
+      assert length(StubRunner.calls()) == 1
+    end
+
+    test "the switch is read at run time, not at the publish of the version", %{schema: schema} do
+      stub!()
+      # The version is published while the switch is off, and the switch is turned on
+      # afterwards: the run is refused (the switch is read at run time).
+      rule = publish!(schema, "k3", "return { ok = true }")
+      P.kill_switch!(schema, true)
+
+      assert FormValidation.run(schema, pin(rule), facts()) ==
+               {:error, :scripts_disabled, @not_started}
+
+      assert StubRunner.calls() == []
+    end
+  end
+
   describe "criterion 6: restriction filter" do
     # `restricted_a` of the criterion stands for a label "<entity_type>.<field>"; the labels here
     # are "customer.name" and "customer.email".

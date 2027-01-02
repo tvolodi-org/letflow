@@ -145,6 +145,7 @@ defmodule Letflow.Engine.CompleteTaskFormHookTest do
     )
   end
 
+  # The query count of `fun` and the table (`meta.source`, nil for raw SQL) of each query.
   defp count_queries(fun) do
     test_pid = self()
     handler = {__MODULE__, make_ref()}
@@ -152,20 +153,23 @@ defmodule Letflow.Engine.CompleteTaskFormHookTest do
     :telemetry.attach(
       handler,
       [:letflow, :repo, :query],
-      fn _event, _m, _meta, _ -> if self() == test_pid, do: send(test_pid, :query) end,
+      fn _event, _m, meta, _ ->
+        if self() == test_pid, do: send(test_pid, {:query, meta[:source]})
+      end,
       nil
     )
 
     result = fun.()
     :telemetry.detach(handler)
-    {result, drain(0)}
+    sources = drain([])
+    {result, length(sources), sources}
   end
 
-  defp drain(n) do
+  defp drain(sources) do
     receive do
-      :query -> drain(n + 1)
+      {:query, source} -> drain([source | sources])
     after
-      0 -> n
+      0 -> sources
     end
   end
 
@@ -240,10 +244,13 @@ defmodule Letflow.Engine.CompleteTaskFormHookTest do
       hooked = start!(t, hook_attrs(rule))
       plain = start!(t, %{})
 
-      {{:ok, _}, without_hook} = count_queries(fn -> complete(t, plain, %{"amount" => 5}) end)
-      {{:ok, _}, with_hook} = count_queries(fn -> complete(t, hooked, %{"amount" => 5}) end)
+      {{:ok, _}, without_hook, plain_sources} =
+        count_queries(fn -> complete(t, plain, %{"amount" => 5}) end)
 
-      {{:ok, _pins}, reconstruct_alone} =
+      {{:ok, _}, with_hook, hooked_sources} =
+        count_queries(fn -> complete(t, hooked, %{"amount" => 5}) end)
+
+      {{:ok, _pins}, reconstruct_alone, _} =
         count_queries(fn ->
           PinResolver.reconstruct_effective_pins(hooked, prefix: t.schema_name)
         end)
@@ -252,7 +259,11 @@ defmodule Letflow.Engine.CompleteTaskFormHookTest do
       # transaction) in addition to the one ScriptRule row load: see the design, finding 1.
       # GH #3524 (F-4 part B): the hook run also writes its audit row and looks up the HMAC key: 7
       # more queries (audit chain lock and tail reads, the insert, tenant and secret reads; measured).
-      assert with_hook == without_hook + reconstruct_alone + 1 + 7
+      # L08-S5: the hook also reads the tenant's script kill switch (one `script_policy` row,
+      # `Policy.kill_switch_on?/1`) once per run, before the ScriptRule row: 1 more query.
+      assert with_hook == without_hook + reconstruct_alone + 1 + 1 + 7
+      assert Enum.count(plain_sources, &(&1 == "script_policy")) == 0
+      assert Enum.count(hooked_sources, &(&1 == "script_policy")) == 1
 
       assert [{"return { ok = true }", input, opts}] = StubRunner.calls()
       assert opts[:tenant] == t.schema_name
