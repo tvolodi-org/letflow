@@ -821,3 +821,28 @@ describe('guard: a scenario chooses the year of its days on the working calendar
     ])
   })
 })
+
+describe('guard: the name of the company of a run holds no word the walk asks the screen for (T-5799)', () => {
+  // The side menu shows the name of the company on every screen of its users, and a text verb matches a
+  // SUBSTRING in any case: a company "UAT deactivate user <run>" answered for the dialog "Deactivate user"
+  // and for the button "Deactivate", so one check was always red and the others were always green.
+  type Step = { ui?: Record<string, unknown>[] }
+  const clashes = (steps: Step[]): string[] => {
+    const ui = steps.flatMap((s) => s.ui ?? [])
+    const names = ui.flatMap((el) => {
+      const name = (el.fill as Record<string, string> | undefined)?.Name
+      // The variables of the run are no text of the file: '${slug}' must not answer for the label "Slug".
+      return name ? [name.replace(/\$\{[^}]*\}/g, '').toLowerCase()] : []
+    })
+    return ui.flatMap((el) =>
+      [el.expect_visible, el.expect_text, el.expect_not_text].filter(
+        (text): text is string => typeof text === 'string' && names.some((name) => name.includes(text.toLowerCase())),
+      ),
+    )
+  }
+
+  it('BP-TENANT-ADMIN-06-deactivate-user-ui.json', () => {
+    const raw = JSON.parse(readFileSync(join(DIR, 'BP-TENANT-ADMIN-06-deactivate-user-ui.json'), 'utf8')) as { steps: Step[] }
+    expect(clashes(raw.steps)).toEqual([])
+  })
+})
