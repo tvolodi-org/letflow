@@ -279,6 +279,75 @@ defmodule Letflow.Modules.Catalog do
   end
 
   @doc """
+  Whether the module `module_id` lets a tenant extend `entity_type` with `x_` fields (REQ-550,
+  decision 0067 OP-1, slice I6).
+
+  The opt-OUT list of the module's manifest (`:non_extensible_entity_types`) holds the types the
+  module keeps for itself: a type on the list is not extensible, every other managed type of the
+  module is. A module that declares no list extends every type it manages.
+
+  A module that is not registered (a module removed from the build, a type of a module the tenant
+  never installed) answers `true`: the flag is opt-OUT, so only the module itself may close its
+  own type. The caller (`Letflow.Entities.TypeExtensions`) refuses a closed type before it looks
+  at the caller.
+  """
+  @spec extensible?(module_id :: term(), entity_type :: term()) :: boolean()
+  def extensible?(module_id, entity_type) when is_binary(module_id) and is_binary(entity_type) do
+    case fetch(module_id) do
+      {:ok, entry_module} ->
+        entity_type not in Map.get(entry_module.manifest(), :non_extensible_entity_types, [])
+
+      {:error, _reason} ->
+        true
+    end
+  end
+
+  def extensible?(_module_id, _entity_type), do: true
+
+  @doc """
+  The `x_` keys of a module's entity definitions (REQ-550, decision 0067 R0, slice I6).
+
+  The `x_` namespace belongs to the tenant extension layer, so a module may not name a field or a
+  validation with that prefix. `entity_definitions` are the entries of a module's pack (the list
+  under the pack's `"entity_definitions"` key); the answer is a list of `{entity_type, key}`
+  pairs, empty when the module uses no `x_` key.
+
+  The rule itself is `validate_extension_keys/1`, which `validate/2` runs over the pack of every
+  module.
+  """
+  @spec extension_keys(entity_definitions :: [map()]) :: [{String.t(), String.t()}]
+  def extension_keys(entity_definitions) when is_list(entity_definitions) do
+    Enum.flat_map(entity_definitions, fn definition ->
+      entity_type = Map.get(definition, "name")
+      definition_json = Map.get(definition, "definition_json", %{})
+
+      keys =
+        Map.get(definition_json, "fields", []) ++ Map.get(definition_json, "constraints", [])
+
+      for key <- keys,
+          name = Map.get(key, "name"),
+          is_binary(name),
+          String.starts_with?(name, "x_"),
+          do: {entity_type, name}
+    end)
+  end
+
+  def extension_keys(_entity_definitions), do: []
+
+  @doc """
+  Rule 23 of `validate/2` (REQ-550, decision 0067 R0, slice I6): a module may not use an `x_`
+  field or validation key. Answers `:ok` or the first offending `{entity_type, key}`.
+  """
+  @spec validate_extension_keys(entity_definitions :: [map()]) ::
+          :ok | {:error, {:module_uses_extension_key, String.t(), String.t()}}
+  def validate_extension_keys(entity_definitions) do
+    case extension_keys(entity_definitions) do
+      [] -> :ok
+      [{entity_type, key} | _rest] -> {:error, {:module_uses_extension_key, entity_type, key}}
+    end
+  end
+
+  @doc """
   Like `fetch/1`, for the install: an entry module that exports `enabled?/0` (a release flag, REQ-893)
   and answers false is `{:error, :not_found}`, as an unknown id. Modules without it are always installable.
   """
@@ -1099,6 +1168,7 @@ defmodule Letflow.Modules.Catalog do
          :ok <- validate_unique_id(manifest, known_manifests),
          :ok <- validate_route_policy_permissions_declared(manifest),
          :ok <- validate_manages_entity_types(manifest),
+         :ok <- validate_non_extensible_entity_types(manifest),
          :ok <- validate_widens_grants(manifest),
          :ok <- validate_grants_widening(manifest),
          :ok <- validate_permissions_not_declared_elsewhere(manifest, known_manifests),
@@ -1118,7 +1188,8 @@ defmodule Letflow.Modules.Catalog do
              entry_module
            ),
          :ok <- validate_reference_targets(manifest),
-         :ok <- validate_dictionary_fields(manifest) do
+         :ok <- validate_dictionary_fields(manifest),
+         :ok <- validate_no_extension_keys(manifest) do
       validate_menu(manifest, known_manifests)
     end
   end
@@ -1480,6 +1551,62 @@ defmodule Letflow.Modules.Catalog do
 
       {:ok, other} ->
         {:error, {:invalid_manages_entity_types, other}}
+    end
+  end
+
+  # Rule 22 (REQ-550, decision 0067 OP-1, slice I6): the optional `:non_extensible_entity_types`
+  # list, the opt-OUT of decision 0067 OP-1. Absent means every managed type of the module is
+  # extensible. Every name must be a managed name, distinct, and one the module manages: a type
+  # the module does not manage cannot be closed by it.
+  defp validate_non_extensible_entity_types(manifest) do
+    case Map.fetch(manifest, :non_extensible_entity_types) do
+      :error ->
+        :ok
+
+      {:ok, names} when is_list(names) ->
+        managed = List.wrap(Map.get(manifest, :manages_entity_types, []))
+
+        if Enum.all?(names, &ManagedTypes.managed_name?/1) and
+             length(Enum.uniq(names)) == length(names) and
+             Enum.all?(names, &(&1 in managed)) do
+          :ok
+        else
+          {:error, {:invalid_non_extensible_entity_types, names}}
+        end
+
+      {:ok, other} ->
+        {:error, {:invalid_non_extensible_entity_types, other}}
+    end
+  end
+
+  # Rule 23 (REQ-550, decision 0067 R0, slice I6): a module may not use an `x_` field or
+  # validation key; the prefix belongs to the tenant extension layer. The module's own pack holds
+  # the definitions it installs, so the pack is the source of the keys. A pack that cannot be read
+  # (no pack, or a path the build does not carry) is skipped, as `module_pack_ids/0` skips it.
+  defp validate_no_extension_keys(manifest) do
+    manifest
+    |> pack_entity_definitions()
+    |> validate_extension_keys()
+  end
+
+  defp pack_entity_definitions(manifest) do
+    case Map.get(manifest, :pack) do
+      nil ->
+        []
+
+      pack_path when is_binary(pack_path) ->
+        full_path = Path.join(Application.app_dir(:letflow, "priv"), pack_path)
+
+        with {:ok, contents} <- File.read(full_path),
+             {:ok, %{"entity_definitions" => definitions}} when is_list(definitions) <-
+               Jason.decode(contents) do
+          definitions
+        else
+          _unreadable_or_without_definitions -> []
+        end
+
+      _other ->
+        []
     end
   end
 
