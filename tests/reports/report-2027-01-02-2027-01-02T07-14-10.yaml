@@ -1,0 +1,19 @@
+runId: 2027-01-02T07-14-10
+date: '2027-01-02'
+evaluatedPatterns:
+  - msw-import
+  - http-mock-adapter
+  - raw-fetch-outside-client
+  - literal-colour
+  - native-confirm
+  - tenant-slug-in-source
+  - inline-query-key
+  - inline-stale-time
+  - missing-query-state-boundary
+  - test-only-or-skip
+  - dead-admin-prefix
+  - list-detail-own-shell
+  - list-detail-direct-split
+  - master-detail-import
+  - create-in-list-pane
+violations: []
