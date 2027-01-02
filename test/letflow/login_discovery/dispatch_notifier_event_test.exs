@@ -358,7 +358,7 @@ defmodule Letflow.LoginDiscovery.DispatchNotifierEventTest do
       end
     end
 
-    test "the registry attaches exactly its five events, none a login-discovery event" do
+    test "the registry attaches exactly its six events, none a login-discovery event" do
       src = code("lib/letflow/metrics/registry.ex")
 
       [events] =
@@ -374,7 +374,9 @@ defmodule Letflow.LoginDiscovery.DispatchNotifierEventTest do
                [:letflow, :repo, :query],
                [:letflow, :http, :request],
                # REQ-497 1b metrics family 7. The guard stays: no handler on a login-discovery event.
-               [:letflow, :scope, :shadow, :would_deny]
+               [:letflow, :scope, :shadow, :would_deny],
+               # REQ-606 slice T-2 metrics family 9 (the record-trigger loop-suppression counter).
+               [:letflow, :record_triggers, :loop_suppressed]
              ]
     end
 
