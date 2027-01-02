@@ -115,6 +115,8 @@ controls.md section 3) and three series across many kinds (Л/С serves both hir
   `none`, suffix `Л/С`), `hr.order.k` (period `year`, suffix `К`), `hr.order.p` (period `year`, suffix `П`), padding 2;
 - approving the order CREATES its register row in the same transaction: the number is allocated by the existing records step,
   the register line and the number appear together, and a failed approval rolls both back (no gap from a failed approve);
+- the number of a YEAR series is taken from the sequence of the year of the order's OWN date (the owner, 2 Jan 2027: the year
+  of the number and the year of the order never differ, even when the order of December is approved in January);
 - cancelling calls `NumberSequences.cancel_number("hr_order_reg_<series>", register_row_id, actor_id, prefix)`
   (`lib/letflow/number_sequences.ex`), which returns the number if it is the last of its (series, period) or logs a gap,
   and refuses a second cancel (`:already_cancelled`). Its log is read by `list_gap_log/2` ().
@@ -147,7 +149,7 @@ writes nothing (no number used).
 |---|---|---|
 | kind is in the closed list | create | `unknown_order_kind` |
 | employee count fits the kind (one, or 1 to 200); every id is a card of this tenant with status not `candidate` (bonus), as the kind says | create, edit, approve | `employees_invalid` |
-| `order_date` present; for a year series its year equals the year of the approval instant in the tenant zone (decision 4) | approve | `order_date_outside_period` |
+| `order_date` present; for a year series its year equals the year of the approval instant in the tenant zone, or its month is December of the year before it AND the approval instant is in January of the tenant zone (decision 4, as amended by the owner on 2 Jan 2027: an order dated in December may be approved in January) | approve | `order_date_outside_period` |
 | `basis` non-blank, at most 500 bytes; `title`, `legal_basis`, `place` at most 500 bytes each (byte bound first) | create, edit | `field_invalid` |
 | edit or delete only in state `draft` | edit, delete | `order_not_draft` |
 | approve only from `draft` (mode `one person`) | approve | `order_not_draft` |
@@ -268,8 +270,12 @@ the walk compares only the orders it made.
 3. **The bonus order kind moves from H7 into H2** as the engine's first kind (no postings, several employees): the engine and
    its screens need a real kind to be tested end to end. H7 keeps the card's "Documents" tab, the director's view and "my open
    processes".
-4. **A year-series order is approved only in the year of its order date** (refusal `order_date_outside_period`), so the year of
-   the number and the year of the order never differ. UAT assumption, to be confirmed by the process owner.
+4. **A year-series order is approved in the year of its order date** (refusal `order_date_outside_period`), so the year of
+   the number and the year of the order never differ. The owner amended the rule of the year on 2 Jan 2027 (T-5689): the
+   order date may also be in DECEMBER of the year before the approval, and such an order is numbered in the sequence of the
+   year of its OWN date, not of the approval. The exception is open in JANUARY only: the order of December is approved on
+   the last day of January and refused on the first of February. An order older than December of the year before the
+   approval is still refused.
 5. **A closed order can be cancelled** (controls.md section 3 lists approved and printed): a signed paper order is the usual
    case for a cancelling order. UAT assumption, to be confirmed by the process owner.
 6. **A bonus order has 1 to 200 employees**: an input bound of this design, not a legal rule. UAT assumption.
