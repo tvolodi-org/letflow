@@ -134,8 +134,10 @@ defmodule Letflow.Modules.Hr.Orders do
   @doc """
   Execute and approve in mode one person (design 5.2), in ONE transaction: lock the order, check
   it is a draft and (year series) that its date is in the year of the approval instant in the
-  tenant zone, create the register row of its series (the records pipeline allocates the number
-  under the counter lock), write the two history facts as two separate record versions
+  tenant zone or in December of the year before it (the rule of the year, `order_period/2`),
+  create the register row of its series (the records pipeline allocates the number under the
+  counter lock, from the sequence of the year of the order's OWN date), write the two history
+  facts as two separate record versions
   (`executed`, then `approved`; the actor and the instant of each are the event's own), then run
   the kind's `post/3`. Any refusal rolls everything back, so a failed approval uses no number.
   Returns `{:ok, order}` with the formatted `number` added. Refusals: `:not_found`,
@@ -159,8 +161,8 @@ defmodule Letflow.Modules.Hr.Orders do
            :ok <- lock(prefix, order["record_id"]),
            {:ok, order} <- get(prefix, id),
            :ok <- check_draft(order),
-           :ok <- check_period(prefix, order),
-           {:ok, reg_id} <- create_register_row(prefix, order, actor),
+           {:ok, period} <- order_period(prefix, order),
+           {:ok, reg_id} <- create_register_row(prefix, order, actor, period),
            {:ok, _} <- set_state(prefix, order, %{"state" => "executed"}, actor),
            approved = approved_values(prefix, order, reg_id),
            {:ok, _} <-
@@ -189,8 +191,8 @@ defmodule Letflow.Modules.Hr.Orders do
            :ok <- lock(prefix, order["record_id"]),
            {:ok, order} <- get(prefix, id),
            :ok <- check_executed(order),
-           :ok <- check_period(prefix, order),
-           {:ok, reg_id} <- create_register_row(prefix, order, actor),
+           {:ok, period} <- order_period(prefix, order),
+           {:ok, reg_id} <- create_register_row(prefix, order, actor, period),
            approved = approved_values(prefix, order, reg_id),
            {:ok, _} <- set_state(prefix, order, approved, actor),
            {:ok, order} <- get(prefix, id),
@@ -246,7 +248,12 @@ defmodule Letflow.Modules.Hr.Orders do
   def check_draft_state(order), do: check_draft(order)
 
   @doc false
-  def check_period_of(prefix, order), do: check_period(prefix, order)
+  def check_period_of(prefix, order) do
+    case order_period(prefix, order) do
+      {:ok, _period} -> :ok
+      {:error, reason} -> {:error, reason}
+    end
+  end
 
   @doc """
   Prints the FILLED order (design 5.1): the state becomes `printed` and the number is fixed. A
@@ -392,7 +399,7 @@ defmodule Letflow.Modules.Hr.Orders do
   end
 
   # Today on a wall clock of the tenant, not of UTC: around New Year the UTC date is still in the
-  # year before, and the approval refuses it.
+  # year before, and the order would carry the date of the wrong year.
   defp tenant_today(prefix, series) do
     with {:ok, type} <- OrderKinds.register_type(series),
          {:ok, definition} <- NumberSequences.fetch_binding(type, prefix) do
@@ -402,22 +409,57 @@ defmodule Letflow.Modules.Hr.Orders do
     end
   end
 
-  # A year series needs the order date in the year of the approval instant (tenant zone).
-  defp check_period(prefix, %{"series" => series, "order_date" => date}) do
+  # A year series needs the order date in the year of the approval instant (tenant zone) or in
+  # December of the year before it: an order dated in December can be approved in January (the
+  # rule of the year, the owner of 2 Jan 2027). An order older than that is refused.
+  #
+  # The period of the number is the year of the order's OWN date, so the year of the number and
+  # the year of the order never differ; `nil` for a series without a period (the number counts
+  # from the first one).
+  defp order_period(prefix, %{"series" => series, "order_date" => date}) do
     {:ok, type} = OrderKinds.register_type(series)
 
     case NumberSequences.fetch_binding(type, prefix) do
       {:ok, %{period: "year"} = definition} ->
-        if String.slice(date, 0, 4) == NumberSequences.current_period(definition),
-          do: :ok,
-          else: {:error, :order_date_outside_period}
+        current = current_year(definition)
+
+        case order_date_parts(date) do
+          {year, _month} when year == current ->
+            {:ok, Integer.to_string(year)}
+
+          {year, 12} when year == current - 1 ->
+            {:ok, Integer.to_string(year)}
+
+          _other ->
+            {:error, :order_date_outside_period}
+        end
 
       _ ->
-        :ok
+        {:ok, nil}
     end
   end
 
-  defp create_register_row(prefix, order, actor) do
+  # The year of the approval instant in the zone of the tenant that owns the series (the same
+  # clock the number sequence stamps its counter with).
+  defp current_year(definition) do
+    definition
+    |> NumberSequences.current_period()
+    |> String.to_integer()
+  end
+
+  # The year and the month of the order date, or `:error` when it is not an ISO date (an order
+  # whose date is not a date carries no year and is refused). The first ten characters are the
+  # date itself, so a value with a time part (an ISO instant) is read as its day.
+  defp order_date_parts(date) when is_binary(date) do
+    case Date.from_iso8601(String.slice(date, 0, 10)) do
+      {:ok, %Date{year: year, month: month}} -> {year, month}
+      _error -> :error
+    end
+  end
+
+  defp order_date_parts(_date), do: :error
+
+  defp create_register_row(prefix, order, actor, period) do
     {:ok, type} = OrderKinds.register_type(order["series"])
 
     fv = %{
@@ -437,7 +479,8 @@ defmodule Letflow.Modules.Hr.Orders do
     }
 
     # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
-    case Records.create_record(attrs, prefix, owner()) do
+    # The number is taken from the sequence of the year of the order's own date (T-5689).
+    case Records.create_record(attrs, prefix, owner(), number_period: period) do
       {:ok, %{record: record}} -> {:ok, record.record_id}
       {:error, _} = err -> err
     end

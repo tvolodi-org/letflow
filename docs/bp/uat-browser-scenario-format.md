@@ -470,7 +470,8 @@ converted by T-4996 (22 Dec 2026) the same way. Three rules came with them:
   date of the run itself: a year variable of the run and a day and a month fixed by the file (`01-01`).
   The month of `previous_month` is NOT a safe part of a date: it is not padded (`2` for February), and
   `Date.from_iso8601("2026-2-01")` is refused, so a file writes the month itself. The К series counts
-  PER YEAR, so the date of an order of that series has to be in the year of the approval: the file
+  PER YEAR, so the date of an order of that series has to be in the year of the approval (or in
+  December of the year before it, the rule of the year of T-5689): the file
   writes `${run_year}-01-01` (`run_year` is the year of the day of the run, so it is right in January
   too, T-5570). `previous_month_year` (the year of the month before the day of the run) stays for a date
   that is not the date of a numbered document. The Л/С series has no period, so the date of a hiring

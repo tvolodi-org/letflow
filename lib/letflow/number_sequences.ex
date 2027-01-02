@@ -362,6 +362,12 @@ defmodule Letflow.NumberSequences do
   it runs inside the caller's transaction and opens none. Options: `:period` (the period
   `lock_counter/3` already locked; default the current one).
 
+  A period the caller names is checked against the definition of the sequence (`period_of/2`): a
+  year series takes a four digit year, a series without a period takes `"none"`. Any other key is
+  refused (`{:error, :invalid_number_period}`) and no number is written. T-5689: the HR orders
+  name the year of the order's own date, so the year of the number and the year of the order
+  never differ.
+
   Protocol (decision 0056 D2): insert-if-absent of the counter row, `FOR UPDATE`, increment by
   one, then the allocation-log row (its unique index is the backstop against a duplicate).
   """
@@ -381,39 +387,56 @@ defmodule Letflow.NumberSequences do
         schema_prefix,
         opts \\ []
       ) do
-    period = Keyword.get(opts, :period) || current_period(definition)
-    _locked = lock_row(repo, definition, period, schema_prefix)
+    with {:ok, period} <- period_of(definition, Keyword.get(opts, :period)) do
+      _locked = lock_row(repo, definition, period, schema_prefix)
 
-    {1, [number]} =
-      repo.update_all(
-        from(c in Counter,
-          where: c.sequence_id == ^definition.id and c.period == ^period,
-          select: c.counter
-        ),
-        [inc: [counter: 1]],
-        prefix: schema_prefix
-      )
+      {1, [number]} =
+        repo.update_all(
+          from(c in Counter,
+            where: c.sequence_id == ^definition.id and c.period == ^period,
+            select: c.counter
+          ),
+          [inc: [counter: 1]],
+          prefix: schema_prefix
+        )
 
-    formatted = format(definition, period, number)
+      formatted = format(definition, period, number)
 
-    changeset =
-      %Number{
-        tenant_id: definition.tenant_id,
-        sequence_id: definition.id,
-        period: period,
-        number: number,
-        entity_type: entity_type,
-        record_id: record_id,
-        formatted: formatted
-      }
-      |> change()
-      |> unique_constraint(:sequence_id, name: :number_sequence_numbers_seq_period_number_index)
+      changeset =
+        %Number{
+          tenant_id: definition.tenant_id,
+          sequence_id: definition.id,
+          period: period,
+          number: number,
+          entity_type: entity_type,
+          record_id: record_id,
+          formatted: formatted
+        }
+        |> change()
+        |> unique_constraint(:sequence_id, name: :number_sequence_numbers_seq_period_number_index)
 
-    case repo.insert(changeset, prefix: schema_prefix) do
-      {:ok, _row} -> {:ok, %{number: number, formatted: formatted, period: period}}
-      {:error, %Ecto.Changeset{}} -> {:error, :number_conflict}
+      case repo.insert(changeset, prefix: schema_prefix) do
+        {:ok, _row} -> {:ok, %{number: number, formatted: formatted, period: period}}
+        {:error, %Ecto.Changeset{}} -> {:error, :number_conflict}
+      end
     end
   end
+
+  # The period a number is taken from: the one the caller names, or the current one. The key is
+  # checked against the definition of the sequence, so a caller can never take a number out of a
+  # period the series does not have.
+  defp period_of(%Definition{period: "year"} = definition, nil),
+    do: {:ok, current_period(definition)}
+
+  defp period_of(%Definition{period: "year"}, period) when is_binary(period) do
+    if Regex.match?(~r/\A\d{4}\z/, period),
+      do: {:ok, period},
+      else: {:error, :invalid_number_period}
+  end
+
+  defp period_of(%Definition{period: "none"}, nil), do: {:ok, "none"}
+  defp period_of(%Definition{period: "none"}, "none"), do: {:ok, "none"}
+  defp period_of(_definition, _period), do: {:error, :invalid_number_period}
 
   # Insert-if-absent, then the row lock (decision 0056 D2).
   defp lock_row(repo, %Definition{} = definition, period, schema_prefix) do
