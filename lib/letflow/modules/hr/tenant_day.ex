@@ -2,7 +2,8 @@ defmodule Letflow.Modules.Hr.TenantDay do
   @moduledoc """
   The calendar day of a tenant, for the dates HR writes by itself (T-5571). The server day is UTC:
   between 00:00 and the offset of the tenant zone it is the day before, and on 1 January it is the
-  year before -- a year series then refuses the order (`order_date_outside_period`).
+  year before -- the order then carries the date of the year before, and a year series numbers it
+  in the sequence of that year (T-5689).
 
   A tenant that cannot be read falls back to the UTC day.
   """
