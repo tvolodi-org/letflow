@@ -166,8 +166,8 @@ the module that owns the screen (`web/src/modules/exam/index.ts::examModuleDefin
 `web/src/modules/registry.ts::MODULE_NOTIFICATION_LINKS`: the core bell names no module, so it
 reads the route of the kind from the module that declares it. The route of the result holds the
 token `{ref}` (the reference of the row), which the bell replaces with the encoded session id, so
-the row opens the candidate's own result of that session
-(`web/src/modules/exam/examRoutes.tsx::sessions/:sessionId/result -> ExamSessionResultPage`).
+the row opens the candidate's own result of that session (the route `sessions/:sessionId/result`
+of `web/src/modules/exam/examRoutes.tsx::examRouteObjects`).
 
 ### S3 — The reminder of assigned work that is due
 

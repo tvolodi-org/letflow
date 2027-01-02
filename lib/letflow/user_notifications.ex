@@ -16,9 +16,9 @@ defmodule Letflow.UserNotifications do
   user; REQ-800). `exam_assigned` (`Letflow.Modules.Exam.Notifications.assigned/2`, after a
   committed assignment of an exam to a named candidate) and `exam_result`
   (`Letflow.Modules.Exam.Notifications.result/3`, after a committed score of a session of the
-  candidate). The six `problem_report_*` kinds come
-  from `Letflow.ProblemReports.Status` after a committed report or owner decision (T-1949). A later
-  producer task appends its atom here and to the web map; no migration is needed.
+  candidate). The six `problem_report_*` kinds come from `Letflow.ProblemReports.Status` after a
+  committed report or owner decision (T-1949). A later producer task appends its atom here and to
+  the web map; no migration is needed.
 
   ## Rules
 
