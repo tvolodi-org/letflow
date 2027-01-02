@@ -396,7 +396,8 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   `kind`, `name`); `second_date` moves the other half of a swap with it. A cancelled row is not
   edited (`calendar_day_cancelled`); the officer creates a new row instead (D5). A date of
   another year is refused (`field_invalid`): the year of a day is the year of its list, and a
-  refused correction leaves the row and the change log as they were (D8).
+  refused correction leaves the row and the change log as they were (D8). A `date` equal to the
+  date the day has is accepted and moves nothing.
 
   The other refusals: `field_not_allowed` (a key the body does not carry),
   `calendar_day_exists` (the date already has a row), `calendar_transfer_dates_required` (a
@@ -567,9 +568,14 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   defp changed_rows(day, nil), do: {:ok, [day]}
   defp changed_rows(day, pair), do: {:ok, [day, pair]}
 
+  # The date the day already has is not a move: the form sends the date with every correction, and
+  # the row that holds it is the day itself.
   defp move_day(prefix, day, changes) do
     case Map.get(changes, :date) do
       nil ->
+        {:ok, day}
+
+      date when date == day.date ->
         {:ok, day}
 
       date ->
