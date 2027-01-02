@@ -118,6 +118,8 @@ defmodule Letflow.Engine.SubProcess do
 
   import Ecto.Query
 
+  require Logger
+
   alias Ecto.Multi
   alias Letflow.Definitions
   alias Letflow.Definitions.Graph
@@ -435,12 +437,7 @@ defmodule Letflow.Engine.SubProcess do
   def prepare_child_activation(parent_instance_id, parent_variables, %Graph.Node{} = node, opts) do
     prefix = Keyword.get(opts, :prefix)
 
-    with {:ok, definition} <- resolve_child_definition(node, prefix),
-         # REQ-627 (decision 0066 D4): a child of a definition whose `owner_module` is
-         # uninstalled is unknown to a child start, exactly as it is unknown to a direct
-         # start (`Letflow.Engine.gate_uninstalled_owner/2`). The refusal runs BEFORE the
-         # graph is built and before the child's snapshot, so nothing is written.
-         :ok <- refuse_uninstalled_owner_child(definition, prefix),
+    with {:ok, definition} <- resolve_child_definition_for_activation(node, prefix),
          {:ok, graph} <- Letflow.Engine.build_graph(definition.graph),
          :ok <- refuse_module_only_child(graph, definition, parent_instance_id, prefix),
          # D-204 P7: the fence of a module child (design record 9.3) runs BEFORE the
@@ -521,9 +518,14 @@ defmodule Letflow.Engine.SubProcess do
   # The answer is the one for an unknown definition (`{:definition_not_found, _}`), the same
   # answer an unknown child name gets, so a caller cannot tell an uninstalled module from a
   # definition that never existed (INV-5). The cause goes to the server log, never to the answer.
-  defp refuse_uninstalled_owner_child(%{owner_module: module_id}, prefix)
+  defp refuse_uninstalled_owner_child(%{owner_module: module_id} = definition, prefix)
        when is_binary(module_id) do
     if StartGate.uninstalled?(module_id, prefix) do
+      Logger.info(
+        "sub-process child start refused: owner module uninstalled " <>
+          "module_id=#{module_id} definition_id=#{definition.id}"
+      )
+
       {:error, {:definition_not_found, :owner_module_uninstalled}}
     else
       :ok
@@ -953,15 +955,39 @@ defmodule Letflow.Engine.SubProcess do
     end
   end
 
-  defp resolve_child_definition(%Graph.Node{attributes: attributes, id: node_id}, prefix) do
+  # The child's definition for the GRAPH WALK (`child_definitions_of_graph/2`), which feeds the
+  # module-only fence (`Letflow.Engine.WriteTargets.module_only?/2`). The uninstall gate of
+  # REQ-627 is NOT applied here on purpose: a child of an uninstalled module must stay inside
+  # the fence, or a tenant-made parent whose module child was uninstalled would lose the fence
+  # and become startable.
+  defp resolve_child_definition(node, prefix) do
+    with {:ok, name, definition} <- lookup_child_definition(node, prefix) do
+      refuse_needs_reactivation(name, definition)
+    end
+  end
+
+  # The child's definition for the ACTIVATION path (`prepare_child_activation/4`).
+  #
+  # REQ-627 (decision 0066 D4): the uninstalled-owner gate runs BEFORE the needs-reactivation
+  # branch, the same order the direct start uses (`Letflow.Engine.gate_uninstalled_owner/2`
+  # before `interpret_definition_lookup/1`): a definition whose owner module is uninstalled is
+  # unknown to a start whatever its status (uniform 404, INV-5). A FLAGGED child of an
+  # uninstalled module therefore answers the not-found refusal, not the needs-reactivation one.
+  defp resolve_child_definition_for_activation(node, prefix) do
+    with {:ok, name, definition} <- lookup_child_definition(node, prefix),
+         :ok <- refuse_uninstalled_owner_child(definition, prefix) do
+      refuse_needs_reactivation(name, definition)
+    end
+  end
+
+  # The child's definition by NAME (OQ-1), without any status gate: the two callers above
+  # apply their own gate, in their own order.
+  defp lookup_child_definition(%Graph.Node{attributes: attributes, id: node_id}, prefix) do
     case get_in(attributes || %{}, ["definition_name"]) do
       name when is_binary(name) and name != "" ->
         case Definitions.get_active_by_name(name, prefix: prefix) do
-          {:ok, %{needs_reactivation_at: %DateTime{}}} ->
-            {:error, {:definition_needs_reactivation, name}}
-
           {:ok, definition} ->
-            {:ok, definition}
+            {:ok, name, definition}
 
           {:error, reason} ->
             {:error, {:definition_not_found, reason}}
@@ -971,6 +997,11 @@ defmodule Letflow.Engine.SubProcess do
         {:error, {:definition_not_found, {:missing_definition_name_attribute, node_id}}}
     end
   end
+
+  defp refuse_needs_reactivation(name, %{needs_reactivation_at: %DateTime{}}),
+    do: {:error, {:definition_needs_reactivation, name}}
+
+  defp refuse_needs_reactivation(_name, definition), do: {:ok, definition}
 
   defp create_child_snapshot(child_instance_id, definition, prefix) do
     case SnapshotStore.create(child_instance_id, definition.id, prefix: prefix) do
@@ -1043,8 +1074,17 @@ defmodule Letflow.Engine.SubProcess do
     # here. The parent's own stamp says nothing about the child's, so the row is the child's.
     # The step comes before the child's projection insert (decision 0061: tenant_modules before
     # the P_x writes) and before the audit chain, which the start takes last.
+    #
+    # The COMPLETION path takes the same lock earlier, in its own prepare phase (inside the
+    # completion transaction, before the audit chain of the tail): there the refusal must become
+    # the PARENT's execution error, which a Multi step cannot do (a failed step rolls the whole
+    # transaction back). The lock of this step is then a re-lock of a row this transaction
+    # already holds FOR SHARE: it waits for nothing.
     |> Multi.run(owner_module_key, fn repo, _changes ->
-      lock_child_owner_module(repo, definition, prefix)
+      case lock_child_owner_module(repo, definition, prefix) do
+        :ok -> {:ok, :live}
+        {:error, _reason} -> {:error, :definition_not_found}
+      end
     end)
     # REQ-531: a child inherits the parent's stored scope node, never a caller value.
     |> Multi.run(parent_scope_key, fn repo, _changes ->
@@ -1132,12 +1172,29 @@ defmodule Letflow.Engine.SubProcess do
   # REQ-627 (decision 0066 D4): the child's own owner module, share-locked to commit. The same
   # read the direct start takes (`Letflow.Engine.lock_owner_module/3` over
   # `Letflow.Modules.StartGate.lock_live_for_share/3`); a child with no stamp takes no lock.
-  defp lock_child_owner_module(repo, %{owner_module: module_id}, prefix)
-       when is_binary(module_id) do
-    StartGate.lock_live_for_share(repo, module_id, prefix)
+  #
+  # `:ok` when the module is live; `{:error, {:definition_not_found, :owner_module_uninstalled}}`
+  # when the row says `:uninstalled`. The cause goes to the server log, never to the answer
+  # (INV-5): the answer is the one for a definition that never existed.
+  @spec lock_child_owner_module(Ecto.Repo.t() | module(), map(), String.t()) ::
+          :ok | {:error, {:definition_not_found, :owner_module_uninstalled}}
+  def lock_child_owner_module(repo, %{owner_module: module_id} = definition, prefix)
+      when is_binary(module_id) do
+    case StartGate.lock_live_for_share(repo, module_id, prefix) do
+      {:ok, :live} ->
+        :ok
+
+      {:error, :definition_not_found} ->
+        Logger.info(
+          "sub-process child start refused: owner module uninstalled " <>
+            "module_id=#{module_id} definition_id=#{definition.id}"
+        )
+
+        {:error, {:definition_not_found, :owner_module_uninstalled}}
+    end
   end
 
-  defp lock_child_owner_module(_repo, _definition, _prefix), do: {:ok, :live}
+  def lock_child_owner_module(_repo, _definition, _prefix), do: :ok
 
   defp maybe_chain_synchronous_completion(
          %Multi{} = multi,

@@ -10242,7 +10242,18 @@ defmodule Letflow.Engine do
                node,
                parent_variable_labels: advanced_state.variable_labels,
                prefix: prefix
-             ) do
+             ),
+           # REQ-627 (decision 0066 D4): the authoritative half of the module-uninstall gate on
+           # the COMPLETION path. This prepare runs INSIDE the completion transaction (the
+           # `:transition` step of `build_complete_task_multi/7`), so the share lock of the
+           # child's own owner module is held until that transaction commits: a concurrent
+           # uninstall (which holds the row FOR UPDATE) either waits for this completion or is
+           # seen here. The lock is taken HERE, before the audit chain row of the tail, so the
+           # order is the one the uninstall takes (tenant_modules, then the audit chain) -- the
+           # reverse order would deadlock the two against each other (decision 0061).
+           # The refusal carries the same shape as the advisory one, so the parent takes the
+           # SUB_PROCESS_DEFINITION_NOT_FOUND execution error (a 409), never a 500.
+           :ok <- SubProcess.lock_child_owner_module(Repo, prepared.definition, prefix) do
         {:cont, {:ok, [{parent_token_record_id, prepared} | acc]}}
       else
         :unknown_node ->

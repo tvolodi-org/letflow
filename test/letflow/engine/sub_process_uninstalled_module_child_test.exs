@@ -30,7 +30,10 @@ defmodule Letflow.Engine.SubProcessUninstalledModuleChildTest do
 
   alias Letflow.Audit.Entry
   alias Letflow.Definitions
+  alias Letflow.Definitions.InstanceDefinitionSnapshot
+  alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Engine
+  alias Letflow.Engine.SubProcess
   alias Letflow.Engine.Task, as: EngineTask
   alias Letflow.EntityWritesFixture, as: Fx
   alias Letflow.EventStore.Event
@@ -39,6 +42,7 @@ defmodule Letflow.Engine.SubProcessUninstalledModuleChildTest do
   alias Letflow.Modules.TenantModule
   alias Letflow.ModuleWritesFixture, as: Mw
   alias Letflow.Repo
+  alias Letflow.Support.PlatformTenantFixture
 
   @module "fixture_ledger"
   @stamped_child "fxl_task_plain"
@@ -149,6 +153,7 @@ defmodule Letflow.Engine.SubProcessUninstalledModuleChildTest do
   defp counts(ctx) do
     for {name, schema} <- [
           instance_projections: InstanceProjection,
+          instance_definition_snapshots: InstanceDefinitionSnapshot,
           tasks: EngineTask,
           events: Event,
           audit: Entry
@@ -167,6 +172,39 @@ defmodule Letflow.Engine.SubProcessUninstalledModuleChildTest do
   end
 
   defp tag({:definition_not_found, _reason}), do: :definition_not_found
+
+  # Flags a definition the way a lost activator does (REQ-515): the row keeps its `:active`
+  # status and carries `needs_reactivation_at`.
+  defp flag!(ctx, definition_id) do
+    Repo.update_all(
+      from(d in ProcessDefinition, where: d.id == ^definition_id),
+      [
+        set: [
+          needs_reactivation_at: DateTime.utc_now(),
+          needs_reactivation_reason: "test: REQ-627"
+        ]
+      ],
+      prefix: ctx.schema
+    )
+  end
+
+  defp statements(fun) do
+    {_result, events} = PlatformTenantFixture.capture_repo_queries(fun)
+    Enum.map(events, &to_string(&1.query))
+  end
+
+  defp index_of(sqls, fun), do: Enum.find_index(sqls, fun)
+
+  defp index_of_last(sqls, fun) do
+    sqls
+    |> Enum.with_index()
+    |> Enum.filter(fn {sql, _index} -> fun.(sql) end)
+    |> List.last()
+    |> case do
+      nil -> nil
+      {_sql, index} -> index
+    end
+  end
 
   # ── A1: the control ──
 
@@ -200,8 +238,19 @@ defmodule Letflow.Engine.SubProcessUninstalledModuleChildTest do
       # name gets (INV-5). The cause itself never reaches the caller.
       assert {:definition_not_found, :owner_module_uninstalled} = reason
 
-      # Nothing was written: no instance, no task, no event, no audit entry.
-      assert counts(ctx) == before
+      # Nothing of the CHILD was written: no instance, no task, no event, no audit entry and no
+      # child snapshot. The parent's OWN snapshot is the one exception: the snapshot phase opens
+      # its own transaction before the Multi (design §9 OQ-4), so it survives the refusal. The
+      # child's snapshot is written inside the child's preparation, which the refusal stops
+      # before -- so the count grows by exactly ONE row, the parent's own.
+      after_counts = counts(ctx)
+
+      assert Map.delete(after_counts, :instance_definition_snapshots) ==
+               Map.delete(before, :instance_definition_snapshots)
+
+      assert after_counts.instance_definition_snapshots ==
+               before.instance_definition_snapshots + 1
+
       assert Repo.aggregate(InstanceProjection, :count, prefix: ctx.schema) == 1
     end
 
@@ -312,6 +361,120 @@ defmodule Letflow.Engine.SubProcessUninstalledModuleChildTest do
 
       assert {:ok, %{instance_id: parent_instance_id}} = start(ctx, parent.id)
       assert [_child] = child_projections(ctx, parent_instance_id)
+    end
+  end
+
+  # ── A6: the ORDER of the two gates (the order the direct start uses) ──
+
+  describe "A6 -- the uninstall gate runs BEFORE the needs-reactivation gate" do
+    test "a FLAGGED child of an uninstalled module answers the not-found refusal", %{ctx: ctx} do
+      parent = parent_definition!(ctx, @stamped_child)
+      flag!(ctx, ctx.definition.id)
+
+      assert {:ok, %TenantModule{status: :uninstalled}} = uninstall(ctx)
+
+      assert {:error, {:activation_failed, {:subprocess_interface_violation, reason}}} =
+               start(ctx, parent.id)
+
+      # The direct start refuses the same definition the same way: the uninstall gate runs
+      # BEFORE the status case (`Letflow.Engine.gate_uninstalled_owner/2` before
+      # `interpret_definition_lookup/1`), so the answer is the not-found one and NOT the
+      # needs-reactivation one (a uniform 404, INV-5).
+      assert {:definition_not_found, :owner_module_uninstalled} = reason
+    end
+
+    test "a FLAGGED child of an INSTALLED module answers the needs-reactivation refusal", %{
+      ctx: ctx
+    } do
+      parent = parent_definition!(ctx, @stamped_child)
+      flag!(ctx, ctx.definition.id)
+
+      assert {:error, {:activation_failed, {:subprocess_interface_violation, reason}}} =
+               start(ctx, parent.id)
+
+      assert {:definition_needs_reactivation, _name} = reason
+    end
+  end
+
+  # ── A7: the authoritative half of the gate -- the FOR SHARE lock ──
+
+  describe "A7 -- the child's own module row is share-locked" do
+    test "the create path locks tenant_modules FOR SHARE before the child's projection insert", %{
+      ctx: ctx
+    } do
+      parent = parent_definition!(ctx, @stamped_child)
+
+      sqls = statements(fn -> start(ctx, parent.id) end)
+
+      share = index_of(sqls, &(&1 =~ "tenant_modules" and &1 =~ "FOR SHARE"))
+
+      child_insert =
+        index_of_last(sqls, &(&1 =~ "INSERT INTO" and &1 =~ "instance_projections"))
+
+      assert share, "no tenant_modules FOR SHARE statement in the child start"
+      assert child_insert
+      # Decision 0061: the tenant_modules row comes before the P_x writes.
+      assert share < child_insert
+    end
+
+    test "the completion path locks tenant_modules FOR SHARE before the audit chain", %{ctx: ctx} do
+      parent = parent_definition!(ctx, @stamped_child, gate_task: true)
+
+      assert {:ok, %{instance_id: parent_instance_id}} = start(ctx, parent.id)
+      gate_task = pending_task_for_instance!(ctx, parent_instance_id)
+
+      sqls =
+        statements(fn ->
+          Engine.complete_task(
+            gate_task.id,
+            %{
+              output_variables: %{},
+              actor_id: ctx.user.id,
+              idempotency_key: Fx.unique("l02a-lock")
+            },
+            prefix: ctx.schema
+          )
+        end)
+
+      share = index_of(sqls, &(&1 =~ "tenant_modules" and &1 =~ "FOR SHARE"))
+      audit = index_of(sqls, &(&1 =~ "audit_chain_locks"))
+
+      assert share,
+             "no tenant_modules FOR SHARE statement in the child creation of the completion"
+
+      assert audit
+      # The uninstall takes the tenant_modules row and THEN the audit chain row; the reverse
+      # order would deadlock the two against each other (decision 0061).
+      assert share < audit
+    end
+  end
+
+  # ── A8: the refusal of the LOCK is the parent's execution error, never a 500 ──
+
+  describe "A8 -- the lock refusal is the SUB_PROCESS_DEFINITION_NOT_FOUND outcome" do
+    test "the lock of an uninstalled module refuses with the not-found reason", %{ctx: ctx} do
+      assert {:ok, %TenantModule{status: :uninstalled}} = uninstall(ctx)
+
+      assert {:error, {:definition_not_found, :owner_module_uninstalled}} =
+               SubProcess.lock_child_owner_module(Repo, ctx.definition, ctx.schema)
+    end
+
+    test "that reason is the SUB_PROCESS_DEFINITION_NOT_FOUND execution error", %{ctx: ctx} do
+      error_args =
+        SubProcess.to_error_args(
+          {:definition_not_found, :owner_module_uninstalled},
+          Ecto.UUID.generate(),
+          "sp",
+          %{},
+          ctx.user.id,
+          Fx.unique("l02a-error-args")
+        )
+
+      # The completion path answers this shape with the parent's execution error, which the
+      # task route answers with a 409 (`{:instance_execution_error, ...}`), never with a 500.
+      assert error_args.error_type == :subprocess_interface_violation
+      assert error_args.details.code == "SUB_PROCESS_DEFINITION_NOT_FOUND"
+      assert error_args.affected == {:field, "definition_name"}
     end
   end
 end
