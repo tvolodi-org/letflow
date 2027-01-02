@@ -116,6 +116,10 @@ defmodule Letflow.Modules.Codes do
     settings_schema: nil,
     route_policies: [],
     manages_entity_types: ["code_tag", "code_assignment", "code_value_change"],
+    # REQ-550 slice I6 (0067 OP-1, owner choice C2): the types this module keeps closed — every
+    # type that carries a lifecycle and every part of it. A tenant may not add `x_` fields to them
+    # until the module gives the freeze predicate (slice I2b). Master data stays open.
+    non_extensible_entity_types: ["code_tag", "code_assignment", "code_value_change"],
     scope_declarations: %{
       "code_tag" => :tenant_wide,
       "code_assignment" => :tenant_wide,

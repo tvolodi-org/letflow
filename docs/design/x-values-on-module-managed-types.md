@@ -1,13 +1,17 @@
 # How a tenant writes `x_` values on module-managed types
 
-Status: **PROPOSED** (T-5665, 1 January 2027; PM decision of the same day). Design only, no code.
-Needs REVIEWER and SECURITY-REVIEWER sign-off; owner choices are open (section 9).
+Status: **ACCEPTED** (owner decision of 2 January 2027, "all as recommended"; the choices are
+recorded in section 9). Built in slices: **I6 is built** (the catalog flag
+`:non_extensible_entity_types`, the closed-type list of every platform module and the rule that a
+module may not use an `x_` key). I3 (the merge into write validation), I2b (the values route and
+the permission `EntitiesExtensionValuesWrite`) and I4 (the read surface) are still to come.
 
 Answers findings F-550-1 and F-550-2 of `docs/status/after-merge-review-t5649.md`. It builds on
 `docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md` (called
 "0067" below). That file number is shared by two records; this one means the tenant `x_` layer.
 
-Read on `origin/main` at `37bfd9ae7`.
+Read on `origin/main` at `37bfd9ae7`. Re-read for the slice I6 build on `origin/main` at
+`d5af685ab`; the code claims of sections 1, 4 and 6 were checked against that revision.
 
 ## 1. The problem
 
@@ -108,11 +112,11 @@ argument through which a module key could be passed in.
 | Invariant | How it holds |
 |---|---|
 | Module fields change only through module code | The values route takes them from the stored record; generic routes stay refused. |
-| Module keys never start with `x_` | 0067 R0. The `Catalog.validate/1` rule for it is **not built**; it must ship before or with this route (0067 I6). |
+| Module keys never start with `x_` | 0067 R0. **Built in slice I6**: rule 23 of `Letflow.Modules.Catalog.validate/2` refuses a module whose pack names an `x_` field or validation key. |
 | A module write is never blocked by the tenant layer | Section 5. |
 | A module write never destroys tenant values | Section 5. |
 | Append-only types cannot be corrected | They are not extensible (section 6). |
-| A module state that freezes a record (posted, approved, closed) | Module keys cannot change. Whether `x_` values also freeze is a choice (section 9, C2). |
+| A module state that freezes a record (posted, approved, closed) | Module keys cannot change. `x_` values freeze with the record too (section 9, C2); a document type stays closed until its module gives the predicate (section 6.1). |
 
 One cost stays: a tenant's `x_` edit raises the record's version. A module write that pins a
 version it read earlier (for example a handler write,
@@ -237,7 +241,8 @@ Replace step 1 of 0067 D1 with:
 > **Step 1, always excluded:** a type with `append_only: true`.
 >
 > **Step 2:** every other module-managed type with an active definition is extensible unless its
-> module's catalog entry says `extensible: false` (0067 OP-1 stays open: opt-out or opt-in).
+> module's manifest lists it in `:non_extensible_entity_types` (0067 OP-1 is settled by owner
+> choice C2: opt-OUT).
 
 The write-class clause is removed. It answers "may a process step write this type"
 (`lib/letflow/entities/process_writable.ex::writable?`), which says nothing about a tenant's own
@@ -245,10 +250,44 @@ fields, and module types all carry the one value `managed`. The two reasons 0067
 answered: module code cannot fill an `x_` field, and now the tenant can, through section 3.
 
 This is what the built check does today (`TypeExtensions` requires `managed_by` and refuses
-append-only), except `extensible: false`, which is not built (0067 I6).
+append-only), plus the closure of section 6.1, **built in slice I6** as the optional manifest key
+`:non_extensible_entity_types` (rule 22 of `Letflow.Modules.Catalog.validate/2`): the names of the
+module's own types that a tenant may not extend. A type on that list is not extensible; every other
+managed type of the module is. `TypeExtensions` refuses a closed type with the same uniform
+`:not_found` as every other closed type, so a caller cannot tell a closed type from an unknown one.
 
-Each module should set `extensible: false` for its internal types (marks, signatures, event
-logs, snapshots). The list per module is the module owner's work in slice I6, not decided here.
+### 6.1 What is closed (owner choice C2, 2 January 2027)
+
+The owner froze `x_` values with the record (C2), and the freeze predicate is per module: a module
+says which state of its document freezes the values. Until a module gives that predicate, its
+document types stay closed. The list is therefore the module's own, and **slice I6 sets it for
+every platform module**:
+
+- a type that carries a lifecycle is closed: it has a `status` or `state` field, a lifecycle stamp
+  (`closed_at`, `approved_at`, `signed_at`, `issued_at`, `released_at`, `submitted_at`,
+  `archived_at`, `cancelled_at`, `posted_at`, `decided_at`, `sheet_signed_at`,
+  `freeze_started_at`), or a `document_id`;
+- every part of such a type is closed with it: its lines (`header_id`), its scopes, its members,
+  its entries, its posting marks, its signatures, its logs;
+- master data stays open: a catalogue, a card, a unit, a position, a location, a meter, a reading,
+  a tag, a category.
+
+So `stock` closes all its twenty-nine types, `assets` closes every type but `assets_card`, `hr`
+closes every type but `hr_company_signer`, `exam` closes every type but `category` and `tag`,
+`codes` closes all three, `mes_core` closes every type but `mes_recipe`, `maintenance` closes its
+request and its order, and `catalog_items`, `locations` and `org` close nothing: they manage no
+document.
+
+A module opens a type by taking it out of that list, and it may do so only together with the
+freeze predicate (slice I2b). The check that keeps the list honest walks the registered modules and
+reads their own packs: a managed type that carries a lifecycle must be closed
+(`test/letflow/modules/catalog_extensible_test.exs`).
+
+A tenant that already holds `x_` fields on a type that this slice closes loses them from the
+layer: `list` and `retire` answer the same uniform `:not_found` as for an unknown type, because
+the refusal comes before the access check. Nothing is deleted; the rows stay in the tenant's
+schema. auto-CD deploys `main` to QA, so a QA tenant that holds such rows sees them disappear from
+the list.
 
 ## 7. Permission
 
@@ -307,16 +346,20 @@ redacted there as anywhere else (0067 D5).
 
 A screen for editing the values is not designed here.
 
-## 9. Open choices for the owner
+## 9. The owner's choices (2 January 2027)
 
-| # | Choice | Options | Proposed |
-|---|---|---|---|
-| C1 | Who may fill `x_` values | TENANT_ADMIN only / also assignable to tenant-defined roles (0088) / whoever may write that module's records | TENANT_ADMIN, assignable to tenant-defined roles |
-| C2 | `x_` values on a posted, approved or closed record | always editable / frozen with the record (each module says when) | frozen; needs a per-module predicate, so until a module gives one its document types are `extensible: false` |
-| C3 | `x_` columns in a managed import | refused by name / imported by the same rules as section 3 | refused in the first release |
-| C4 | Byte cap of the `x_` portion of one record | a number | 64 KiB in total |
+The owner took every recommendation of this table ("all as recommended", relayed by the PM on
+2 January 2027). The choices are settled; the rows keep their options so the decision is readable.
 
-0067's own open points (OP-1 to OP-9) stay as they are.
+| # | Choice | Options | Proposed | Decided |
+|---|---|---|---|---|
+| C1 | Who may fill `x_` values | TENANT_ADMIN only / also assignable to tenant-defined roles (0088) / whoever may write that module's records | TENANT_ADMIN, assignable to tenant-defined roles | **The proposed option.** A new tenant-scope permission `EntitiesExtensionValuesWrite`, held by TENANT_ADMIN (and PLATFORM_ADMIN in the platform tenant only) and assignable to a tenant-defined role. It gates the values route only. Built with the route (slice I2b). |
+| C2 | `x_` values on a posted, approved or closed record | always editable / frozen with the record (each module says when) | frozen; needs a per-module predicate, so until a module gives one its document types stay closed | **The proposed option.** A module gives the predicate; a module that gives none keeps its document types closed. The closure mechanism is the catalog flag of section 6, built in slice I6 as the manifest key `:non_extensible_entity_types`: the list of every platform module is set in that slice (section 6.1), so a document type is closed today, and it opens when its module gives the freeze predicate with the values route (slice I2b). |
+| C3 | `x_` columns in a managed import | refused by name / imported by the same rules as section 3 | refused in the first release | **The proposed option.** An `x_` column or key is refused by name in a managed import (section 5.3). Built with the merge (slice I3). |
+| C4 | Byte cap of the `x_` portion of one record | a number | 64 KiB in total | **The proposed option.** 64 KiB in total, checked before any per-character work. Built with the values route (slice I2b). |
+
+0067's own open points (OP-1 to OP-9) stay as they are. OP-1 is settled by the flag of section 6:
+opt-OUT. The list of closed types of every platform module is set with that flag (section 6.1).
 
 ## 10. Options rejected
 

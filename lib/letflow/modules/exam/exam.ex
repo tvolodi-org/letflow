@@ -92,6 +92,26 @@ defmodule Letflow.Modules.Exam do
       "category",
       "exam_assignment"
     ],
+    # REQ-550 slice I6 (0067 OP-1, owner choice C2): the types this module keeps closed — every
+    # type that carries a lifecycle and every part of it. A tenant may not add `x_` fields to them
+    # until the module gives the freeze predicate (slice I2b). Master data stays open.
+    non_extensible_entity_types: [
+      "answer_option",
+      "certificate",
+      "exam",
+      "exam_assignment",
+      "exam_manual_question",
+      "exam_question_rule",
+      "exam_question_rule_tag",
+      "exam_section",
+      "question",
+      "question_tag",
+      "session",
+      "session_answer",
+      "session_event",
+      "session_question",
+      "session_question_score"
+    ],
     settings_schema: nil,
     route_policies: [
       {"POST", "/exam-sessions", :ExamSessionStart},
