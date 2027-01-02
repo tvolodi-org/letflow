@@ -226,7 +226,7 @@ defmodule Letflow.Modules.Assets.ReportTotalsTest do
   # AC1 -- the stock receipt line totals its quantity, price and value
   # ═══════════════════════════════════════════════════════════════════════
 
-  test "T5 a report over the stock receipt line sums its quantity and its value",
+  test "T5 a report over the stock receipt line sums its quantity, its price and its value",
        %{fx: fx, schema: schema} do
     owner = Letflow.Entities.ManagedTypes.owner_for!(Letflow.Modules.Stock)
 
