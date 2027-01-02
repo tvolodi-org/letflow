@@ -2,6 +2,7 @@
 
 Written 1 Jan 2027 (T-5625), from the merged code and the goldens. It changes no grant and no code.
 No slice summary or pull request carried the criterion 8 record; this page is that record.
+Amended 2 Jan 2027 (T-5688): the owner's own approval of the criterion 6 table, with its date.
 Requirement: `docs/requirements.yaml`, entry REQ-967.
 
 ## Criterion 8: without the signed entries the matrix check refuses all 32 pairs
@@ -89,11 +90,24 @@ What the records show:
   (T-5136 and T-5141), before the implement step of either started:
   "PM decision 27 Dec (D-290, permission model D-279): the role x permission table of REQ-936
   criterion 2 (repeated in REQ-967 criterion 6) is APPROVED as written."
+  That note is the PM's decision; it is not the owner's own answer.
+- 2 Jan 2027: the owner answered "all as recommended" (relayed by the PM) on the question of the
+  table of criterion 6, which is the recommendation before him. The four-role permission table
+  of criterion 6 is APPROVED as written, and no grant changes with it. The answer reached the
+  team as the text of the task that carries this amendment (T-5688); the portfolio DECISIONS.md
+  carries no entry for it yet (D-290 of 23 Dec 2026 is its last one).
 
 What they do not show:
 
-- The approval is recorded as the PM's decision. No record found says that the table was sent to
-  the owner in person, or that the owner confirmed it. This page does not claim either.
 - Criterion 6 says the table goes to the owner of the permission model before a build task of the
-  grant slices exists. The two build tasks were created on 23 Dec 2026, four days before the
-  note. The approval came before they were built, not before they existed.
+  grant slices exists. The two build tasks were created on 23 Dec 2026, four days before the PM's
+  note, and the owner's approval of 2 Jan 2027 came after both of them were built and merged.
+  The ordering could not be met: the approval is retroactive, and this page records it as such.
+
+What the approval covers:
+
+- The table as it stands: the 32 pairs of criterion 6 are the allowed rows of the goldens of
+  `priv/permission_matrix/modules/` (read on 2 Jan 2027), and no permission, grant or golden
+  changed with this amendment. The two `MesCertificateRead` pairs named above came later
+  (REQ-937) and are not part of the approved table. D-290 still says the owner can object at any
+  time.
