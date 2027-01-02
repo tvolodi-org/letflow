@@ -35,6 +35,7 @@ scenario file. A tenant-side actor holds TENANT_ADMIN or a tenant role, never PL
 - Scope: tenant.
 - Who holds it: ordinary staff who do assigned tasks.
 - Does: read and complete their tasks (own, group and role tasks only: it does not hold `TasksReadAll`), read definitions, query entity data they may see. Its grants count for scoped task work (`TasksWorkInScope`, roles stage 0 S0-2).
+- Exam records (REQ-629 AC2): on the generic entity read routes (query, aggregate, export, record history and attachments) a caller without `TasksReadAll` (this role, the storekeeper) reads only their own `session` records; `session_answer`, `session_event`, `session_question`, `session_question_score` and `certificate` answer like an absent type, and none of the six can be a join target. A `user_entity_type_grants` row does not widen this. Holders of `TasksReadAll` read as before.
 - Instance reads (GH #2932): `GET /instances/:id` and `/instances/:id/history` answer 404 unless the caller started the instance or holds one of its tasks (assigned to the user, one of their groups or one of their roles). Operators, designers, admins and auditors read tenant-wide.
 - Must not: start or cancel instances, assign tasks, change anything else.
 
