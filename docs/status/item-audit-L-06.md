@@ -8,21 +8,22 @@
 
 **The outcome audited.** "Users get notified of assigned work and results".
 
-**Read at.** The product's `origin/main` = `58e2b40f5` (2 January 2027) — the tree this branch
+**Read at.** The product's `origin/main` = `8e39d680d` (2 January 2027) — the tree this branch
 carries after the merge of the trunk and the tree this page ships with. Every part below is read in
 the code, the screens, the business-process map and the requirement file; nothing is taken from the
 dashboard's own state or from the wording of a document.
 
-*Re-read for this revision.* The claim of every part was re-read in the tree of `58e2b40f5`. Since
-the revision the previous reading used (`2b9ed01bd4`) the trunk moved three commits: the owner
+*Re-read for this revision.* The claim of every part was re-read in the tree of `8e39d680d`. Since
+the revision the previous reading used (`2b9ed01bd4`) the trunk moved four commits: the owner
 ruling of 2 January 2027 amends REQ-559 and REQ-617 in `docs/requirements.yaml` and the decision
 record `docs/migration/decisions/0067-form-hook-script-validation.md` (both about the form-hook
-record, not about notifications), and two sibling item audits land
-(`docs/status/item-audit-L-01-L-02-L-03-L-04.md` and `docs/status/item-audit-L-19-L-20-L-21.md`).
-None of them touches a notification surface, and every evidence below was checked against the new
-tree again: the eight kinds of the closed list, the three producers of a bell row, the ten
-registered keys and the eight of them that carry their own texts, the two switches that are false in
-the shipped configuration and the delivery-log route are all as they are written here.
+record, not about notifications), and three sibling item audits land
+(`docs/status/item-audit-L-01-L-02-L-03-L-04.md`, `docs/status/item-audit-L-19-L-20-L-21.md` and
+`docs/status/item-audit-L-17-L-18.md`). None of them touches a notification surface, and every
+evidence below was checked against the new tree again: the eight kinds of the closed list, the three
+producers of a bell row, the ten registered keys and the eight of them that carry their own texts,
+the two switches that are false in the shipped configuration and the delivery-log route are all as
+they are written here.
 
 **Sources used.** `docs/requirements.yaml` (REQ-563, REQ-584, REQ-597, REQ-800, REQ-815),
 `docs/bp/tenant-admin.json` (BP-TENANT-ADMIN-24, BP-TENANT-ADMIN-26), `docs/bp/exam.json`
