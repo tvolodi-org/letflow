@@ -293,7 +293,9 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
     await shot(page, '06-history-tab-open')
     // VERDICT: Screen shows Event history tab with filter controls.
 
-    const eventTypeSelect = page.locator('label:has-text("Event type") select')
+    // T-5459: the filter of the event history uses the shared Select, whose <select> is a sibling
+    // of its <label> (the old hand-made select was inside the label).
+    const eventTypeSelect = page.getByLabel('Event type')
     await expect.poll(async () => await eventTypeSelect.locator('option').count(), { timeout: 10_000 }).toBeGreaterThan(1)
 
     const historySection = page.locator('section').filter({ has: page.getByTestId('event-history-filter-bar') })
@@ -340,20 +342,20 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
     const firstTimelineEntry = page.locator('article').first()
     await expect(firstTimelineEntry).toBeVisible({ timeout: 10_000 })
 
-    const avatar = firstTimelineEntry.locator('div[aria-label="System actor"], div[aria-label^="Actor "]').first()
+    // T-5459: the avatar carries a test id, so the locator does not depend on the language of the
+    // screen (the label of the avatar is the word of the catalogue: "Actor …" / «Автор …» / «Орындаушы …»).
+    const avatar = firstTimelineEntry.locator('[data-testid="actor-avatar"]').first()
     await expect(avatar).toBeVisible()
     await expect(firstTimelineEntry.locator('time')).toBeVisible()
 
-    const description = (await firstTimelineEntry.locator('strong').first().innerText()).trim()
-    const metaLine = (await firstTimelineEntry
-      .locator('div')
-      .filter({ hasText: /• seq/ })
-      .first()
-      .innerText()).trim()
-    const eventType = metaLine.split(' • ')[0]?.trim() ?? ''
-    expect(description.length).toBeGreaterThan(0)
+    // T-5459: the event stands in words, its code beside it in small mono. The meta line carries the
+    // actor and the number of the event, not the code of the event.
+    const eventTitle = firstTimelineEntry.locator('strong').first()
+    const eventWord = (await eventTitle.locator('span').first().innerText()).trim()
+    const eventType = (await eventTitle.locator('code').first().innerText()).trim()
+    expect(eventWord.length).toBeGreaterThan(0)
     expect(eventType.length).toBeGreaterThan(0)
-    expect(description).not.toBe(eventType)
+    expect(eventWord).not.toBe(eventType)
 
     await shot(page, '08-timeline-feed')
     // VERDICT: Screen shows timeline feed with actor avatar, readable timestamp, and human-readable description text.
@@ -367,16 +369,18 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
     await expect(page.getByRole('heading', { name: 'Running process', exact: true })).toBeVisible()
     await expect(page.getByText('ACTIVE').first()).toBeVisible()
 
-    await page.getByRole('button', { name: 'Cancel' }).click()
+    // T-5459: the red button of the page and the red button of the dialog say what they do
+    // ("Cancel the process"), so the dialog is named exactly and its button is looked up inside it.
+    await page.getByRole('button', { name: 'Cancel the process', exact: true }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Cancel instance?' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Cancel the process?', exact: true })).toBeVisible()
     await page.locator('#cancel-reason').fill('Operator cancellation from IN-UI-07 E2E')
     await shot(page, '09-cancel-dialog')
     // VERDICT: Screen shows cancellation confirmation dialog before the cancel API call.
 
-    await page.getByRole('button', { name: 'Confirm cancellation' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel the process', exact: true }).click()
     await expect(page.getByText('CANCELLED').first()).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Cancel the process', exact: true })).toHaveCount(0)
     await shot(page, '10-cancelled-status')
     // VERDICT: Screen shows CANCELLED status on detail page after confirmation, matching cancel action UX.
   })

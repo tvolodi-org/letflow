@@ -10,6 +10,7 @@
 
 import type { ValidationError } from './ValidationSummaryBar'
 import { formatDateTime } from '@/i18n/format'
+import { useReleaseCheckText } from './releaseCheckMessages'
 
 export type ReleaseCheckState =
   | { phase: 'idle' }
@@ -23,6 +24,8 @@ interface ReleaseCheckPanelProps {
 }
 
 export default function ReleaseCheckPanel({ state }: ReleaseCheckPanelProps) {
+  const t = useReleaseCheckText()
+
   if (state.phase === 'idle') return null
 
   if (state.phase === 'checking') {
@@ -38,7 +41,7 @@ export default function ReleaseCheckPanel({ state }: ReleaseCheckPanelProps) {
           borderBottom: '1px solid var(--border-default)',
         }}
       >
-        Re-checking every rule…
+        {t('releaseCheck.checking')}
       </div>
     )
   }
@@ -56,7 +59,7 @@ export default function ReleaseCheckPanel({ state }: ReleaseCheckPanelProps) {
           borderBottom: '1px solid var(--color-success)',
         }}
       >
-        All rules passed a fresh check at {formatDateTime(state.checkedAt)}.
+        {t('releaseCheck.clean', { time: formatDateTime(state.checkedAt) })}
       </div>
     )
   }
@@ -79,8 +82,10 @@ export default function ReleaseCheckPanel({ state }: ReleaseCheckPanelProps) {
             color: 'var(--color-error)',
           }}
         >
-          Release blocked — {state.violations.length} problem
-          {state.violations.length !== 1 ? 's' : ''} found on submission (checked at {formatDateTime(state.checkedAt)})
+          {t('releaseCheck.blocked', {
+            count: state.violations.length,
+            time: formatDateTime(state.checkedAt),
+          })}
         </div>
         <div style={{ padding: '0 16px 8px', maxHeight: 160, overflowY: 'auto' }}>
           {state.violations.map((v, idx) => (
@@ -119,7 +124,7 @@ export default function ReleaseCheckPanel({ state }: ReleaseCheckPanelProps) {
         borderBottom: '1px solid var(--color-error)',
       }}
     >
-      Release check failed: {state.message}
+      {t('releaseCheck.failed', { message: state.message })}
     </div>
   )
 }
