@@ -7,13 +7,19 @@ state the dashboard gives it `designed` (the task's wording: `designed`).
 **The outcome audited.** "A user who is granted only some units sees only those units' data; a
 function manager sees a set of units; reference data stays tenant-wide".
 
-**Read at.** The product's `origin/main` = `d5af685ab` (2 January 2027) — the tree this branch holds
+**Read at.** The product's `origin/main` = `8e39d680d` (2 January 2027) — the tree this branch holds
 after the merge of the trunk and the tree this page ships with. Every part below is read in the code
 of that tree, in the screens, in the business-process map and in the requirement file; nothing is
 taken from the dashboard's own state or from the wording of a document. The trunk moved under this
-page once while it was written (2b9ed01bd to d5af685ab); that commit touches the web screens and
-two UAT scenario files and none of the files this page cites, so every claim below was re-read at
-d5af685ab and holds there.
+page twice while it was written (2b9ed01bd to d5af685ab, and d5af685ab to 8e39d680d). The first
+movement touches the web tree (the screens of the instance detail, their unit tests, the harness
+fixtures and four web e2e specs), `docs/assets/i18n-gaps.md`, the two spec files
+`test/specs/REQ-392.md` and `test/specs/REQ-399.md` and two UAT scenario files, and none of the
+files this page cites. The second movement adds three sibling audit pages, amends decision 0067 (a
+record this page does not cite) and amends `docs/requirements.yaml` — the one file this page cites
+that the movement touches: the eleven requirement entries named above were re-read at that revision
+and their statuses hold (ten are `done`, `REQ-527` is the only one that is not). Every claim below
+was therefore re-read at `8e39d680d` and holds there.
 
 **Sources used.** `docs/requirements.yaml` (REQ-496, REQ-497, REQ-517, REQ-518, REQ-519, REQ-525,
 REQ-526, REQ-527, REQ-531, REQ-532, REQ-635), `docs/bp/tenant-admin.json` (BP-TENANT-ADMIN-11,
@@ -57,9 +63,10 @@ answer the same 404. The write plane checks the old AND the new value (`lib/letf
   (the binding writers of an enforced tenant) and 2f (the flag `on` and its gate). The two
   follow-ups the stages needed are delivered too: REQ-531 (the instance scope node) and REQ-532
   (the task scope writer). The code of parts 1 to 7 above is merged.
-- It is not `on_qa`: no user on QA meets the outcome. The mode is per tenant and off by default;
-  no tenant of the roster runs `shadow` or `on`; the QA tenant onboarding sets it off; the flip
-  needs a written approval of the owner and a seven-day shadow window that has not run anywhere.
+- It is not `on_qa`: no user on QA meets the outcome. The mode is per tenant and off by default, and
+  no tenant of the roster is known to run `shadow` or `on`: the runbook forbids an `on` flip without
+  the owner's written approval, and the QA onboarding sets the mode off. The flip needs that written
+  approval and a seven-day shadow window, and nothing the page can read shows either having run.
   The map rows of the grant and of the switch carry no scenario, so no UAT run of the feature is
   recorded either.
 - It is not `accepted`: no owner walk, no UAT scenario of the outcome (BP-TENANT-ADMIN-11 and
@@ -227,5 +234,5 @@ tenant is told there is no data-level scoping at all.
 - It claims nothing about the parts of the outcome the platform has not built: no feature is
   proposed here that the outcome does not ask for. The missing screens (the grant, the
   declaration, the switch) are named as findings and get no slice.
-- The status it proposes is a statement about the code of `d5af685ab`; the dashboard row itself is
+- The status it proposes is a statement about the code of `8e39d680d`; the dashboard row itself is
   the team's to change, not this page's.

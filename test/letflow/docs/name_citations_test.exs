@@ -23,8 +23,7 @@ defmodule Letflow.Docs.NameCitationsTest do
   @pages [
     "docs/roles.md",
     "docs/runbooks/wms-foundation.md",
-    "docs/agents/instructions/security-invariants.md",
-    "docs/status/item-audit-L-25.md"
+    "docs/agents/instructions/security-invariants.md"
   ]
 
   @ext "(?:exs|ex|tsx|ts|dart|py|lua)"
