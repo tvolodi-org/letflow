@@ -75,6 +75,7 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
   alias Letflow.Identity
   alias Letflow.Identity.User
   alias Letflow.Scripts.FormValidation
+  alias Letflow.Support.ScriptPolicyFixture, as: SP
   alias Letflow.Support.ScriptTaskFixture, as: F
   alias Letflow.Test.SandboxAutoMode
 
@@ -249,17 +250,26 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
     }
   end
 
+  # A tenant of its own, for the rows that change a tenant-WIDE setting (the kill switch is the
+  # singleton row of the schema, so the module's shared tenant must not carry it).
+  defp own_tenant!(slug_prefix) do
+    tenant = F.tenant!(slug_prefix)
+    %{id: tenant.tenant_id, schema: tenant.schema_name, slug: tenant.tenant.slug}
+  end
+
   # T-4502: the tenant is the module's ONE (provisioned in setup_all). The rows of a case
   # (rule, definition, instance, task, user) are its own, so the cases of one test (F4-12,
-  # F4-14) never see each other's rows.
+  # F4-14) never see each other's rows. `:tenant` names a tenant of its own for the rows that
+  # change a tenant-WIDE setting (the kill switch is a singleton row of the schema).
   defp setup_case!(test_ctx, opts \\ []) do
     source = Keyword.get(opts, :source, "local m = '#{@marker}'; return { ok = true }")
     limits = Map.merge(%{"timeout_ms" => 50}, Keyword.get(opts, :limits, %{}))
 
     set_env(:form_validation_hook_enabled, true)
 
-    schema = test_ctx.tenant.schema
-    slug = test_ctx.tenant.slug
+    tenant = Keyword.get(opts, :tenant, test_ctx.tenant)
+    schema = tenant.schema
+    slug = tenant.slug
 
     caller =
       %User{}
@@ -531,6 +541,41 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       Application.delete_env(:letflow, :form_validation_hook_enabled)
       on_exit(fn -> Application.delete_env(:letflow, :form_validation_hook_enabled) end)
       refute Letflow.Scripts.form_validation_enabled?()
+    end
+  end
+
+  # L08-S5: the tenant's OWN kill switch (the latch of the tenant's script policy row) reaches
+  # the form check. It is a different switch from the application flag of F4-10: the flag says
+  # "this installation does not run form checks", the latch says "this tenant's scripts are
+  # killed". The tenant of these rows is its own (the latch is a singleton row of the schema),
+  # so the module's shared tenant keeps its switch off for the other rows.
+  describe "L08-S5: the tenant's own kill switch reaches the form check" do
+    test "the switch on: 409 scripts_disabled, the runner is never called, nothing is committed",
+         test_ctx do
+      stub(fn _n -> accept() end)
+      ctx = setup_case!(test_ctx, tenant: own_tenant!("f4-kill"))
+      SP.kill_switch!(ctx.schema, true)
+
+      before = snapshot(ctx)
+      conn = post_complete(ctx)
+
+      assert conn.status == 409
+      body = Jason.decode!(conn.resp_body)
+      assert body["code"] == "scripts_disabled"
+      assert String.ends_with?(body["type"], "scripts-disabled")
+      assert FunRunner.calls() == 0
+      assert snapshot(ctx) == before
+      assert snapshot(ctx).status == :pending
+      refute Repo.in_transaction?()
+    end
+
+    test "the switch off: the same completion is accepted and the script ran", test_ctx do
+      stub(fn _n -> accept() end)
+      ctx = setup_case!(test_ctx, tenant: own_tenant!("f4-kill-off"))
+
+      assert post_complete(ctx).status == 200
+      assert FunRunner.calls() == 1
+      assert Repo.get!(EngineTask, ctx.task.id, prefix: ctx.schema).status == :completed
     end
   end
 
