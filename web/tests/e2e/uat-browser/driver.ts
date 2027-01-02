@@ -542,15 +542,28 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       // the shape is checked, so even a value of another shape never reaches a line, and it never
       // reaches a note (the words of the screen are masked with it) nor a picture (the element
       // carries data-secret, the MASK above).
+      // T-5800: the value is read AGAIN until it takes the shape or the bound of the step ends. A value
+      // the screen fetches again after an action (the status of a revoked token) still shows the old
+      // word right after the click, so one read is not the verdict. Every value read is learned.
       const { id, pattern } = arg as ValueShape
       await run(`a value of the shape ${pattern}`, async () => {
         const el = page.getByTestId(id)
         await el.waitFor({ state: 'visible', timeout: wait })
-        const value = (await el.innerText({ timeout: wait })).trim()
-        if (value) ctx.secrets.add(value)
-        if (!value) throw new StepFailure(verb, `a value of the shape ${pattern}`, 'no value is shown')
-        if (!new RegExp(pattern).test(value)) {
-          throw new StepFailure(verb, `a value of the shape ${pattern}`, 'a value of another shape is shown')
+        const shape = new RegExp(pattern)
+        let value = ''
+        try {
+          await expect
+            .poll(
+              async () => {
+                value = (await el.innerText({ timeout: wait })).trim()
+                if (value) ctx.secrets.add(value)
+                return value !== '' && shape.test(value)
+              },
+              { timeout: wait },
+            )
+            .toBe(true)
+        } catch {
+          throw new StepFailure(verb, `a value of the shape ${pattern}`, value ? 'a value of another shape is shown' : 'no value is shown')
         }
       })
       return

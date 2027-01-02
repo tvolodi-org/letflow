@@ -423,31 +423,46 @@ defmodule Letflow.Entities.Records do
       do: create_record(attrs, prefix, authority, [])
 
   @doc """
-  `create_record/3` with options. The only key is `:trigger_lineage` (REQ-606, decision 0067 D4):
-  `nil` or `%{depth: non_neg_integer, chain: [binding_id]}`, the lineage of the trigger run that
-  makes this write. It is read from here only, never from `attrs` or a field value. Any other key,
-  a non-list, or a malformed lineage raises `ArgumentError`.
+  `create_record/3` with options. The keys are `:trigger_lineage` (REQ-606, decision 0067 D4) and
+  `:number_period` (T-5689):
+
+    * `:trigger_lineage` -- `nil` or `%{depth: non_neg_integer, chain: [binding_id]}`, the lineage
+      of the trigger run that makes this write. It is read from here only, never from `attrs` or a
+      field value;
+    * `:number_period` -- the period the number of a record of a BOUND type is taken from: the
+      year of the record's own date, for a series that counts per year (T-5689: the year of the
+      number and the year of the order never differ). `nil` (the default) means the current
+      period of the sequence, the behaviour of every other caller. It is read from here only,
+      never from `attrs` or a field value, and the sequence checks the key against its own
+      definition (`Letflow.NumberSequences.allocate/6`).
+
+  Any other key, a non-list, or a malformed lineage raises `ArgumentError`.
   """
   @spec create_record(
           create_attrs(),
           prefix :: String.t(),
           ManagedTypes.owner(),
-          trigger_lineage: Outbox.lineage() | nil
+          trigger_lineage: Outbox.lineage() | nil,
+          number_period: String.t() | nil
         ) :: {:ok, command_result()} | command_error()
   def create_record(%{entity_type: _, field_values: _} = attrs, prefix, authority, opts)
-      when is_binary(prefix) and is_authority(authority) and is_list(opts),
-      do: do_create_record(attrs, prefix, authority, nil, trigger_opts!(opts))
+      when is_binary(prefix) and is_authority(authority) and is_list(opts) do
+    {lineage, period} = create_opts!(opts)
+    do_create_record(attrs, prefix, authority, nil, lineage, period)
+  end
 
   # The shared create pipeline. `external_ref` is nil for `create_record/3` and the PARSED
   # `ExternalRef.t()` for the upsert primitive (GH #2659): it never comes from `attrs`, so no
   # caller-supplied map reaches the payload or the columns without `ExternalRef.parse/1`.
   # `lineage` is the validated `:trigger_lineage` option (REQ-606), nil for a root write.
+  # `period` is the validated `:number_period` option (T-5689), nil for the current period.
   defp do_create_record(
          %{entity_type: entity_type, field_values: field_values} = attrs,
          prefix,
          authority,
          external_ref,
-         lineage
+         lineage,
+         period
        ) do
     match = idempotency_match(attrs)
 
@@ -481,7 +496,10 @@ defmodule Letflow.Entities.Records do
               external_ref: external_ref,
               trigger_lineage: lineage,
               # REQ-541: the number sequence bound to the type (read once, before the transaction).
-              number_binding: NumberSequences.fetch_binding(entity_type, prefix)
+              number_binding: NumberSequences.fetch_binding(entity_type, prefix),
+              # T-5689: the period the number is taken from (the year of the record's own date);
+              # nil means the current period of the sequence.
+              number_period: period
             })
             |> put_hook(hook_ctx)
 
@@ -657,6 +675,25 @@ defmodule Letflow.Entities.Records do
     end
   end
 
+  # The options of create_record/4: `:trigger_lineage` and `:number_period` (T-5689, the period
+  # the number of a record of a bound type is taken from). Both are read from here only, never
+  # from `attrs` or a field value.
+  defp create_opts!(opts) do
+    {lineage, rest} = Keyword.pop(opts, :trigger_lineage)
+    {period, rest} = Keyword.pop(rest, :number_period)
+
+    unless rest == [] do
+      raise ArgumentError,
+            "accepts only the trigger_lineage and number_period options, got: " <> inspect(rest)
+    end
+
+    unless is_nil(period) or is_binary(period) do
+      raise ArgumentError, "the number_period option is a period key, got: " <> inspect(period)
+    end
+
+    {Outbox.parse_lineage!(lineage), period}
+  end
+
   defp upsert_attempt(_run, 0), do: {:error, :external_ref_contention}
 
   defp upsert_attempt(%{ref: ref, prefix: prefix} = run, attempts_left) do
@@ -691,7 +728,7 @@ defmodule Letflow.Entities.Records do
          authority: authority,
          lineage: lineage
        }) do
-    case do_create_record(attrs, prefix, authority, ref, lineage) do
+    case do_create_record(attrs, prefix, authority, ref, lineage, nil) do
       {:ok, %{record: record, is_duplicate: false}} ->
         {:ok, %{record: record, outcome: :created, is_duplicate: false}}
 
@@ -830,7 +867,7 @@ defmodule Letflow.Entities.Records do
          :ok <- ensure_not_deleted(existing_record, record_id),
          preserve = preserve_keys(attrs),
          merged = merge_preserved(field_values, existing_record, preserve) do
-      # See `do_create_record/5`: the same pipeline from validation on, once per hook attempt.
+      # See `do_create_record/6`: the same pipeline from validation on, once per hook attempt.
       finish = fn values, hook_ctx ->
         with {:ok, values} <-
                validate_merged(
@@ -1490,11 +1527,23 @@ defmodule Letflow.Entities.Records do
   # failed create releases its number with the rollback.
   defp maybe_allocate_number(multi, %{number_binding: {:ok, definition}} = ctx) do
     Multi.run(multi, :allocate_number, fn repo, _changes ->
-      NumberSequences.allocate(repo, definition, ctx.entity_type, ctx.record_id, ctx.prefix)
+      NumberSequences.allocate(
+        repo,
+        definition,
+        ctx.entity_type,
+        ctx.record_id,
+        ctx.prefix,
+        number_period_opts(ctx)
+      )
     end)
   end
 
   defp maybe_allocate_number(multi, _ctx), do: multi
+
+  # The period the number is taken from: the one the caller named (T-5689: the year of the
+  # record's own date), or none (the current period of the sequence).
+  defp number_period_opts(%{number_period: period}) when is_binary(period), do: [period: period]
+  defp number_period_opts(_ctx), do: []
 
   # REQ-606 / decision 0067 D1: one `:enqueue_trigger` step (`{:line, i, :enqueue_trigger}` for a
   # step line) after the sequence assignment and the number allocation, before the hook audit and

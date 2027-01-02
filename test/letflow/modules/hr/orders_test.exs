@@ -29,6 +29,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Records
+  alias Letflow.HrYearClock
   alias Letflow.Identity.TenantSettings
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
@@ -630,6 +631,86 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert body_of(hr_call(a, :get, "/orders/#{old_id}", o))["state"] == "draft"
     id = create!(a, o, [c2])["record_id"]
     assert body_of(approve(a, o, id))["number"] == "HR-2026-01-К"
+  end
+
+  # T-5689 (the owner, 2 Jan 2027): an order dated in December may be approved in January, and it
+  # is numbered in the sequence of the year of its OWN date, so the year of the number and the
+  # year of the order never differ.
+  test "T-5689: an order dated in December is approved in January and takes the number of its own year",
+       ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+    :ok = HrYearClock.pin_at(~U[2027-01-05 06:00:00Z])
+
+    december = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "2026-12-20"}))
+    assert december.status == 201
+    conn = approve(a, o, body_of(december)["record_id"])
+    assert conn.status == 200
+    assert body_of(conn)["number"] == "HR-2026-01-К"
+
+    # the sequence of 2027 is untouched by that order: the next order of 2027 takes number 1 of it
+    january = hr_call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "2027-01-15"}))
+    assert body_of(approve(a, o, body_of(january)["record_id"]))["number"] == "HR-2027-01-К"
+  end
+
+  # T-5689: the year of the rule is the year of the tenant, not of UTC. At 22:00 UTC of the last
+  # day of December the tenant (Asia/Almaty) is already in the new year.
+  test "T-5689: the year of the rule is the year of the tenant, not of UTC", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    :ok = HrYearClock.pin_at(~U[2026-12-31 22:00:00Z])
+
+    created = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "2027-01-05"}))
+    assert created.status == 201
+    conn = approve(a, o, body_of(created)["record_id"])
+    assert conn.status == 200
+    assert body_of(conn)["number"] == "HR-2027-01-К"
+  end
+
+  # T-5689: the window ends at December of the year before the approval; an order older than
+  # that is still refused, and the refusal uses no number.
+  test "T-5689: an order older than December of the year before the approval is refused", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+    :ok = HrYearClock.pin_at(~U[2027-01-05 06:00:00Z])
+
+    old = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "2026-11-30"}))
+    old_id = body_of(old)["record_id"]
+    conn = approve(a, o, old_id)
+    assert conn.status == 422
+    assert conn.resp_body =~ "order_date_outside_period"
+    assert body_of(hr_call(a, :get, "/orders/#{old_id}", o))["state"] == "draft"
+
+    # A December of an OLDER year is refused too: the exception is one year wide, so a rule that
+    # only looked at the month of the order date would take this order and would pass the three
+    # cases above.
+    older = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "2025-12-31"}))
+    older_id = body_of(older)["record_id"]
+    older_conn = approve(a, o, older_id)
+    assert older_conn.status == 422
+    assert older_conn.resp_body =~ "order_date_outside_period"
+    assert body_of(hr_call(a, :get, "/orders/#{older_id}", o))["state"] == "draft"
+
+    # no number was used: the first order of 2027 takes number 1 of the sequence of 2027
+    current = hr_call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "2027-01-10"}))
+    assert body_of(approve(a, o, body_of(current)["record_id"]))["number"] == "HR-2027-01-К"
+  end
+
+  # T-5689: the window of the exception is JANUARY alone: the order of December is approved on the
+  # last day of January and refused on the first of February.
+  test "T-5689: the order of December is approved in January only", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+
+    :ok = HrYearClock.pin_at(~U[2027-01-31 06:00:00Z])
+    december = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "2026-12-20"}))
+    conn = approve(a, o, body_of(december)["record_id"])
+    assert conn.status == 200
+    assert body_of(conn)["number"] == "HR-2026-01-К"
+
+    :ok = HrYearClock.pin_at(~U[2027-02-01 06:00:00Z])
+    february = hr_call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "2026-12-25"}))
+    february_id = body_of(february)["record_id"]
+    refused = approve(a, o, february_id)
+    assert refused.status == 422
+    assert refused.resp_body =~ "order_date_outside_period"
+    assert body_of(hr_call(a, :get, "/orders/#{february_id}", o))["state"] == "draft"
   end
 
   test "B3-5: a refused post rolls the whole approval back", ctx do
