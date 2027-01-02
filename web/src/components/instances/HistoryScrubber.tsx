@@ -1,5 +1,6 @@
 /** HistoryScrubber — Interactive timeline slider for event navigation */
 import { useRef, useState, useCallback } from 'react'
+import { useInstancePanelsText } from './instancePanelsMessages'
 
 export interface HistoryScrubberProps {
   instanceId?: string
@@ -11,7 +12,8 @@ export interface HistoryScrubberProps {
   isLiveMode?: boolean
 }
 
-export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element {
+export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element | null {
+  const t = useInstancePanelsText()
   const {
     totalEvents,
     currentPosition,
@@ -96,6 +98,10 @@ export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element {
 
   const percentage = totalEvents > 0 ? ((currentPosition - 1) / Math.max(1, totalEvents - 1)) * 100 : 0
 
+  // Without events there is nothing to scrub: the slider and its "Event 1 of 0" line would be the
+  // only thing on the screen (the design of 1 Jan 2027). The timeline itself says "No timeline entries".
+  if (totalEvents <= 0) return null
+
   return (
     <div style={{ marginBottom: '1rem' }}>
       <div
@@ -107,7 +113,7 @@ export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element {
         }}
       >
         <label style={{ fontSize: '.85rem', fontWeight: 500, color: 'var(--color-neutral-700)' }}>
-          Event {currentPosition} of {totalEvents}
+          {t('instances.scrubber.position', { n: currentPosition, m: totalEvents })}
         </label>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
@@ -123,7 +129,7 @@ export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element {
                 fontWeight: 600,
               }}
             >
-              Live
+              {t('instances.scrubber.live')}
             </span>
           )}
 
@@ -141,12 +147,12 @@ export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element {
                 cursor: 'pointer',
               }}
             >
-              Resume live
+              {t('instances.scrubber.resume')}
             </button>
           )}
 
           {isLoading && (
-            <span style={{ fontSize: '.75rem', color: 'var(--text-secondary)' }}>Loading…</span>
+            <span style={{ fontSize: '.75rem', color: 'var(--text-secondary)' }}>{t('instances.scrubber.loading')}</span>
           )}
         </div>
       </div>
@@ -224,7 +230,7 @@ export function HistoryScrubber(props: HistoryScrubberProps): JSX.Element {
               pointerEvents: 'none',
             }}
           >
-            Event {hoveredPosition}
+            {t('instances.scrubber.event', { n: hoveredPosition })}
           </div>
         )}
       </div>
