@@ -11,10 +11,15 @@ defmodule Letflow.Docs.RolesOnFlipDocsTest do
       prefix;
     * the item of "What `on` means in production today" that says what `on` delivers on the data
       path names every module that declares scope (the modules of the production configuration
-      whose manifest carries `scope_declarations`), says what a scoped caller reads (the rows of
-      its subtree of the declared types, nothing of the undeclared ones, the `:tenant_wide` types
-      in full), and the two documents carry the same item; no live page of `docs/` repeats the
-      sentence that no module declares scope.
+      whose manifest carries `scope_declarations`), each of them as a module that DECLARES scope
+      and not as one that declares nothing, and it names the day the module declared its scope;
+    * the same item says what a scoped caller reads (the rows of its subtree of the declared
+      types, nothing of the undeclared ones, the `:tenant_wide` types in full), and the two
+      documents carry the same item.
+
+  The sweep over `docs/` for the sentence that became false ("no installed module declares
+  scope") accepts it only as a dated leftover: the line that carries it must name it as one
+  ("Left over"). A live claim of it, in any page of `docs/` and in any line of it, fails.
 
   No database: `async: true`.
   """
@@ -28,6 +33,25 @@ defmodule Letflow.Docs.RolesOnFlipDocsTest do
 
   # Any SQL that writes the flag or an audit row.
   @sql_snippet ~r/INSERT\s+INTO\s+\S*audit_entries|UPDATE\s+(public\.)?tenants\s+SET/i
+
+  # The claim that became false when the modules declared their scope.
+  @false_claim ~r/no installed module declares scope/i
+
+  # The marker of a dated leftover: the word the audits use for a statement that was true when
+  # the record was read.
+  @leftover_marker "Left over:"
+
+  # The day each module declared its scope, as the audit of slice S4 names it
+  # (docs/status/item-audit-L-25.md, AC1) and the history confirms (`git log
+  # -S'scope_declarations'`): a fact of the past, not of the tree, so it is held here by hand.
+  # A test does not read the git history of the machine.
+  @declaration_dates %{
+    "stock" => "4 November 2026",
+    "assets" => "5 November 2026",
+    "maintenance" => "19 November 2026",
+    "org" => "2 November 2026",
+    "locations" => "2 November 2026"
+  }
 
   defp read(path), do: path |> File.read!() |> String.replace("\r\n", "\n")
 
@@ -51,6 +75,18 @@ defmodule Letflow.Docs.RolesOnFlipDocsTest do
     |> String.split("\n")
     |> Enum.find(&String.starts_with?(&1, "3. "))
   end
+
+  # The text that follows the module id in the item, up to the end of the semicolon-separated
+  # clause or of the sentence: the statement the id stands in.
+  defp after_id(item, id) do
+    case Regex.run(~r/\b#{Regex.escape(id)}\b([^;.]*)/, item) do
+      [_full, rest] -> rest
+      nil -> ""
+    end
+  end
+
+  # The clauses of the item: the parts between two commas or semicolons.
+  defp clauses(item), do: String.split(item, ~r/[,;]/)
 
   # The text between `heading` and the next `## ` heading (or the end), without the heading line.
   defp section(text, heading) do
@@ -148,8 +184,29 @@ UPDATE public.tenants SET x = 1;
       assert item, "#{path}: item 3 of #{@on_means_heading} is missing"
 
       for id <- declaring do
-        assert Regex.match?(~r/\b#{Regex.escape(id)}\b/, item),
-               "#{path}: the module #{id} declares scope, but item 3 does not name it"
+        rest = after_id(item, id)
+
+        assert rest =~ ~r/\bdeclar/,
+               "#{path}: the module #{id} declares scope, but item 3 does not say that it declares"
+
+        refute rest =~ ~r/declares\s+(nothing|no\b|none)|does\s+not\s+declare|no\s+scope/i,
+               "#{path}: item 3 says that the module #{id} declares nothing"
+      end
+    end
+  end
+
+  test "the item names the day each module declared its scope" do
+    for path <- ["docs/roles.md", @runbook] do
+      item = on_means_item(read(path))
+
+      for {id, date} <- @declaration_dates do
+        named? =
+          Enum.any?(clauses(item), fn clause ->
+            Regex.match?(~r/\b#{Regex.escape(id)}\b/, clause) and clause =~ date
+          end)
+
+        assert named?,
+               "#{path}: item 3 does not name the day the module #{id} declared its scope (#{date})"
       end
     end
   end
@@ -164,9 +221,9 @@ UPDATE public.tenants SET x = 1;
              "#{path}: the item does not say what happens to the undeclared types"
 
       assert item =~ ":tenant_wide",
-             "#{path}: the item does not say that the reference data stays readable in full"
+             "#{path}: the item does not say that the master types stay readable in full"
 
-      assert item =~ "exam module declares nothing",
+      assert after_id(item, "exam") =~ "declares nothing",
              "#{path}: the item does not name the module that declares nothing"
     end
   end
@@ -179,18 +236,19 @@ UPDATE public.tenants SET x = 1;
     for path <- ["docs/roles.md", @runbook] do
       text = read(path)
 
-      refute text =~ ~r/no installed module declares scope/i
+      refute text =~ @false_claim
       refute text =~ "does NOT deliver data-level scoping"
     end
 
-    # The dated audit records under docs/status/item-audit-*.md quote the sentence as the
-    # leftover their audit found; they are bound to the revision they were read at. No other
-    # page of docs/ states it.
+    # The claim may survive only as a dated leftover: the line that carries it must name it as
+    # one. A live claim of it, in any page of docs/ and in any line of it, is an offender.
     offenders =
       for path <- Path.wildcard(Path.join(["docs", "**", "*.md"])),
-          not String.starts_with?(path, "docs/status/item-audit-"),
-          read(path) =~ ~r/no installed module declares scope/i,
-          do: path
+          text = read(path),
+          line = Enum.find(String.split(text, "\n"), &(&1 =~ @false_claim)),
+          line != nil,
+          not String.contains?(line, @leftover_marker),
+          do: {path, String.trim(line)}
 
     assert offenders == []
   end
