@@ -444,13 +444,15 @@
     {
       "id": "W2",
       "actor": "tenant_admin",
-      "says": "The storekeeper fills the header of the receipt (the place and the responsible) and the line of the run (the item and the quantity). The DEPARTMENT is left to the form: the driver takes the first control of the page that carries the label, and the list of the documents (which stands before the form) carries a filter with the very same label 'Department', so a select of that label would set the filter of the list and not the field of the form; the form proposes the org unit itself (the first active unit of the company). The drop-downs are named the way the person sees them (code - title of the record); the item is typed by its code, which resolves it without the list.",
+      "says": "The storekeeper fills the header of the receipt (the place and the responsible) and the line of the run (the item and the quantity). The DEPARTMENT is left to the form: the driver takes the first control of the page that carries the label, and the list of the documents (which stands before the form) carries a filter with the very same label 'Department', so a select of that label would set the filter of the list and not the field of the form; the form proposes the org unit itself (the first active unit of the company). The drop-downs are named the way the person sees them (code - title of the record); the item is typed by its code, which resolves it without the list. The lines card is in the line-by-line mode at this width: the typed line joins the document only on Save and close, and the count of the lines says that it did (without that click Save draft refuses the blank line of the document).",
       "ui": [
         { "select": { "Storage place": "UAT-STK09-LOC-${run_id} - UAT stock count zone ${run_id}" } },
         { "select": { "Responsible": "UAT-STK09-MBR-${run_id} - UAT count member ${run_id}" } },
         { "click": "Add line" },
         { "fill": { "Item": "UAT-STK09-SKU-${run_id}" } },
         { "fill": { "Quantity": "10" } },
+        { "click": "Save and close" },
+        { "expect_visible": "1 of 1000 lines" },
         { "screenshot": "receipt-filled" }
       ],
       "wait_s": 60
