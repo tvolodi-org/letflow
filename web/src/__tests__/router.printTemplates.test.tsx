@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
- * REQ-614 R1/R2 — the print-templates route and nav entry follow DocumentPrintTemplatesManage,
- * and only the tenant-admin and platform-admin fixtures hold it. Fixtures are picked by key.
+ * T-5732 — the screen "Print templates" is removed: no menu entry, and its old address opens
+ * Official forms. The permission of Official forms decides what the person then sees.
  */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ACCESS_FIXTURES, accessState, type AccessFixtureName } from '@/auth/access/fixtures'
@@ -32,20 +32,31 @@ vi.mock('@/auth/AuthContext', () => ({
   }),
 }))
 
-const PATH = 'admin/print-templates'
+const OLD = 'admin/print-templates'
+const NEW = 'admin/official-forms'
 
-function renderRoute(fixture: AccessFixtureName) {
+function elementOf(path: string) {
   const root = router.routes.find((r) => r.path === '/')
-  const element = root?.children?.find((c) => c.path === PATH)?.element
-  if (!element) throw new Error('route not found')
+  const element = root?.children?.find((c) => c.path === path)?.element
+  if (!element) throw new Error(`route not found: ${path}`)
+  return element
+}
+
+function Where() {
+  return <span data-testid="where">{useLocation().pathname}</span>
+}
+
+function openOldAddress(fixture: AccessFixtureName) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
       <AccessStateProvider state={accessState(fixture)}>
-        <MemoryRouter initialEntries={['/' + PATH]}>
+        <MemoryRouter initialEntries={['/' + OLD]}>
           <Routes>
-            <Route path={'/' + PATH} element={element} />
+            <Route path={'/' + OLD} element={elementOf(OLD)} />
+            <Route path={'/' + NEW} element={elementOf(NEW)} />
           </Routes>
+          <Where />
         </MemoryRouter>
       </AccessStateProvider>
     </QueryClientProvider>,
@@ -56,7 +67,7 @@ let fetchSpy: MockInstance<typeof window.fetch>
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(
-    async () => new Response(JSON.stringify({ overrides: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    async () => new Response(JSON.stringify({ templates: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
   )
 })
 afterEach(() => {
@@ -64,33 +75,24 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const HOLDERS: AccessFixtureName[] = ['tenantAdmin', 'platformAdmin']
-const NON_HOLDERS = (Object.keys(ACCESS_FIXTURES) as AccessFixtureName[]).filter((k) => !HOLDERS.includes(k))
+const ALL = Object.keys(ACCESS_FIXTURES) as AccessFixtureName[]
+const holds = (k: AccessFixtureName) => (ACCESS_FIXTURES[k].permissions as readonly string[]).includes(P.OfficialFormTemplatesManage)
 
-describe('REQ-614 R1 route and nav', () => {
-  it('has a nav entry gated by the permission', () => {
-    const item = NAV_ITEMS.find((n) => n.to === '/admin/print-templates')
-    expect(item?.label).toBe('Print Templates')
-    expect(item?.permission).toBe(P.DocumentPrintTemplatesManage)
+describe('T-5732 Print templates is removed', () => {
+  it('has no menu entry', () => {
+    expect(NAV_ITEMS.map((n) => n.to)).not.toContain('/admin/print-templates')
+    expect(NAV_ITEMS.map((n) => n.label)).not.toContain('Print Templates')
   })
 
-  it.each(HOLDERS)('%s renders the page', async (fixture) => {
-    renderRoute(fixture)
-    expect(await screen.findByRole('heading', { name: 'Print templates' })).toBeInTheDocument()
+  it.each(ALL.filter(holds))('%s: the old address opens Official forms', async (fixture) => {
+    openOldAddress(fixture)
+    expect(await screen.findByRole('heading', { name: 'Official forms' })).toBeInTheDocument()
+    expect(screen.getByTestId('where')).toHaveTextContent('/admin/official-forms')
   })
 
-  it.each(NON_HOLDERS)('%s gets PermissionDenied and no request', (fixture) => {
-    renderRoute(fixture)
+  it.each(ALL.filter((k) => !holds(k)))('%s: the normal no-access page and no request', (fixture) => {
+    openOldAddress(fixture)
     expect(screen.getByText(/do not have access to this area/)).toBeInTheDocument()
     expect(fetchSpy).not.toHaveBeenCalled()
-  })
-})
-
-describe('REQ-614 R2 fixtures', () => {
-  it('only the two admin fixtures hold the permission', () => {
-    const holders = (Object.keys(ACCESS_FIXTURES) as AccessFixtureName[]).filter((k) =>
-      (ACCESS_FIXTURES[k].permissions as readonly string[]).includes(P.DocumentPrintTemplatesManage),
-    )
-    expect(holders.sort()).toEqual([...HOLDERS].sort())
   })
 })

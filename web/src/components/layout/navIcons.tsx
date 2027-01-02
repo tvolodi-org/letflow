@@ -4,7 +4,7 @@
  *  T-5104 (F3): a nested entry (one under a group of the menu) with no icon of its own gets NO glyph — the letter of
  *  a nested entry repeats itself in every group of module entries, and a letter reads as a name the reader cannot place. */
 import {
-  Activity, BarChart3, Boxes, ClipboardList, FileCheck, FileUp, GitBranch, Globe, HeartPulse, Inbox,
+  Activity, BarChart3, Boxes, FileCheck, FileUp, GitBranch, Globe, HeartPulse, Inbox,
   KeyRound, Layers, ListTodo, Package, Puzzle, ScrollText, Server, ShieldCheck, Users, UsersRound, Webhook, Workflow,
   Building2, Mail, CirclePlay, History, Hourglass, MessageSquareWarning, PackageCheck, type LucideIcon,
 } from 'lucide-react'
@@ -22,7 +22,6 @@ const ICONS: Record<string, LucideIcon> = {
   '/admin/tokens': KeyRound,
   '/admin/audit': ScrollText,
   '/admin/process-metrics': BarChart3,
-  '/admin/print-templates': ClipboardList,
   '/admin/notification-templates': Mail,
   '/admin/import': FileUp,
   '/admin/module-lifecycle': Layers,

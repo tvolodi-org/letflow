@@ -284,7 +284,7 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
   })
 })
 
-// REQ-945: the 22 items of the section Company administration are drawn under five named groups.
+// REQ-945: the 21 items of the section Company administration are drawn under five named groups.
 describe('the groups of the section Company administration (REQ-945)', { timeout: 30_000 }, () => {
   it('REQ-945 the five branches in the order People and access, Documents and print, Reference data, Integrations, System, for the full set and for a subset', async () => {
     getMenu.mockResolvedValue(ANSWER)
@@ -316,7 +316,7 @@ describe('the groups of the section Company administration (REQ-945)', { timeout
     expect(branch('People and access')).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('REQ-945 the icon rail shows the 22 items as icons in the new grouped order and no branch', async () => {
+  it('REQ-945 the icon rail shows the 21 items as icons in the new grouped order and no branch', async () => {
     shell.collapsed = true
     getMenu.mockResolvedValue(ANSWER)
     await renderShell('/instances', [], ADMIN_ATOMS)
@@ -324,13 +324,15 @@ describe('the groups of the section Company administration (REQ-945)', { timeout
     expect(document.querySelectorAll('.lf-sidenav__branch')).toHaveLength(0)
     const routes = [
       '/admin/users', '/admin/groups', '/admin/approval-rules', '/admin/approval-routes',
-      '/admin/print-templates', '/admin/notification-templates', '/admin/official-forms', '/admin/ledger-settings', '/admin/number-sequences',
+      '/admin/notification-templates', '/admin/official-forms', '/admin/ledger-settings', '/admin/number-sequences',
       '/admin/currencies', '/admin/dictionaries', '/admin/time-codes', '/admin/import',
       '/webhooks', '/admin/tokens', '/admin/integration-mappings',
       '/admin/audit', '/admin/process-metrics', '/admin/scheduled-jobs', '/admin/module-lifecycle', '/admin/metrics', '/solution-packs',
     ]
     const hrefs = screen.queryAllByRole('link').map((a) => a.getAttribute('href') ?? '')
     expect(hrefs.filter((h) => routes.includes(h))).toEqual(routes)
+    // T-5732: the Print templates screen is removed, so no item leads to its address.
+    expect(hrefs).not.toContain('/admin/print-templates')
   })
 
   it('REQ-945 ru and kk draw the five words', async () => {
