@@ -1,3 +1,6 @@
+import { isSystemActor } from '@/pages/instances/timelineUtils'
+import { useInstancePanelsText } from './instancePanelsMessages'
+
 interface ActorAvatarProps {
   displayName: string | null | undefined
   size?: number
@@ -40,16 +43,25 @@ function buildInitials(displayName: string): string {
 }
 
 export function ActorAvatar({ displayName, size = 36 }: ActorAvatarProps) {
+  const t = useInstancePanelsText()
   const normalized = (displayName ?? '').trim()
-  const isSystem = normalized.length === 0
+  // The server's literal "system" is the platform itself, so the avatar of the platform wears the
+  // word of the catalogue (T-5459) — a ru or a kk screen said "System actor" before.
+  const isSystem = isSystemActor(normalized)
   const paletteIndex = isSystem ? 0 : hashText(normalized) % AVATAR_PALETTE.length
   const backgroundColor = isSystem ? 'var(--text-secondary)' : AVATAR_PALETTE[paletteIndex]
   const initials = isSystem ? 'SY' : buildInitials(normalized)
+  // The name of the screen reader and the tooltip of the mouse: both in the language of the screen.
+  const label = isSystem
+    ? t('instances.timeline.actor.system')
+    : t('instances.timeline.actor.person', { name: normalized })
+  const title = isSystem ? t('instances.timeline.actor.system') : normalized
 
   return (
     <div
-      aria-label={isSystem ? 'System actor' : `Actor ${normalized}`}
-      title={isSystem ? 'system' : normalized}
+      data-testid="actor-avatar"
+      aria-label={label}
+      title={title}
       style={{
         width: `${size}px`,
         height: `${size}px`,

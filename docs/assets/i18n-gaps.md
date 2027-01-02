@@ -238,13 +238,77 @@ tab, button, empty text and error text hard-coded in English. Now `pages/instanc
 **kk machine draft for the owner's reading:** the whole `instanceDetailMessages.kk` table (note: "Сызба" for graph,
 "Уақыт шкаласы" for timeline, to avoid a Russian copy).
 
-Still English, on the page but in components not changed since 2026-11-09 (follow-up, not done here):
-- `EventHistoryPanel`: "All types", "Loading event history...", column headers Type / Actor / Time / Payload.
-- `TimelineFeed`: "Loading timeline...", "No timeline entries found."
-- `HistoryScrubber`: "Loading…".
-- `AttachmentPanel`: "No attachments yet." (and its other texts).
-- `InstancePinsPanel`: "No dependencies recorded for this case."
-- `CancelInstanceDialog`, `RebindPinDialog`: whole dialogs, no catalogue.
+## Kazakh machine drafts added by T-5459 (the panels of the page of a running process)
+
+The panels of the page took their words from the code, so a Russian or a Kazakh screen showed English
+sentences. They take them from a catalogue now: `web/src/components/instances/instancePanelsMessages.ts`
+(the event history, the timeline, the history scrubber, the attachments, the dependencies and the two
+dialogs) and `web/src/components/canvas/releaseCheckMessages.ts` (the release check of the designer).
+Both are en/ru/kk with the same id set, and `catalog-completeness.test.ts` holds them.
+
+The English wording the code carried is gone from all of them; the walk that proves it is
+`web/src/components/instances/__tests__/instancePanelsLocale.test.tsx`.
+
+**kk machine draft for the owner's reading:**
+- the filter of the event history: `Барлық түрлер`, `Басталуы`, `Аяқталуы`, `Қолдану`;
+- the event history: `Оқиға тарихы жүктелуде…`, `Оқиғаларды жүктеу мүмкін болмады.`, `Көрсетілген оқиға`, `Түр`,
+  `Орындаушы`, `Уақыт`, `Деректер`, `Ағымдағы сүзгілерге сәйкес оқиға жоқ.`, `Аралығы: {from} – {to}`, `жүйе`;
+- the words of the events: `Процесс іске қосылды`, `Процесс тоқтатылды`, `Жүйе айнымалылары белгіленді`,
+  `Тәуелділіктер қайта байландырылды`, `Қадам басталды`,
+  `Тапсырма орындалды`, `Жазба өзгерістері қолданылды`, `Қызмет тапсырмасы орындалды`, `Скрипт тапсырмасы орындалды`, `Скрипт орындалуы жазылды`,
+  `Жазба жасалды`, `Жариялаудан кейінгі тазарту сәтсіз болды`, `Тіркеме қосылды`,
+  `Тіркеме жойылды`, `Ішкі процесс аяқталды`, `Таймер іске қосылды`, `Орындау қатесі`, `Анықтама жарияланды`, `Нұсқа қайтарылды`;
+- the timeline: `Жүктелді {count} жазба`, `№ {n}`, `Уақыт шкаласы жүктелуде…`, `Уақыт шкаласында жазба жоқ.`, `Толығырақ жүктеу`, `Метадеректер`,
+  `{count} минут бұрын`, `{count} сағат бұрын`, `{count} күн бұрын`,
+  `Қадам {id}`, `Тапсырма {id}`, `жаңа`, `уақыт белгісіз`, `жүйе`, `Орындаушы {name}` (the label of the avatar of a
+  row, the same word as the column of the history table);
+- the fact the server's sentence carries, named under the row of the event: `Файл: {value}`, `Қате: {value}`,
+  `Таймер {value}`, `Процесс {value}`, `белгісіз`;
+- the history scrubber: `{m} оқиғаның {n}-сі`, `{n}-оқиға`, `Жүктелуде…`, `Нақты уақытта`, `Ағымдағы оқиғаларға оралу`;
+- the attachments: `Сақтау орны туралы мәлімет жүктелуде…`, `Файл таңдау`, `Файл таңдалмаған`, `Файл атауы`,
+  `Сақтау орны туралы мәлімет қолжетімсіз.`, `{allowance} ішінен {used} пайдаланылды`, `Сипаттама (міндетті емес)`,
+  `Тіркемені жүктеу мүмкін болмады.`, `Тіркеме жойылды.`, `Тіркемені жою мүмкін болмады.`, `Көлемі`,
+  `Жүктеген`, `Жүктелген уақыты`, `Көру`, `Жою`, `Жоюды растау?`, `Тіркеме жүктелді.`, `Тіркемелер жоқ.`;
+- the dependencies: `Автоматты таңдалды`, `Нақты тапсырылды`, `Аталық процестен мұраланды`,
+  `Қайта байланыстырумен өзгертілді`, `Қызмет`, `Модуль`, `Айнымалылар схемасы`, `Тәуелділік`, `Түр`, `Нұсқа`,
+  `Қалай таңдалды`, `Бұл процесс үшін тәуелділіктер жазылмаған.`;
+- the two dialogs: `Процесті тоқтату?`, `Процесс ID:`, `Процесті тоқтату`, `Тоқтатылуда…`, `Себебі (міндетті емес)`,
+  `Ағымдағы нұсқа: {version}`, `Себебі (міндетті)`, `Нұсқа өзгертілуде…`, `Мақсатты нұсқа`,
+  `Нұсқаны өзгерту`, `Нұсқаны өзгерту: {ref}`, `Нұсқаны өзгерту мүмкін болмады.`
+  (the title and the progress label of the red button use the same verb as the button itself —
+  `тоқтату`; a speaker reads them);
+- the sentence of the cancel dialog: `«{name}» процесі тоқтатылады. Орындалудағы тапсырмалар мен таймерлер тоқтайды.
+  Бұл әрекетті қайтарып болмайды.`;
+- the release check of the designer: `Барлық ережелер қайта тексерілуде…`, `Жариялау тоқталды`, `мәселе`,
+  `Барлық ережелер {time} қайта тексеруден өтті.`, `Жариялауды тексеру сәтсіз болды: {message}`;
+- the sentence of the asset card: `assets.error.asset_in_register` — `Актив әлі есепте тұр. Алдымен «Есептен шығару» құжатын өткізіңіз немесе оны есепке қойған құжатты сторнелеңіз, содан кейін карточканы шығарыңыз.`
+  (the wording of T-5658, which built the sentence on the trunk; the draft of the design record said
+  «сторнолаңыз», the word the assets and the stock messages already use — a speaker reads both.)
+
+**The words of the one look at the screens (1 Jan 2027), the same section.** The list of that look is in
+`docs/design-gui-audit-tasks.md` ("After the one look at the screens of T-5459"). The words that came out of it:
+- the red button of the page and the red button of the dialog say what they do: `Процесті тоқтату`
+  (`instanceDetailMessages` `cancel`, `instancePanelsMessages` `instances.cancel.confirm`); the name of the
+  process in the dialog stands in quotes: `«{name}» процесі тоқтатылады.` (the sentence of the confirmation
+  is in the future — the process is not stopped yet, the user is asked to confirm it);
+- one word for a step: `Ағымдағы қадамдар` (`rowActiveNodes`), `Қадам` (`colNode`), `Қадам {id}`
+  (`instances.timeline.node`), `Күтіп жүрген қадамдар` (`processDiagram.waiting.title`);
+- the attachments have their own button and their own word for the file: `Файл таңдау`, `Файл таңдалмаған`;
+- the dialog of the version names the version: `Нұсқаны өзгерту: {ref}`, and its button `Нұсқаны өзгерту`.
+
+**The sentence of the check itself comes from the server and stays English.** The release check shows the
+violations of the refusal of activate (`lib/letflow/routers/definitions.ex::render_activate`) and of validate,
+from every validator behind them (the graph, the semantic validation, the platform calls, the step mappings and
+the others). Every such sentence is written by the server in English, so a ru or a kk screen shows it in
+English until the screen can translate it by a code of the server. It stays as it is until then.
+
+**The refusal of an upload names the limit in the sentence of the server, and that sentence stays
+English.** The panel of the attachments shows the `detail` of the refusal (REQ-392 AC2: the text must
+name the limit that was hit — the type that is not allowed, the quota that is reached), and the server
+writes that detail in English (`lib/letflow/routers/instances.ex::render_upload_attachment`). A ru or a kk screen therefore shows
+that one sentence in English. The kind of the refusal is the catalogue's (`instances.attachments.uploadFailed`
+and the `data-error-kind` of the row), but the limit itself is the server's, and the server sends no code
+for it: it stays as it is until the server sends one.
 
 ## Kazakh machine drafts added by T-5107 (the Groups screen, GUI audit F31)
 

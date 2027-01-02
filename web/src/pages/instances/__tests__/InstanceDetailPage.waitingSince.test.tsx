@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-/** T-1705 (REQ-812) P-W1 / P-W10: the instance page shows "Waiting since" for an ACTIVE instance only, directly below the
+/** T-1705 (REQ-812) P-W1 / P-W10: the instance page shows "Waiting steps" for an ACTIVE instance only, directly below the
  *  unchanged "Active tokens" line. The APIs are mocked. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { screen, cleanup, waitFor, act } from '@testing-library/react'
+import { screen, cleanup, waitFor, act, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 expect.extend(jestDomMatchers)
@@ -106,12 +106,14 @@ function open() {
   )
 }
 
-describe('T-1705 InstanceDetailPage: Waiting since', () => {
+describe('T-1705 InstanceDetailPage: Waiting steps', () => {
   it('P-W1 / P-W10 an ACTIVE instance shows the block below the unchanged Active tokens line', async () => {
     STATUS.value = 'ACTIVE'
     open()
     const block = await screen.findByTestId('waiting-since')
     await waitFor(() => expect(screen.getByTestId('waiting-row-task')).toHaveTextContent('Approve request'))
+    // T-5459: the block is named for the steps that wait, not for the moment they wait since.
+    expect(within(block).getByRole('heading', { level: 4 })).toHaveTextContent('Waiting steps')
     const tokens = screen.getByText(/Active tokens:/)
     expect(tokens).toHaveTextContent('Active tokens: —')
     expect(tokens.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
