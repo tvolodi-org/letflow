@@ -11,6 +11,8 @@ defmodule Letflow.Definitions.SolutionPackOverride do
 
   use Ecto.Schema
 
+  alias Letflow.Definitions.SolutionPackOverride.Patch
+
   @primary_key {:id, :binary_id, autogenerate: true}
   schema "solution_pack_overrides" do
     field(:override_id, Ecto.UUID)
@@ -19,7 +21,12 @@ defmodule Letflow.Definitions.SolutionPackOverride do
     field(:artefact_type, :string)
     field(:artefact_id, :string)
     field(:made_against, :string)
-    field(:patch, :map)
+    # A custom type, not the built-in `:map`: the column is jsonb without a shape constraint, so
+    # a row written by a path other than the product's writer (a data migration, a manual repair)
+    # can hold any JSON value, and a `:map` field raises a cast error while such a row is loaded
+    # (INV-8). The writer guards the shape (`check_patch/4`); the reader guards it too
+    # (`Letflow.Definitions.PackUpdateOverrides.evaluate/5`).
+    field(:patch, Patch)
     field(:patch_hash, :string)
     field(:status, :string)
     field(:reason, :string)
