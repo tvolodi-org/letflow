@@ -695,8 +695,13 @@ defmodule Letflow.Engine do
   audit chain last; the uninstall takes `tenant_modules FOR UPDATE`, plain count reads, then the audit chain.
   Both take `tenant_modules` before the audit chain and the uninstall holds no `P_x`, scope-node or task
   lock, so no wait-for cycle exists and 0061 needs no amendment. Scheduled jobs of the module's definitions
-  stop and may be auto-disabled; re-enable them by hand after reactivation. Sub-process children are NOT
-  blocked yet (known hole): `modules_uninstall_enabled` may be turned on only after that is settled.
+  stop and may be auto-disabled; re-enable them by hand after reactivation. A SUB_PROCESS child is blocked
+  alike: a child of a definition whose `owner_module` is uninstalled is refused the way a direct start is
+  refused -- the same gate (`Letflow.Modules.StartGate`), the same answer for an unknown definition
+  (`Letflow.Engine.SubProcess`), checked before the child's snapshot and share-locked in the transaction
+  that writes the child (the start's own transaction on the create path, the completion transaction on the
+  completion path). `modules_uninstall_enabled` may be turned on only after that is settled; it is
+  settled, and the flag stays off in every configuration until an operator turns it on.
   """
   @spec create(attrs :: create_attrs(), opts :: opts()) ::
           {:ok, create_result()} | create_error()
@@ -10238,7 +10243,18 @@ defmodule Letflow.Engine do
                node,
                parent_variable_labels: advanced_state.variable_labels,
                prefix: prefix
-             ) do
+             ),
+           # REQ-627 (decision 0066 D4): the authoritative half of the module-uninstall gate on
+           # the COMPLETION path. This prepare runs INSIDE the completion transaction (the
+           # `:transition` step of `build_complete_task_multi/7`), so the share lock of the
+           # child's own owner module is held until that transaction commits: a concurrent
+           # uninstall (which holds the row FOR UPDATE) either waits for this completion or is
+           # seen here. The lock is taken HERE, before the audit chain row of the tail, so the
+           # order is the one the uninstall takes (tenant_modules, then the audit chain) -- the
+           # reverse order would deadlock the two against each other (decision 0061).
+           # The refusal carries the same shape as the advisory one, so the parent takes the
+           # SUB_PROCESS_DEFINITION_NOT_FOUND execution error (a 409), never a 500.
+           :ok <- SubProcess.lock_child_owner_module(Repo, prepared.definition, prefix) do
         {:cont, {:ok, [{parent_token_record_id, prepared} | acc]}}
       else
         :unknown_node ->

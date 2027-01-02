@@ -99,7 +99,7 @@ describe('role-based sidebar (golden-backed)', () => {
       'Equipment classes', 'Maintenance plans', 'Maintenance settings',
       'Purchase requests',
       'Users', 'Groups', 'Approval rules', 'Approval routes',
-      'Print Templates', 'Notification templates', 'Official forms', 'Negative balances', 'Number sequences',
+      'Notification templates', 'Official forms', 'Negative balances', 'Number sequences',
       'Currencies', 'Dictionaries', 'Time codes', 'Import data',
       'Webhooks', 'Tokens', 'Integration mappings',
       'Audit', 'Process metrics', 'Scheduled jobs', 'Module lifecycle', 'Metrics', 'Solution Packs',
@@ -217,14 +217,14 @@ describe('role-based sidebar (golden-backed)', () => {
   })
 })
 
-// REQ-945: the 22 items of the section Company administration are grouped into five named groups.
+// REQ-945: the 21 items of the section Company administration are grouped into five named groups.
 describe('the groups of the section Company administration (REQ-945)', () => {
   const admin = () => NAV_ITEMS.filter((n) => n.group === 'tenantAdmin')
   const keyOf = (n: (typeof NAV_ITEMS)[number]) => n.parent
 
-  it('REQ-945 the 22 items of the section tenantAdmin are partitioned into the five groups (4, 5, 4, 3, 6), none left out and none twice', () => {
+  it('REQ-945 the 21 items of the section tenantAdmin are partitioned into the five groups (4, 4, 4, 3, 6), none left out and none twice', () => {
     const items = admin()
-    expect(items).toHaveLength(22)
+    expect(items).toHaveLength(21)
     const counts = new Map<string, number>()
     for (const n of items) {
       const key = keyOf(n)
@@ -233,9 +233,9 @@ describe('the groups of the section Company administration (REQ-945)', () => {
       counts.set(key!, (counts.get(key!) ?? 0) + 1)
     }
     // The counts of criteria 2 to 6, in the order of the groups.
-    expect(TENANT_ADMIN_GROUPS.map((g) => counts.get(g.key))).toEqual([4, 5, 4, 3, 6])
+    expect(TENANT_ADMIN_GROUPS.map((g) => counts.get(g.key))).toEqual([4, 4, 4, 3, 6])
     // No item is left out and none is in two groups: the sum is the whole section.
-    expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(22)
+    expect([...counts.values()].reduce((a, b) => a + b, 0)).toBe(21)
   })
 
   it('REQ-945 the five blocks are contiguous and in the order of the groups in NAV_ITEMS', () => {
@@ -252,7 +252,6 @@ describe('the groups of the section Company administration (REQ-945)', () => {
       ['/admin/groups', 'UsersGroupsRolesManage'],
       ['/admin/approval-rules', 'ApprovalRulesManage'],
       ['/admin/approval-routes', 'ApprovalRoutesManage'],
-      ['/admin/print-templates', 'DocumentPrintTemplatesManage'],
       ['/admin/notification-templates', 'NotificationTemplatesManage'],
       ['/admin/official-forms', 'OfficialFormTemplatesManage'],
       ['/admin/ledger-settings', 'LedgerSettingsManage'],
@@ -277,11 +276,11 @@ describe('the groups of the section Company administration (REQ-945)', () => {
     expect(admin().find((n) => n.to === '/admin/import')?.needsImportTypes).toBe(true)
   })
 
-  it('REQ-945 the roles: every atom of the section gives 4, 5, 4 (3 without an import type), 3 and 6; {AuditRead} gives only System with Audit and Process metrics; {WebhooksManage, TokensManage} gives only Integrations with two items; {WebhooksManage} gives Webhooks alone with no group name; the administrator of the platform tenant gives People and access 2, Documents and print 4', () => {
+  it('REQ-945 the roles: every atom of the section gives 4, 4, 4 (3 without an import type), 3 and 6; {AuditRead} gives only System with Audit and Process metrics; {WebhooksManage, TokensManage} gives only Integrations with two items; {WebhooksManage} gives Webhooks alone with no group name; the administrator of the platform tenant gives People and access 2, Documents and print 3', () => {
     const admin = view(setFor('tenantAdmin'))
     expect(groupNames(admin.tree)).toEqual(['People and access', 'Documents and print', 'Reference data', 'Integrations', 'System'])
     expect(under(admin.tree, 'People and access')).toEqual(['Users', 'Groups', 'Approval rules', 'Approval routes'])
-    expect(under(admin.tree, 'Documents and print')).toEqual(['Print Templates', 'Notification templates', 'Official forms', 'Negative balances', 'Number sequences'])
+    expect(under(admin.tree, 'Documents and print')).toEqual(['Notification templates', 'Official forms', 'Negative balances', 'Number sequences'])
     expect(under(admin.tree, 'Reference data')).toEqual(['Currencies', 'Dictionaries', 'Time codes', 'Import data'])
     expect(under(admin.tree, 'Integrations')).toEqual(['Webhooks', 'Tokens', 'Integration mappings'])
     expect(under(admin.tree, 'System')).toEqual(['Audit', 'Process metrics', 'Scheduled jobs', 'Module lifecycle', 'Metrics', 'Solution Packs'])
@@ -302,7 +301,7 @@ describe('the groups of the section Company administration (REQ-945)', () => {
     // The administrator of the platform tenant: the tools of the company it may use.
     const platform = view(setFor('platformAdmin'), true)
     expect(under(platform.tree, 'People and access')).toEqual(['Users', 'Groups'])
-    expect(under(platform.tree, 'Documents and print')).toEqual(['Print Templates', 'Notification templates', 'Official forms', 'Number sequences'])
+    expect(under(platform.tree, 'Documents and print')).toEqual(['Notification templates', 'Official forms', 'Number sequences'])
     expect(under(platform.tree, 'Integrations')).toEqual(['Webhooks', 'Tokens', 'Integration mappings'])
     expect(under(platform.tree, 'System')).toHaveLength(6)
     const reference = under(platform.tree, 'Reference data')

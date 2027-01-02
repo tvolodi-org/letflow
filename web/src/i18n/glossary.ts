@@ -2,7 +2,7 @@
  *
  *  One source for the words that several screens share: the pager, the common buttons, the
  *  status words of the process definitions, the instances and the tasks, and the words of the
- *  Groups, Webhooks, Print templates, user detail and module lifecycle screens. A screen takes a
+ *  Groups, Webhooks, user detail and module lifecycle screens. A screen takes a
  *  word from here and never writes a translation of its own — that is the rule of the platform
  *  design system (rule 17 of `letflow-design/platform/NOTES.md`): one glossary, one word per term.
  *

@@ -66,8 +66,8 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        The menu screen shows the group Work with Running processes, My Tasks and Definitions, and the group Company administration with all eight core entries Webhooks, Users,
-        Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs (with Import data only when the platform company has an importable
+        The menu screen shows the group Work with Running processes, My Tasks and Definitions, and the group Company administration with all seven core entries Webhooks, Users,
+        Groups, Tokens, Audit, Metrics and Solution Packs (with Import data only when the platform company has an importable
         list type, and Module lifecycle absent while its feature switch is off). Promotion Reviews and DLQ are not here any more: they are tools of the platform and sit in
         the group Platform since 12 Dec 2026 (T-4513). Any other entry is a module entry of a module installed in the platform company, from this closed
         list: Items, Lots, Codes, Storage places, Storage place links, Legal companies, Sites, Departments, Positions, Employees, Stock documents, Balances, Movements, Counts, Asset cards, Asset documents, Asset balances, Asset movements, Exams, Question Bank, Grading and Exam builder, and sits under the group Work. Positive presence: for every module on the recorded installed list, all entries of that module are present under the group Work (module table: Catalog items = Items, Lots; Codes = Codes; Storage places = Storage places, Storage place links; Org = Legal companies, Sites, Departments, Positions, Employees; Stock = Stock documents, Balances, Movements, Counts; Assets = Asset cards, Asset documents, Asset balances, Asset movements; Exam = Exams, Question Bank, Grading, Exam builder); Import data is present when the company has an importable list type and absent otherwise; Module lifecycle is present when its switch is on. An entry outside these fails the outcome.

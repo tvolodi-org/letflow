@@ -20,6 +20,7 @@ defmodule Letflow.Modules.Exam.NotificationsTest do
   alias Letflow.Repo
   alias Letflow.Support.RoleScopeGrantsFixture, as: RSG
   alias Letflow.Test.SmtpHelpers, as: S
+  alias Letflow.UserNotifications
 
   @notifier Letflow.LoginDiscovery.Notifier
 
@@ -398,6 +399,155 @@ defmodule Letflow.Modules.Exam.NotificationsTest do
       Process.sleep(100)
       refute_received {:deliver_message, _}
       assert rows(schema) == []
+    end
+  end
+
+  describe "B1 the bell row of the assignment (the slice S1 of the L-06 audit)" do
+    test "the row is written with the flag off: the row is not a mail" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_assignee!("r597-b1")
+      assignment = assign_user!(fx)
+
+      assert :ok = ExamNotifications.assigned(fx.schema_name, assignment)
+
+      assert [%{"kind" => "exam_assigned", "ref_id" => ref, "title" => title}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      assert ref == assignment.record_id
+      assert title == "Safety Basics"
+
+      # The mail of the same event stands behind the flag and stays unwritten.
+      assert rows(fx.schema_name) == []
+    end
+
+    test "another user's bell carries no row of the assignment" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_assignee!("r597-b1b")
+      other = RSG.user!(fx.schema_name)
+      assignment = assign_user!(fx)
+
+      assert :ok = ExamNotifications.assigned(fx.schema_name, assignment)
+
+      assert [%{"kind" => "exam_assigned"}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      assert UserNotifications.list(fx.schema_name, other.id).items == []
+    end
+
+    test "an all, a group or an org_unit assignment writes no row" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_assignee!("r597-b1c")
+      schema = fx.schema_name
+      exam_id = fx.exam.record_id
+
+      for assignment <- [
+            ExamFixtures.assign!(schema, exam_id, "all"),
+            ExamFixtures.assign!(schema, exam_id, "group", Ecto.UUID.generate()),
+            ExamFixtures.assign!(schema, exam_id, "org_unit", Ecto.UUID.generate())
+          ] do
+        assert :ok = ExamNotifications.assigned(schema, assignment)
+      end
+
+      assert UserNotifications.list(schema, fx.user.id).items == []
+      assert rows(schema) == []
+    end
+
+    test "the flag on writes the row and the mail of the same event" do
+      enable!()
+      fx = setup_assignee!("r597-b1d")
+      assignment = assign_user!(fx)
+
+      assert :ok = ExamNotifications.assigned(fx.schema_name, assignment)
+
+      assert [%{"kind" => "exam_assigned", "ref_id" => ref}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      assert ref == assignment.record_id
+      assert_receive {:deliver_message, _}, 2000
+      assert [row] = await_rows(fx.schema_name)
+      assert row.template_key == "exam_assigned"
+    end
+  end
+
+  describe "C1 the bell row of the result (the slice S2 of the L-06 audit)" do
+    test "a scored session writes the row for the candidate with the flag off: the row is not a mail" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_session!("r597-c1")
+
+      assert {:ok, outcome} = Session.submit(fx.session_id, fx.user.id, fx.schema_name)
+      assert outcome.status == :submitted
+
+      assert [%{"kind" => "exam_result", "ref_id" => ref, "title" => title}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      assert ref == fx.session_id
+      assert title == "Safety Basics"
+
+      # The mail of the same event stands behind the flag and stays unwritten.
+      assert rows(fx.schema_name) == []
+    end
+
+    test "another user's bell carries no row of the result" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_session!("r597-c1b")
+      other = RSG.user!(fx.schema_name)
+
+      assert {:ok, _outcome} = Session.submit(fx.session_id, fx.user.id, fx.schema_name)
+
+      assert [%{"kind" => "exam_result"}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      assert UserNotifications.list(fx.schema_name, other.id).items == []
+    end
+
+    test "the flag on writes the row and the mail of the same event" do
+      enable!()
+      fx = setup_session!("r597-c1c")
+
+      assert {:ok, _outcome} = Session.submit(fx.session_id, fx.user.id, fx.schema_name)
+
+      assert [%{"kind" => "exam_result", "ref_id" => ref}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      assert ref == fx.session_id
+      assert_receive {:deliver_message, _}, 2000
+      assert [row] = await_rows(fx.schema_name)
+      assert row.template_key == "exam_result"
+    end
+
+    test "a replayed submit writes no second row and a pending outcome writes none" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_session!("r597-c1d")
+
+      assert {:ok, _outcome} = Session.submit(fx.session_id, fx.user.id, fx.schema_name)
+      assert {:ok, _outcome} = Session.submit(fx.session_id, fx.user.id, fx.schema_name)
+
+      assert [%{"kind" => "exam_result"}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+
+      # A grading-pending outcome is not a decided result yet: no row for it.
+      ref = %{session_id: Ecto.UUID.generate(), user_id: fx.user.id, exam_id: fx.exam.record_id}
+      pending = %{status: :grading_pending, passed: nil, percentage: 0.0}
+      assert :ok = ExamNotifications.result(fx.schema_name, ref, pending)
+
+      assert [%{"kind" => "exam_result"}] =
+               UserNotifications.list(fx.schema_name, fx.user.id).items
+    end
+
+    test "INV-1 a candidate of another tenant writes no row here" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      a = setup_session!("r597-c1e")
+
+      %{schema_name: b_schema} =
+        ExamFixtures.provisioned_tenant_with_exam_definitions("r597-c1f")
+
+      ref = %{session_id: a.session_id, user_id: a.user.id, exam_id: a.exam.record_id}
+      outcome = %{status: :submitted, passed: true, percentage: 80.0}
+
+      assert :ok = ExamNotifications.result(b_schema, ref, outcome)
+
+      assert UserNotifications.list(b_schema, a.user.id).items == []
+      assert rows(b_schema) == []
     end
   end
 

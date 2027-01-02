@@ -348,6 +348,10 @@ defmodule Letflow.Entities.Record.Projector do
   # that already reached "active" for this tenant. Row-count parity with
   # the Latest reinsert above is guaranteed by construction: the same
   # `snapshots` list drives both writes, in the same transaction.
+  #
+  # A GENERATED column (a `:localized_text` field's per-locale columns, T-5823)
+  # is the one exception: Postgres computes it from the row's own
+  # `field_values`, so it is never named by this write.
   defp write_entity_table_snapshots(entity_type, table_name, snapshots, prefix) do
     with {:ok, definition} <- Definitions.get_active_definition_by_name(entity_type, prefix) do
       document = TenantProvisioning.document_from_persisted(definition)
@@ -371,7 +375,18 @@ defmodule Letflow.Entities.Record.Projector do
     now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
 
     promoted_pairs =
-      Enum.map(promoted, fn %{name: name, pg_type: pg_type} ->
+      promoted
+      # T-5823: a `:localized_text` field's per-locale columns are
+      # `GENERATED ALWAYS AS (...) STORED` (DDL.localized_text_column_specs/1):
+      # Postgres computes them from the row's own `field_values`, and a write
+      # that NAMES such a column is refused outright ("cannot insert a
+      # non-DEFAULT value into column ...", SQLSTATE 428C9 /
+      # `generated_always`). They are therefore never written by name -- here
+      # and in the live dual write
+      # (`Letflow.Entities.Record.LiveProjection.write_entity_table_row/3`),
+      # which refused the very same way.
+      |> Enum.reject(&Map.get(&1, :generated_as))
+      |> Enum.map(fn %{name: name, pg_type: pg_type} ->
         unless DDL.valid_identifier?(name) do
           raise ArgumentError, "invalid promoted column_name: #{inspect(name)}"
         end

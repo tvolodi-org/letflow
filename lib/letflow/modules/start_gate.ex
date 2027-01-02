@@ -4,7 +4,9 @@ defmodule Letflow.Modules.StartGate do
 
   `Letflow.Engine.create/2` asks here whether the module that owns a definition (its
   `owner_module` stamp) is `:uninstalled`; if so the start answers `:definition_not_found`, the answer
-  for an unknown definition. This is a separate file, not part of `Letflow.Modules.Installs`, so the
+  for an unknown definition. A SUB_PROCESS child asks here too (`Letflow.Engine.SubProcess`): a child
+  of a definition whose module is `:uninstalled` is refused the same way a direct start of that
+  definition is refused. This is a separate file, not part of `Letflow.Modules.Installs`, so the
   engine has no compile edge to the pack installer.
 
   The tenant is identified only by the `prefix` the caller was given (INV-1). A missing

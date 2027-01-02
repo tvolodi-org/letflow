@@ -657,6 +657,14 @@ defmodule Letflow.Routers.Tasks do
     Response.form_hook_refused(conn, code, fields)
   end
 
+  # L08-S5: the tenant's own script kill switch is on, so the node's check script did not run.
+  # 409 with the code only: the switch is a decision of the tenant's own administrator, not a
+  # fault of the platform, and it does not clear on a retry (the record hook answers the same
+  # switch with 409). Nothing was written.
+  defp handle_complete_result({:error, {:form_hook_failed, :scripts_disabled}}, conn) do
+    Response.form_hook_scripts_disabled(conn)
+  end
+
   # GH #3524 (decision 0067 D8, F-4): the hook gave no verdict (one of the eight infrastructure
   # codes). 503 with the code only, never the generic 500; nothing was written.
   defp handle_complete_result({:error, {:form_hook_failed, code}}, conn)

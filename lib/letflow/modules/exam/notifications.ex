@@ -14,14 +14,32 @@ defmodule Letflow.Modules.Exam.Notifications do
   only (INV-1). Part B adds `assigned/2` (`exam_assigned`) and `send_reminders/2`
   (`exam_reminder`); `POST /assignments` calls `assigned/2`, nothing calls `send_reminders/2` yet
   (the reminder schedule is open).
+
+  The in-app bell row of an assignment (`Letflow.UserNotifications`, the kind `exam_assigned`) is
+  written by `assigned/2` as well, and it does NOT stand behind the flag: the flag is the switch
+  of the exam MAIL channel, the bell row is the notice of the platform itself, and the bell rows
+  of the other kinds stand behind no flag either. The slice of `docs/status/item-audit-L-06.md`
+  (S1) decides so and says why.
+
+  The bell row of a RESULT (`Letflow.UserNotifications`, the kind `exam_result`) is written by
+  `result/3` next to the mail of the same event, and it does NOT stand behind the flag either,
+  for the same reason: the flag switches the exam MAIL channel, the bell row is the notice of
+  the platform itself (S2 of the same audit decides so and says why). The row is written for the
+  candidate of the scored session and for nobody else, and it carries the session id as its
+  reference. A replayed submit writes no row (the session was already scored) and a
+  grading-pending outcome (`passed: nil`) writes none either: there is no result to announce yet.
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Identity.Tenant
+  alias Letflow.Identity.User
   alias Letflow.Notifications
   alias Letflow.Notifications.Delivery
   alias Letflow.Repo
+  alias Letflow.TenantProvisioning
+  alias Letflow.UserNotifications
 
   @locales ["en", "ru", "kk"]
 
@@ -32,17 +50,24 @@ defmodule Letflow.Modules.Exam.Notifications do
   @doc """
   Starts the `exam_result` delivery for a freshly scored session. `ref` carries the session,
   user and exam ids taken from the locked session row.
+
+  The in-app bell row of the same event (`Letflow.UserNotifications`, the kind `exam_result`) is
+  written for the candidate whatever the flag says (the row is not a mail): see the moduledoc.
   """
   @spec result(String.t(), map(), map()) :: :ok
   def result(prefix, %{session_id: session_id, user_id: user_id, exam_id: exam_id}, outcome) do
-    if enabled?() and sendable?(outcome) do
-      Notifications.start_delivery(
-        "exam_result",
-        user_id,
-        session_id,
-        fn user, prefix, tenant -> values(user, prefix, tenant, exam_id, outcome) end,
-        prefix
-      )
+    if sendable?(outcome) do
+      bell_result(prefix, user_id, session_id, exam_id)
+
+      if enabled?() do
+        Notifications.start_delivery(
+          "exam_result",
+          user_id,
+          session_id,
+          fn user, prefix, tenant -> values(user, prefix, tenant, exam_id, outcome) end,
+          prefix
+        )
+      end
     end
 
     :ok
@@ -63,23 +88,31 @@ defmodule Letflow.Modules.Exam.Notifications do
   Starts the `exam_assigned` delivery for a freshly written assignment (`Authoring.create_assignment/2`
   result record). Only an active `user` assignment sends; `all`, `group` and `org_unit` assignments
   and inactive ones send nothing and write no row. `trigger_ref` is the assignment record id.
-  Never raises (INV-8); with the flag off it touches nothing.
+  Never raises (INV-8); with the flag off the mail touches nothing.
+
+  The bell row of the same event is written for the candidate whatever the flag says (the row is
+  not a mail): see the moduledoc.
   """
   @spec assigned(String.t(), term()) :: :ok
   def assigned(prefix, %{record_id: record_id, field_values: %{} = fields}) do
-    with true <- enabled?(),
-         %{"assignee_type" => "user", "active" => true, "assignee_id" => user_id} <- fields,
+    with %{"assignee_type" => "user", "active" => true, "assignee_id" => user_id} <- fields,
          true <- is_binary(user_id) do
-      exam_id = fields["exam_id"]
-      deadline = deadline_text(fields["deadline"])
+      bell_assigned(prefix, user_id, record_id, fields["exam_id"])
 
-      Notifications.start_delivery(
-        "exam_assigned",
-        user_id,
-        record_id,
-        fn user, prefix, tenant -> assignment_values(user, prefix, tenant, exam_id, deadline) end,
-        prefix
-      )
+      if enabled?() do
+        exam_id = fields["exam_id"]
+        deadline = deadline_text(fields["deadline"])
+
+        Notifications.start_delivery(
+          "exam_assigned",
+          user_id,
+          record_id,
+          fn user, prefix, tenant ->
+            assignment_values(user, prefix, tenant, exam_id, deadline)
+          end,
+          prefix
+        )
+      end
     end
 
     :ok
@@ -90,6 +123,83 @@ defmodule Letflow.Modules.Exam.Notifications do
   end
 
   def assigned(_prefix, _assignment), do: :ok
+
+  # The in-app bell row of the assignment (the slice S1 of docs/status/item-audit-L-06.md).
+  # Written for the candidate of an active `user` assignment only; an `all`, a `group` or an
+  # `org_unit` assignment writes no row, the way the mail of the same event writes none. The row
+  # carries the assignment record id as its reference. Best effort: it never raises and never
+  # keeps the mail of the same event from being started.
+  defp bell_assigned(prefix, user_id, assignment_id, exam_id) do
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix) do
+      UserNotifications.notify(
+        prefix,
+        tenant_id,
+        user_id,
+        "exam_assigned",
+        assignment_id,
+        bell_title(exam_id, prefix, tenant_locale(tenant_id))
+      )
+    end
+
+    :ok
+  rescue
+    _exception -> :ok
+  catch
+    _kind, _reason -> :ok
+  end
+
+  # The in-app bell row of the result (the slice S2 of docs/status/item-audit-L-06.md).
+  # Written for the candidate of the scored session only; the row carries the session id as its
+  # reference. Best effort: it never raises and never keeps the mail of the same event from being
+  # started.
+  defp bell_result(prefix, user_id, session_id, exam_id) do
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
+         {:ok, candidate_id} <- Ecto.UUID.cast(user_id),
+         %User{} <- candidate(prefix, candidate_id) do
+      UserNotifications.notify(
+        prefix,
+        tenant_id,
+        candidate_id,
+        "exam_result",
+        session_id,
+        bell_title(exam_id, prefix, tenant_locale(tenant_id))
+      )
+    end
+
+    :ok
+  rescue
+    _exception -> :ok
+  catch
+    _kind, _reason -> :ok
+  end
+
+  # The candidate of the session, read in the tenant's OWN schema: a row is written for a user of
+  # this tenant only, the way the mail of the same event reads its recipient (INV-1). A user id of
+  # another tenant (or of no tenant) writes no row.
+  defp candidate(prefix, user_id) do
+    Repo.get(User, user_id, prefix: prefix)
+  rescue
+    _exception -> nil
+  catch
+    _kind, _reason -> nil
+  end
+
+  # The title of the row is the name of the exam in the locale of the tenant. A title that cannot
+  # be read leaves the row without one: the row itself is the notice, its title is the context.
+  defp bell_title(exam_id, prefix, locale) do
+    exam_title(exam_id, prefix, locale)
+  rescue
+    _exception -> ""
+  catch
+    _kind, _reason -> ""
+  end
+
+  defp tenant_locale(tenant_id) do
+    case Repo.get(Tenant, tenant_id) do
+      %Tenant{} = tenant -> Notifications.locale_of(tenant)
+      _other -> Notifications.locale_of(nil)
+    end
+  end
 
   @doc """
   Starts one `exam_reminder` delivery for every active `user` assignment whose deadline lies after
