@@ -87,7 +87,6 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/admin/groups', group: 'tenantAdmin', label: 'Groups', permission: P.UsersGroupsRolesManage, parent: 'tenantAdmin.people' },
   { to: '/admin/approval-rules', group: 'tenantAdmin', label: 'Approval rules', permission: P.ApprovalRulesManage, parent: 'tenantAdmin.people' },
   { to: '/admin/approval-routes', group: 'tenantAdmin', label: 'Approval routes', permission: P.ApprovalRoutesManage, parent: 'tenantAdmin.people' },
-  { to: '/admin/print-templates', group: 'tenantAdmin', label: 'Print Templates', permission: P.DocumentPrintTemplatesManage, parent: 'tenantAdmin.documents' },
   { to: '/admin/notification-templates', group: 'tenantAdmin', label: 'Notification templates', permission: P.NotificationTemplatesManage, parent: 'tenantAdmin.documents' },
   { to: '/admin/official-forms', group: 'tenantAdmin', label: 'Official forms', permission: P.OfficialFormTemplatesManage, parent: 'tenantAdmin.documents' },
   { to: '/admin/ledger-settings', group: 'tenantAdmin', label: 'Negative balances', permission: P.LedgerSettingsManage, parent: 'tenantAdmin.documents' },

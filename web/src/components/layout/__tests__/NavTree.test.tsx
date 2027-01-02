@@ -316,7 +316,7 @@ describe('the groups of the section Company administration (REQ-945)', { timeout
     expect(branch('People and access')).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('REQ-945 the icon rail shows the 22 items as icons in the new grouped order and no branch', async () => {
+  it('REQ-945 the icon rail shows the 21 items as icons in the new grouped order and no branch', async () => {
     shell.collapsed = true
     getMenu.mockResolvedValue(ANSWER)
     await renderShell('/instances', [], ADMIN_ATOMS)
@@ -324,7 +324,7 @@ describe('the groups of the section Company administration (REQ-945)', { timeout
     expect(document.querySelectorAll('.lf-sidenav__branch')).toHaveLength(0)
     const routes = [
       '/admin/users', '/admin/groups', '/admin/approval-rules', '/admin/approval-routes',
-      '/admin/print-templates', '/admin/notification-templates', '/admin/official-forms', '/admin/ledger-settings', '/admin/number-sequences',
+      '/admin/notification-templates', '/admin/official-forms', '/admin/ledger-settings', '/admin/number-sequences',
       '/admin/currencies', '/admin/dictionaries', '/admin/time-codes', '/admin/import',
       '/webhooks', '/admin/tokens', '/admin/integration-mappings',
       '/admin/audit', '/admin/process-metrics', '/admin/scheduled-jobs', '/admin/module-lifecycle', '/admin/metrics', '/solution-packs',

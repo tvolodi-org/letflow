@@ -74,7 +74,6 @@ import { listDetailSlice6Screens } from '../fixtures/listDetailSlice6'
 import { listDetailSlice7Screens } from '../fixtures/listDetailSlice7'
 import { pageHeaderNewMenuScreens } from '../fixtures/pageHeaderNewMenu'
 import { myProblemReportsScreens } from '../fixtures/myProblemReports'
-import { printTemplatesScreens } from '../fixtures/printTemplates'
 import { ledgerSettingsScreens } from '../fixtures/ledgerSettings'
 import { tokensT2187Screens } from '../fixtures/tokensT2187'
 import { companyNotFoundScreens } from '../fixtures/companyNotFound'
@@ -189,7 +188,6 @@ export const moduleScreens: HarnessScreen[] = [
   ...own(listDetailSlice7Screens),
   ...pageHeaderNewMenuScreens,
   ...own(myProblemReportsScreens),
-  ...own(printTemplatesScreens),
   ...ledgerSettingsScreens,
   ...tokensT2187Screens,
   ...none(companyNotFoundScreens),

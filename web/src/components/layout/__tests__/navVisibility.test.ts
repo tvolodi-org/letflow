@@ -252,7 +252,6 @@ describe('the groups of the section Company administration (REQ-945)', () => {
       ['/admin/groups', 'UsersGroupsRolesManage'],
       ['/admin/approval-rules', 'ApprovalRulesManage'],
       ['/admin/approval-routes', 'ApprovalRoutesManage'],
-      ['/admin/print-templates', 'DocumentPrintTemplatesManage'],
       ['/admin/notification-templates', 'NotificationTemplatesManage'],
       ['/admin/official-forms', 'OfficialFormTemplatesManage'],
       ['/admin/ledger-settings', 'LedgerSettingsManage'],

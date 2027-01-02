@@ -41,7 +41,7 @@ The area `tenant-admin` has 49 process(es): 38 implemented, 11 partial. Executed
 | BP-TENANT-ADMIN-28 | Override screen wording (labels) | Everyone reads the company's label overrides; the administrator sets or removes a wording per language. | TENANT_ADMIN, any user | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-29 | Define number sequences for documents | The administrator defines a numbering (prefix, padding, period) for an entity type and lists the definitions. | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-TENANT-ADMIN-30 | Export company data | The administrator lists the datasets and downloads one as a file; each dataset enforces its own read scope. | TENANT_ADMIN | implemented | direct | no | no | see report |
-| BP-TENANT-ADMIN-31 | Read help topics, prints, official forms and master-data import screens | The administrator uses the help topic of a screen, the print-template overrides, the official-form company templates and the master-data... | TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-TENANT-ADMIN-31 | Read help topics, prints, official forms and master-data import screens | The administrator uses the help topic of a screen, the official-form company templates and the master-data import page. | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-TENANT-ADMIN-32 | Work my tasks in My Tasks | A person opens their task inbox and claims and completes tasks addressed to them, their group or their role. | any task user, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-TENANT-ADMIN-33 | SECURITY: Permission matrix of tenant administration: each route, who may, who gets 403 | For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER, PROCESS_DESIGNER, TASK_WORKER, no role) is... | each role | partial | direct | yes | yes | see report |
 | BP-TENANT-ADMIN-34 | SECURITY: Cross-tenant read and write refused: a token of company A against company B's ids | With a token of company A every id of company B (user, group, token, scope grant) is tried on read, change and delete routes: the answer... | TENANT_ADMIN of company A | partial | direct | yes | yes | see report |
@@ -1079,21 +1079,19 @@ The administrator lists the datasets and downloads one as a file; each dataset e
 
 ## BP-TENANT-ADMIN-31 -- Read help topics, prints, official forms and master-data import screens
 
-The administrator uses the help topic of a screen, the print-template overrides, the official-form company templates and the master-data import page. Their data routes belong to other areas (documents, entities); here they are screens of the administration menu. The Print templates screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md). The type key and the JSON layout editor of the print templates are behind an Advanced control, collapsed by default, with a pointer to Official forms for an office user who wants to change how a printed form looks. The help button, the help panel and its staleness badge, and the select placeholder of the form fields are available in en, ru and kk; the words of the help button, the close-help control and the select placeholder come from docs/glossary-ui.md, and the staleness badge texts from web/src/components/help/helpMessages.ts (T-5196).
+The administrator uses the help topic of a screen, the official-form company templates and the master-data import page. The screen Print templates was removed (T-5732): its address admin/print-templates redirects to Official forms, and the print-template override routes stay server-only. Their data routes belong to other areas (documents, entities); here they are screens of the administration menu. The help button, the help panel and its staleness badge, and the select placeholder of the form fields are available in en, ru and kk; the words of the help button, the close-help control and the select placeholder come from docs/glossary-ui.md, and the staleness badge texts from web/src/components/help/helpMessages.ts (T-5196).
 
 **Actors and their permissions.**
 
-- `TENANT_ADMIN` -- HelpRead, DocumentPrintTemplatesManage, OfficialFormTemplatesManage, EntitiesRecordsImport
+- `TENANT_ADMIN` -- HelpRead, OfficialFormTemplatesManage, EntitiesRecordsImport
 
 **Steps.**
 
 1. **any user**: screen `help/:topic`, call `GET /api/v1/help/resolved`
    Result: the resolved help text for a topic is read
-2. **TENANT_ADMIN**: screen `admin/print-templates`
-   Result: the print-template override page opens
-3. **TENANT_ADMIN**: screen `admin/official-forms`
-   Result: the official-form template page opens
-4. **TENANT_ADMIN**: screen `admin/import`
+2. **TENANT_ADMIN**: screen `admin/official-forms`, `admin/print-templates`
+   Result: the official-form template page opens; the old address admin/print-templates opens it too
+3. **TENANT_ADMIN**: screen `admin/import`
    Result: the master-data import page opens
 
 **Refusals.**

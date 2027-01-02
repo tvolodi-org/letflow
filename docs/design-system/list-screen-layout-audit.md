@@ -34,7 +34,6 @@ in the header's right side.
 | Entity browser, reports (`pages/entities/*`) | PageLayout | header | none / builder actions | under the header | no |
 | Exam question bank, builder list (`modules/exam/*`) | PageLayout | header | header right New / Create | search under the header | no |
 | Currencies (`pages/admin/currencies/CurrenciesPage.tsx`) | PageHeader | header | none (seeded list) | search row directly under the header | no |
-| Print templates (`pages/admin/PrintTemplatesPage.tsx`) | PageLayout | header | the editor is the create form | none | no |
 | Users, Groups, Tokens, Audit (`pages/admin/*.tsx`), Tenants (`pages/admin/tenants/TenantsPage.tsx`) | own `<h2>`/`<h1>` row | own row | right side (`marginLeft: auto`) | under the row | placement no; markup legacy, follow-up |
 | Instances board (`pages/instances/InstanceBoardPage.tsx`) | own `<h2>` row | own row | right side: "Start instance" (primary) | under the row | placement no; markup legacy, follow-up |
 
