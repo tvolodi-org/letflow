@@ -259,6 +259,7 @@ The English wording the code carried is gone from all of them; the walk that pro
   `Жазба жасалды`, `Жариялаудан кейінгі тазарту сәтсіз болды`, `Тіркеме қосылды`,
   `Тіркеме жойылды`, `Ішкі процесс аяқталды`, `Таймер іске қосылды`, `Орындау қатесі`, `Анықтама жарияланды`, `Нұсқа қайтарылды`;
 - the timeline: `Жүктелді {count} жазба`, `№ {n}`, `Уақыт шкаласы жүктелуде…`, `Уақыт шкаласында жазба жоқ.`, `Толығырақ жүктеу`, `Метадеректер`,
+  `{count} минут бұрын`, `{count} сағат бұрын`, `{count} күн бұрын`,
   `Қадам {id}`, `Тапсырма {id}`, `жаңа`, `уақыт белгісіз`, `жүйе`, `Орындаушы {name}` (the label of the avatar of a
   row, the same word as the column of the history table);
 - the fact the server's sentence carries, named under the row of the event: `Файл: {value}`, `Қате: {value}`,
@@ -276,6 +277,8 @@ The English wording the code carried is gone from all of them; the walk that pro
   `Нұсқаны өзгерту`, `Нұсқаны өзгерту: {ref}`, `Нұсқаны өзгерту мүмкін болмады.`
   (the title and the progress label of the red button use the same verb as the button itself —
   `тоқтату`; a speaker reads them);
+- the sentence of the cancel dialog: `«{name}» процесі тоқтатылады. Орындалудағы тапсырмалар мен таймерлер тоқтайды.
+  Бұл әрекетті қайтарып болмайды.`;
 - the release check of the designer: `Барлық ережелер қайта тексерілуде…`, `Жариялау тоқталды`, `мәселе`,
   `Барлық ережелер {time} қайта тексеруден өтті.`, `Жариялауды тексеру сәтсіз болды: {message}`;
 - the sentence of the asset card: `assets.error.asset_in_register` — `Актив әлі есепте тұр. Алдымен «Есептен шығару» құжатын өткізіңіз немесе оны есепке қойған құжатты сторнелеңіз, содан кейін карточканы шығарыңыз.`
