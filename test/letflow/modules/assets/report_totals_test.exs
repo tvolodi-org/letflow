@@ -63,9 +63,20 @@ defmodule Letflow.Modules.Assets.ReportTotalsTest do
   defp body_of(conn), do: Jason.decode!(conn.resp_body)
 
   defp decimal?(value, expected) do
-    {:ok, value} = Decimal.parse(to_string(value))
-    {:ok, expected} = Decimal.parse(expected)
-    Decimal.equal?(value, expected)
+    Decimal.equal?(to_decimal!(value), to_decimal!(expected))
+  end
+
+  # The aggregate route answers the sum of a strict decimal as its canonical text; the shape of
+  # `Decimal.parse/1` differs with the version of the decimal library, so every shape is accepted.
+  defp to_decimal!(%Decimal{} = value), do: value
+
+  defp to_decimal!(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {decimal, ""} -> decimal
+      {:ok, decimal} -> decimal
+      {:ok, decimal, ""} -> decimal
+      other -> raise "not a decimal: #{inspect(other)}"
+    end
   end
 
   defp view!(schema, name, body) do
@@ -242,7 +253,7 @@ defmodule Letflow.Modules.Assets.ReportTotalsTest do
         %{
           entity_type: "stock_receipt_line",
           field_values: %{
-            "header_id" => header.id,
+            "header_id" => header.record_id,
             "org_unit_id" => Ecto.UUID.generate(),
             "line_no" => 1,
             "catalog_item_id" => Ecto.UUID.generate(),
