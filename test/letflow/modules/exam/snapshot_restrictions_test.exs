@@ -6,9 +6,10 @@ defmodule Letflow.Modules.Exam.SnapshotRestrictionsTest do
 
     * `Exam.answer_key_fields/0` is FIVE pairs (the four REQ-411 pairs plus `session.exam_snapshot`;
       the design's "six" is an arithmetic error the implementation corrected).
-    * T-26: a PROCESS_OPERATOR, a PROCESS_OPERATOR that also holds CANDIDATE, and a TENANT_ADMIN all get the
-      redaction sentinel for `exam_snapshot` from `POST /entities/query`; a `user_entity_grants`
-      row (and nothing else) lifts it.
+    * T-26: a PROCESS_OPERATOR, a PROCESS_OPERATOR that also holds CANDIDATE, and a TENANT_ADMIN
+      all get the redaction sentinel for `exam_snapshot` from `POST /entities/query`; a
+      `user_entity_grants` row (and nothing else) lifts it. A TASK_WORKER reads only their own
+      sessions (REQ-629), so they get no row of another user's session, grant or not.
     * T-27: joined queries redact it on the far side (a session joined from an exam) and on the
       primary side (a session with its session_questions joined).
     * T-28: a process script's read (`ScriptReads`, reached through the entity port) omits it.
@@ -226,6 +227,17 @@ defmodule Letflow.Modules.Exam.SnapshotRestrictionsTest do
       assert conn.status == 200
       assert [item] = body_of(conn)["items"]
       assert item["field_values"]["exam_snapshot"] == snapshot
+    end
+
+    test "REQ-629: a TASK_WORKER gets no row of another user's session, even with the field grant",
+         %{tenant: tenant, snapshot: snapshot} do
+      ctx = token_ctx(tenant, ["TASK_WORKER"])
+      grant!(ctx, "session", "exam_snapshot")
+
+      conn = query(ctx, %{"entity_type" => "session"})
+      assert conn.status == 200
+      assert body_of(conn)["items"] == []
+      refute conn.resp_body =~ snapshot["nonce"]
     end
 
     test "CONTROL: without the session.exam_snapshot restriction row the same PROCESS_OPERATOR would read it (M5 would be caught)",
