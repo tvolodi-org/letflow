@@ -28,6 +28,7 @@ defmodule Letflow.Modules.Maintenance.Meters do
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.Audit
+  alias Letflow.Entities.ImportRow
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
@@ -351,7 +352,7 @@ defmodule Letflow.Modules.Maintenance.Meters do
   # --- checks -----------------------------------------------------------------------------------
 
   defp only_keys(attrs, allowed) do
-    case Enum.find(Map.keys(attrs), &(&1 not in allowed)) do
+    case Enum.find(Map.keys(attrs), &(&1 not in allowed and not ImportRow.extension_key?(&1))) do
       nil -> :ok
       key -> {:error, {:field_not_allowed, to_string(key)}}
     end

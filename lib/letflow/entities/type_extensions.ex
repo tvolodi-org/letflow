@@ -122,7 +122,8 @@ defmodule Letflow.Entities.TypeExtensions do
   This is the reader of the layer's own rows for the module write path (REQ-550 slice I3, design
   section 5.1 rule 2): a module create applies the defaults of the active fields, and applies
   nothing else. The values are NOT validated here: a tenant that tightens a field can never stop
-  a posting (design section 5.1 rule 3).
+  a posting (design section 5.1 rule 3). A default that breaks its OWN bounds is not applied at
+  all (a row written before the bound check existed may carry one).
 
   A type that is not EXTENSIBLE contributes nothing (design section 6.1: a type this slice closes
   loses its `x_` fields from the layer, and the tenant may not manage them any more, so the
@@ -149,7 +150,7 @@ defmodule Letflow.Entities.TypeExtensions do
           {name, spec} when is_map(spec) ->
             case Map.get(spec, "default") do
               nil -> []
-              default -> [{name, default}]
+              default -> if(default_ok?(spec), do: [{name, default}], else: [])
             end
 
           _other ->
@@ -464,6 +465,19 @@ defmodule Letflow.Entities.TypeExtensions do
     do: default_matches?(type, default, spec) and default_within_bounds?(default, spec)
 
   defp spec_default_ok?(_spec, _type), do: true
+
+  # The same check, read from a row: a row written BEFORE the bound check existed may carry a
+  # default that breaks its own bounds (the check of `validate_spec/1` runs when the row is
+  # created, not when it is read). Such a default is not applied: the module write would store a
+  # value the field itself refuses (REQ-550 slice I3, design section 5.1 rule 2).
+  defp default_ok?(%{"default" => default} = spec) when not is_nil(default) do
+    case spec_type(spec) do
+      {:ok, type} -> spec_default_ok?(spec, type)
+      _other -> false
+    end
+  end
+
+  defp default_ok?(_spec), do: true
 
   # The bounds of a numeric field; a string field carries no numeric bound in this layer.
   defp default_within_bounds?(default, spec) when is_number(default) do

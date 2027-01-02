@@ -319,6 +319,46 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
       assert updated.field_values["x_note"] == "not an integer"
     end
 
+    test "a command_multi line that carries the stored x_ keys passes validation", ctx do
+      # The handler update sends the WHOLE document back: the stored `x_` keys are in the line's
+      # `field_values` (`lib/letflow/entities/handler_writes.ex::build_update` merges them in),
+      # and the module definition refuses unknown keys. The drop of section 5.1 is what keeps the
+      # write valid: without it the line is refused and every posting of a record that holds a
+      # tenant value fails.
+      record = create_record(ctx.schema)
+      put_extension_values(ctx.schema, record.record_id, %{"x_note" => "tenant value"})
+
+      source =
+        struct!(StepSource, %{
+          kind: "process_step",
+          instance_id: Ecto.UUID.generate(),
+          task_id: Ecto.UUID.generate(),
+          node_id: "approve_site",
+          definition_id: Ecto.UUID.generate(),
+          definition_version: "3",
+          line_index: 0,
+          activator_id: Ecto.UUID.generate()
+        })
+
+      command = %{
+        kind: :update,
+        entity_type: @type_name,
+        record_id: record.record_id,
+        expected_last_event_global_seq: record.last_event_global_seq,
+        field_values: %{"name" => "site two", "x_note" => "tenant value"},
+        actor_id: @actor_id,
+        source: source
+      }
+
+      assert {:ok, multi} = Records.command_multi(command, ctx.schema, owner())
+      assert {:ok, _changes} = Repo.transaction(multi)
+
+      assert stored_values(ctx.schema, record.record_id) == %{
+               "name" => "site two",
+               "x_note" => "tenant value"
+             }
+    end
+
     test "a command_multi line of a module write carries the x_ values", ctx do
       record = create_record(ctx.schema)
       put_extension_values(ctx.schema, record.record_id, %{"x_note" => "tenant value"})
@@ -405,6 +445,34 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
 
       assert event_count(ctx.schema) == before
       assert stored_values(ctx.schema, record.record_id)["x_note"] == "one"
+    end
+
+    test "an upsert whose body carries an x_ key drops it and keeps the stored value", ctx do
+      attrs = %{
+        entity_type: @type_name,
+        external_ref: %{"system" => "req550", "id" => "row one"},
+        field_values: %{"name" => "site one"},
+        actor_id: @actor_id,
+        idempotency_key: Ecto.UUID.generate()
+      }
+
+      assert {:ok, %{outcome: :created, record: record}} =
+               Records.upsert_record_by_external_ref(attrs, ctx.schema, owner())
+
+      put_extension_values(ctx.schema, record.record_id, %{"x_note" => "one"})
+
+      # the re-import sends the whole document back, with the tenant's key in it
+      changed = %{
+        attrs
+        | field_values: %{"name" => "site two", "x_note" => "attempt"},
+          idempotency_key: Ecto.UUID.generate()
+      }
+
+      assert {:ok, %{outcome: :updated, record: updated}} =
+               Records.upsert_record_by_external_ref(changed, ctx.schema, owner())
+
+      assert updated.field_values["x_note"] == "one"
+      assert stored_values(ctx.schema, record.record_id) == %{"name" => "site two", "x_note" => "one"}
     end
   end
 

@@ -506,7 +506,11 @@ defmodule Letflow.Modules.Locations.Tree do
   end
 
   defp check_update_keys(attrs) do
-    case attrs |> Map.keys() |> Enum.reject(&(&1 in @updatable)) |> Enum.sort() do
+    case attrs
+         |> Map.keys()
+         |> Enum.reject(&(&1 in @updatable))
+         |> Enum.reject(&ImportRow.extension_key?/1)
+         |> Enum.sort() do
       [] -> :ok
       [key | _] -> {:error, {:field_not_allowed, key}}
     end

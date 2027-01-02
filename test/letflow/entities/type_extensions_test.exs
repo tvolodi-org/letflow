@@ -262,6 +262,29 @@ defmodule Letflow.Entities.TypeExtensionsTest do
                :x_atom => 2
              }
     end
+
+    test "a row whose default breaks its own bounds is not applied", ctx do
+      # A row written BEFORE the bound check existed carries a default the field itself refuses
+      # (`min` 10 with `max` 1 and a default of 5). The check of `validate_spec/1` runs when the
+      # row is created, not when it is read, so the reader has to refuse the default itself:
+      # a module create would store a value the field refuses.
+      {:ok, tenant_id} = Letflow.TenantProvisioning.tenant_id_for_schema_name(ctx.schema)
+
+      Repo.insert(
+        %EntityTypeExtension{
+          tenant_id: tenant_id,
+          entity_type: @type_name,
+          kind: "field",
+          name: "x_broken",
+          spec: %{"type" => "integer", "min" => 10, "max" => 1, "default" => 5},
+          position: 1,
+          status: "active"
+        },
+        prefix: ctx.schema
+      )
+
+      assert TypeExtensions.active_defaults(@type_name, ctx.schema) == %{}
+    end
   end
 
   describe "Z zero byte (F-609-1)" do

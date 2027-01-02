@@ -167,6 +167,24 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
     assert %{"reason" => "product_not_found", "field" => "product_item_id"} = json(unknown)
   end
 
+  test "AC2x: an x_ key of the body is dropped, not refused (REQ-550 slice I3)", c do
+    # Design `docs/design/x-values-on-module-managed-types.md` section 5.3: a module route that
+    # takes a record document drops an `x_` key of the body. `mes_recipe` is an EXTENSIBLE type
+    # (the mes_core module closes every type but this one).
+    conn =
+      call(:post, @base <> "/recipes", c.a.admin, %{
+        "product_item_id" => c.a.bread,
+        "code" => "R-X",
+        "name" => "Bread",
+        "x_note" => "attempt"
+      })
+
+    assert conn.status == 201, conn.resp_body
+    recipe = json(conn)
+    assert recipe["code"] == "R-X"
+    refute Map.has_key?(recipe, "x_note")
+  end
+
   test "AC3: versions count from 1; lines need the base unit, a positive quantity, tolerance 0..100",
        c do
     a = c.a

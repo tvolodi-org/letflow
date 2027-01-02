@@ -171,8 +171,8 @@ defmodule Letflow.Entities.Records do
       `FOR UPDATE` (an update, a delete) or from the defaults of the type's active extension rows
       (a create). The completion is the `payload_completion` step of
       `Letflow.EventStore.append_multi/3`: it runs after the type's sequence lock and the
-      idempotency claim and before the event is inserted, so the event, the latest row, the
-      promoted columns and the trigger outbox all carry the completed document;
+      idempotency claim and before the event is inserted, so the event, the latest row and the
+      promoted columns all carry the completed document;
     * the tenant's values are never validated on this path: a tenant that tightens a field can
       never stop a posting or an approval;
     * the replay match and the `:unchanged` comparison of an upsert drop the `x_` keys from both

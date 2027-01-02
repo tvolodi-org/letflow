@@ -177,8 +177,8 @@ payload-completion step, used only by `Records`:
 - it locks the record row `FOR UPDATE` (the lock order `check_record_version` uses today) and
   puts the row's `x_` keys into `field_values`;
 - the completed document is the one stored everywhere: the event, the oversized-payload store
-  (whether it is needed is decided from the completed size), the latest row, the promoted
-  columns and the trigger outbox;
+  (whether it is needed is decided from the completed size), the latest row and the promoted
+  columns;
 - it adds no version check, so an unpinned module write does not start to fail. A row that is
   absent at this point is the existing concurrent-rebuild conflict of `check_record_version`.
 
@@ -214,15 +214,18 @@ record reads return `x_` values, retired ones included. Refusing every `x_` key 
 a screen as soon as a tenant filled one field. So:
 
 - **Module routes that take a record document:** an `x_` key in it is **dropped**, by the rule
-  of 5.1. It is not refused and it changes nothing; the stored value stays, active or retired. No
-  client and no module router needs a change for this: the key allow-list every module write
-  path shares (`lib/letflow/entities/import_row.ex::check_keys/2`) does not refuse an `x_` key,
-  and the document the module writes never carries it (5.1). The route's own restricted-field
-  check still runs on the body as sent. The cost: a client that meant to change a value through a
-  module route gets success and an unchanged value, which the returned record shows. The values
-  route of section 3 is the only way to change it. Refusing only a *changed* value is rejected:
-  it needs a comparison with the stored record, which refuses a stale echo and tells a caller
-  whether a guess matched a value.
+  of 5.1. It is not refused and it changes nothing; the stored value stays, active or retired.
+  No client needs a change for this. The key allow-list of a module write path must not refuse an
+  `x_` key, and ONE predicate says so for every path that keeps its own allow-list:
+  `Letflow.Entities.ImportRow.extension_key?/1`. The shared allow-list of the module record
+  create and update paths (`lib/letflow/entities/import_row.ex::check_keys/2`) asks it, and so
+  does every module that keeps a private one (the locations tree, the maintenance classes and
+  meters, the HR signers, the MES recipe route). The document the module writes never carries the
+  key (5.1). The route's own restricted-field check still runs on the body as sent. The cost: a
+  client that meant to change a value through a module route gets success and an unchanged value,
+  which the returned record shows. The values route of section 3 is the only way to change it.
+  Refusing only a *changed* value is rejected: it needs a comparison with the stored record, which
+  refuses a stale echo and tells a caller whether a guess matched a value.
 - **Imports** are explicit columns or rows written by a person, not an echo, so they **refuse an
   `x_` column or key by name** (section 9, C3). This covers the generic import route for a managed
   type with a registered import function (JSON rows, CSV and XLSX; the refusal sits in the core
@@ -233,10 +236,13 @@ a screen as soon as a tenant filled one field. So:
   Rows without one import as today and keep the stored `x_`
   values. A file exported from records that hold `x_` values needs those columns removed first.
 - **Handler writes:** an `x_` key that a process definition or a step's input names, in a `set`
-  or in a create document, is refused by name (`{:extension_key_refused, key}`). A document that
-  the module's own handler code builds from
-  stored records is not outside input: 5.1 drops its `x_` keys. The stored keys a handler update
-  merges in are never refused.
+  or in a create document, is refused by name (`{:extension_key_refused, key}`). The stored keys a
+  handler update merges in are never refused: the merge happens below the check and 5.1 drops them
+  from the document the module writes. A create document that the module's own handler code
+  builds from a stored record would carry the stored `x_` keys, and the check cannot tell that
+  copy from a step input that names an `x_` key: both arrive as the same map. No handler of an
+  open type copies a stored record today, so the refusal is the safe side of the ambiguity (the
+  write fails loudly instead of dropping the key silently).
 
 These rules change 0067 D3: "a record whose untouched `x_` value no longer validates fails its
 next update" holds for the tenant's own route, not for module writes, and on a module type a
@@ -355,24 +361,37 @@ no zero byte (F-609-1, F-609-2), and a default that satisfies its own bounds and
 
 Built and tested in slice I3 (`test/letflow/entities/records_extension_values_test.exs`,
 `test/letflow/entities/type_extensions_test.exs`, `test/letflow/entities/import_row_test.exs`,
-`test/letflow/modules/assets/cards_test.exs`, `test/letflow/modules/hr/hiring_test.exs`):
+`test/letflow/modules/assets/cards_test.exs`, `test/letflow/modules/hr/hiring_test.exs`,
+`test/letflow/modules/hr/signers_test.exs`, `test/letflow/modules/locations/tree_write_test.exs`,
+`test/letflow/modules/maintenance/classes_router_test.exs`,
+`test/letflow/modules/maintenance/meters_router_test.exs`,
+`test/letflow/modules/mes_core/recipes_routes_test.exs`):
 
 - a module update keeps the `x_` values byte for byte (the fixture module and `assets_card`);
 - a `command_multi/3` line keeps the values that were committed after the line was built (the
-  race of 5.1);
+  race of 5.1), and a line that carries the stored `x_` keys (the shape a handler update sends)
+  passes the validation of the module definition and keeps them;
 - an `x_` key of the body is dropped, the stored value stays;
 - a module create applies the default of an ACTIVE row of an EXTENSIBLE type, and none of a
-  retired row, of a CLOSED type or of an append-only type;
+  retired row, of a CLOSED type or of an append-only type; a row whose own default breaks its own
+  bounds is not applied at all;
 - a module write is not blocked by an `x_` value that no longer validates;
 - a module write retried with the same key after a tenant edit returns the original;
-- a re-import of an unchanged row that holds `x_` values is `:unchanged` and writes nothing;
+- a re-import of an unchanged row that holds `x_` values is `:unchanged` and writes nothing, and
+  an upsert whose body carries an `x_` key drops it and keeps the stored value;
 - a managed import refuses an `x_` column or key by name (nothing written), a row without one
   reaches the module's own function and keeps the stored `x_` values;
-- a module route drops an `x_` key of the body (`assets_card`);
+- a module route drops an `x_` key of the body: the EXTENSIBLE types of every module whose write
+  path keeps its own key allow-list (`assets_card`, `location_node`, `maintenance_class`,
+  `maintenance_meter`, `hr_company_signer`, `mes_recipe`) are covered;
 - a handler create document and a handler `set` that name an `x_` key are refused by name;
 - a save of the same HR contract over a record that holds a tenant value writes no second event;
 - a spec whose own bounds contradict each other, and a default that breaks its own bounds, are
   refused.
+
+The write path of every EXTENSIBLE type of every module was swept (the manifest of the module
+names the closed types), and the paths that take a record document are the ones above: the other
+paths are action bodies (a status, a reason, a move), which carry no record document.
 
 Left to the slices that follow: the values route and the read surface (I2b, I4), the freeze
 predicate, the `x_` byte cap of section 9 C4, and the races that need a second connection (the

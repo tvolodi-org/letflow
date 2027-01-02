@@ -45,7 +45,16 @@ defmodule Letflow.Entities.ImportRow do
   # depend on this one), so the prefix is stated here as well.
   @extension_prefix "x_"
 
-  defp extension_key?(key), do: is_binary(key) and String.starts_with?(key, @extension_prefix)
+  @doc """
+  True for a key of the tenant's extension layer (a key that starts with `x_`).
+
+  ONE predicate for every module write path that refuses a key of a body (REQ-550 slice I3, design
+  `docs/design/x-values-on-module-managed-types.md` section 5.3): a module route that takes a
+  record document DROPS an `x_` key instead of refusing it, and every module that keeps its own
+  key allow-list asks this function. A key that is not a binary is not a key of the layer.
+  """
+  @spec extension_key?(term()) :: boolean()
+  def extension_key?(key), do: is_binary(key) and String.starts_with?(key, @extension_prefix)
 
   @doc "True for a binary with something other than whitespace in it."
   @spec text?(term()) :: boolean()
