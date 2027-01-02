@@ -270,16 +270,22 @@ defmodule Letflow.Modules.Hr.SignersTest do
   end
 
   test "S-4x: an x_ key of the body is dropped, not refused (REQ-550 slice I3)", ctx do
-    # Design `docs/design/x-values-on-module-managed-types.md` section 5.3: a module route that
-    # takes a record document drops an `x_` key of the body. `hr_company_signer` is an
-    # EXTENSIBLE type (the hr module closes every type but this one).
+    # Design section 5.3: a module route that takes a record document drops an `x_` key of the
+    # body. `hr_company_signer` is an EXTENSIBLE type (the hr module closes every type but this).
     conn = as_officer(ctx, :post, "/signers", signer(ctx, %{"x_note" => "attempt"}))
     assert conn.status == 201, conn.resp_body
     period = json(conn)
     assert period["name"] == "Invented Director"
     refute Map.has_key?(period, "x_note")
 
-    conn = as_officer(ctx, :patch, "/signers/#{period["record_id"]}", change_body(%{"x_note" => "attempt"}))
+    conn =
+      as_officer(
+        ctx,
+        :patch,
+        "/signers/#{period["record_id"]}",
+        change_body(%{"x_note" => "attempt"})
+      )
+
     assert conn.status == 200, conn.resp_body
     assert json(conn)["name"] == "Corrected Director"
   end

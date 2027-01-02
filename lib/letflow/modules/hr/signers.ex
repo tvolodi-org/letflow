@@ -408,7 +408,10 @@ defmodule Letflow.Modules.Hr.Signers do
   # Only the name, the title and the end of the period change: the company and the start of a
   # period never change.
   defp check_update_keys(attrs) do
-    case Enum.find(Map.keys(attrs), &(&1 not in @update_keys and not ImportRow.extension_key?(&1))) do
+    case Enum.find(
+           Map.keys(attrs),
+           &(&1 not in @update_keys and not ImportRow.extension_key?(&1))
+         ) do
       nil -> :ok
       key when is_binary(key) -> {:error, {:field_not_allowed, key}}
       _ -> {:error, {:field_invalid, "attrs"}}
@@ -780,7 +783,10 @@ defmodule Letflow.Modules.Hr.Signers do
   defp check_map(_attrs), do: {:error, {:field_invalid, "attrs"}}
 
   defp check_keys(attrs) do
-    case Enum.find(Map.keys(attrs), &(&1 not in @create_keys and not ImportRow.extension_key?(&1))) do
+    case Enum.find(
+           Map.keys(attrs),
+           &(&1 not in @create_keys and not ImportRow.extension_key?(&1))
+         ) do
       nil -> :ok
       key when is_binary(key) -> {:error, {:field_not_allowed, key}}
       _ -> {:error, {:field_invalid, "attrs"}}

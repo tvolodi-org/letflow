@@ -210,9 +210,8 @@ defmodule Letflow.Modules.Locations.TreeWriteTest do
     test "U-02x: an x_ key of the body is dropped, not refused (REQ-550 slice I3)", %{
       schema: schema
     } do
-      # Design `docs/design/x-values-on-module-managed-types.md` section 5.3: a module route that
-      # takes a record document drops an `x_` key of the body. `location_node` is an EXTENSIBLE
-      # type (the locations module closes none).
+      # Design section 5.3: a module route that takes a record document drops an `x_` key of the
+      # body. `location_node` is an EXTENSIBLE type (the locations module closes none).
       a = mk!(schema, "A")
 
       assert {:ok, updated} =

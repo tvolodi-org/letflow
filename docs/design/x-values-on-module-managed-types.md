@@ -224,8 +224,7 @@ a screen as soon as a tenant filled one field. So:
   key (5.1). The route's own restricted-field check still runs on the body as sent. The cost: a
   client that meant to change a value through a module route gets success and an unchanged value,
   which the returned record shows. The values route of section 3 is the only way to change it.
-  Refusing only a *changed* value is rejected: it needs a comparison with the stored record, which
-  refuses a stale echo and tells a caller whether a guess matched a value.
+  Refusing only a *changed* value is rejected: it needs a comparison with the stored record.
 - **Imports** are explicit columns or rows written by a person, not an echo, so they **refuse an
   `x_` column or key by name** (section 9, C3). This covers the generic import route for a managed
   type with a registered import function (JSON rows, CSV and XLSX; the refusal sits in the core
@@ -359,13 +358,8 @@ no zero byte (F-609-1, F-609-2), and a default that satisfies its own bounds and
 
 ### 8.1 What slice I3 covers of the list above
 
-Built and tested in slice I3 (`test/letflow/entities/records_extension_values_test.exs`,
-`test/letflow/entities/type_extensions_test.exs`, `test/letflow/entities/import_row_test.exs`,
-`test/letflow/modules/assets/cards_test.exs`, `test/letflow/modules/hr/hiring_test.exs`,
-`test/letflow/modules/hr/signers_test.exs`, `test/letflow/modules/locations/tree_write_test.exs`,
-`test/letflow/modules/maintenance/classes_router_test.exs`,
-`test/letflow/modules/maintenance/meters_router_test.exs`,
-`test/letflow/modules/mes_core/recipes_routes_test.exs`):
+Built and tested in slice I3 (`test/letflow/entities/{records_extension_values,type_extensions,import_row}_test.exs`
+and the test files of the module routes below):
 
 - a module update keeps the `x_` values byte for byte (the fixture module and `assets_card`);
 - a `command_multi/3` line keeps the values that were committed after the line was built (the
@@ -390,8 +384,13 @@ Built and tested in slice I3 (`test/letflow/entities/records_extension_values_te
   refused.
 
 The write path of every EXTENSIBLE type of every module was swept (the manifest of the module
-names the closed types), and the paths that take a record document are the ones above: the other
-paths are action bodies (a status, a reason, a move), which carry no record document.
+names the closed types), and the paths that take a record document are the ones above, each in
+the test file of its module (`test/letflow/modules/assets/cards_test.exs`,
+`test/letflow/modules/hr/{hiring,signers}_test.exs`,
+`test/letflow/modules/locations/tree_write_test.exs`,
+`test/letflow/modules/maintenance/{classes_router,meters_router}_test.exs`,
+`test/letflow/modules/mes_core/recipes_routes_test.exs`); the other paths are action bodies (a
+status, a reason, a move), which carry no record document.
 
 Left to the slices that follow: the values route and the read surface (I2b, I4), the freeze
 predicate, the `x_` byte cap of section 9 C4, and the races that need a second connection (the

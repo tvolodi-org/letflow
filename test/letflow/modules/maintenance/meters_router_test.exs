@@ -197,9 +197,8 @@ defmodule Letflow.Modules.Maintenance.MetersRouterTest do
   end
 
   test "MT-1x create: an x_ key of the body is dropped, not refused (REQ-550 slice I3)", ctx do
-    # Design `docs/design/x-values-on-module-managed-types.md` section 5.3: a module route that
-    # takes a record document drops an `x_` key of the body. `maintenance_meter` is an EXTENSIBLE
-    # type (the maintenance module closes the request and the order only).
+    # Design section 5.3: a module route that takes a record document drops an `x_` key of the
+    # body. `maintenance_meter` is an EXTENSIBLE type (the module closes request and order).
     card = card!(ctx.a.schema_name, ctx.unit_a)
 
     m =

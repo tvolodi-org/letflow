@@ -472,7 +472,11 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
                Records.upsert_record_by_external_ref(changed, ctx.schema, owner())
 
       assert updated.field_values["x_note"] == "one"
-      assert stored_values(ctx.schema, record.record_id) == %{"name" => "site two", "x_note" => "one"}
+
+      assert stored_values(ctx.schema, record.record_id) == %{
+               "name" => "site two",
+               "x_note" => "one"
+             }
     end
   end
 

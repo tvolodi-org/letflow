@@ -168,9 +168,8 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
   end
 
   test "AC2x: an x_ key of the body is dropped, not refused (REQ-550 slice I3)", c do
-    # Design `docs/design/x-values-on-module-managed-types.md` section 5.3: a module route that
-    # takes a record document drops an `x_` key of the body. `mes_recipe` is an EXTENSIBLE type
-    # (the mes_core module closes every type but this one).
+    # Design section 5.3: a module route that takes a record document drops an `x_` key of the
+    # body. `mes_recipe` is an EXTENSIBLE type (the mes_core module closes every type but this).
     conn =
       call(:post, @base <> "/recipes", c.a.admin, %{
         "product_item_id" => c.a.bread,

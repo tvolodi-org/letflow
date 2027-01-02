@@ -221,7 +221,9 @@ defmodule Letflow.Modules.MesCore.Router do
   }
 
   authz_post "/recipes", :MesRecipeManage do
-    write(conn, &check_record_document(&1, ["product_item_id", "code", "name"]), 201, fn prefix, body, opts ->
+    write(conn, &check_record_document(&1, ["product_item_id", "code", "name"]), 201, fn prefix,
+                                                                                         body,
+                                                                                         opts ->
       Recipes.create_recipe(prefix, body, opts)
     end)
   end
