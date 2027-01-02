@@ -4,8 +4,9 @@ defmodule Letflow.HrYearClock do
   do not depend on the year they run in (T-5570).
 
   A year series takes an order when its date is in the year of the approval instant in the tenant
-  zone, or in December of the year before it (`Letflow.Modules.Hr.Orders`, the rule of the year of
-  T-5689). The tests write fixed dates of 2026, so the instant is pinned in the middle of that
+  zone, or in December of the year before it while the approval instant is in January
+  (`Letflow.Modules.Hr.Orders`, the rule of the year of T-5689). The tests write fixed dates of
+  2026, so the instant is pinned in the middle of that
   year: the dates, the expected numbers (`HR-2026-01`) and the seeded working calendar stay in
   step, and a date "N days before today" cannot fall into the previous year. A test that writes
   "today" into a numbered document takes it from `today/0`.

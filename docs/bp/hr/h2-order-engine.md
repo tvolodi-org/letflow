@@ -149,7 +149,7 @@ writes nothing (no number used).
 |---|---|---|
 | kind is in the closed list | create | `unknown_order_kind` |
 | employee count fits the kind (one, or 1 to 200); every id is a card of this tenant with status not `candidate` (bonus), as the kind says | create, edit, approve | `employees_invalid` |
-| `order_date` present; for a year series its year equals the year of the approval instant in the tenant zone, or its month is December of the year before it (decision 4, as amended by the owner on 2 Jan 2027: an order dated in December may be approved in January) | approve | `order_date_outside_period` |
+| `order_date` present; for a year series its year equals the year of the approval instant in the tenant zone, or its month is December of the year before it AND the approval instant is in January of the tenant zone (decision 4, as amended by the owner on 2 Jan 2027: an order dated in December may be approved in January) | approve | `order_date_outside_period` |
 | `basis` non-blank, at most 500 bytes; `title`, `legal_basis`, `place` at most 500 bytes each (byte bound first) | create, edit | `field_invalid` |
 | edit or delete only in state `draft` | edit, delete | `order_not_draft` |
 | approve only from `draft` (mode `one person`) | approve | `order_not_draft` |
@@ -272,9 +272,10 @@ the walk compares only the orders it made.
    processes".
 4. **A year-series order is approved in the year of its order date** (refusal `order_date_outside_period`), so the year of
    the number and the year of the order never differ. The owner amended the rule of the year on 2 Jan 2027 (T-5689): the
-   order date may also be in DECEMBER of the year before the approval (an order dated in December can be approved in January),
-   and such an order is numbered in the sequence of the year of its OWN date, not of the approval. An order older than
-   December of the year before the approval is still refused.
+   order date may also be in DECEMBER of the year before the approval, and such an order is numbered in the sequence of the
+   year of its OWN date, not of the approval. The exception is open in JANUARY only: the order of December is approved on
+   the last day of January and refused on the first of February. An order older than December of the year before the
+   approval is still refused.
 5. **A closed order can be cancelled** (controls.md section 3 lists approved and printed): a signed paper order is the usual
    case for a cancelling order. UAT assumption, to be confirmed by the process owner.
 6. **A bonus order has 1 to 200 employees**: an input bound of this design, not a legal rule. UAT assumption.

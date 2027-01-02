@@ -693,6 +693,26 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert body_of(approve(a, o, body_of(current)["record_id"]))["number"] == "HR-2027-01-К"
   end
 
+  # T-5689: the window of the exception is JANUARY alone: the order of December is approved on the
+  # last day of January and refused on the first of February.
+  test "T-5689: the order of December is approved in January only", ctx do
+    %{a: a, o: o, c1: c1, c2: c2} = ctx
+
+    :ok = HrYearClock.pin_at(~U[2027-01-31 06:00:00Z])
+    december = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "2026-12-20"}))
+    conn = approve(a, o, body_of(december)["record_id"])
+    assert conn.status == 200
+    assert body_of(conn)["number"] == "HR-2026-01-К"
+
+    :ok = HrYearClock.pin_at(~U[2027-02-01 06:00:00Z])
+    february = hr_call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "2026-12-25"}))
+    february_id = body_of(february)["record_id"]
+    refused = approve(a, o, february_id)
+    assert refused.status == 422
+    assert refused.resp_body =~ "order_date_outside_period"
+    assert body_of(hr_call(a, :get, "/orders/#{february_id}", o))["state"] == "draft"
+  end
+
   test "B3-5: a refused post rolls the whole approval back", ctx do
     %{a: a, o: o, c1: c1, c2: c2} = ctx
 

@@ -134,7 +134,8 @@ defmodule Letflow.Modules.Hr.Orders do
   @doc """
   Execute and approve in mode one person (design 5.2), in ONE transaction: lock the order, check
   it is a draft and (year series) that its date is in the year of the approval instant in the
-  tenant zone or in December of the year before it (the rule of the year, `order_period/2`),
+  tenant zone or in December of the year before it while the approval instant is in January (the
+  rule of the year, `order_period/2`),
   create the register row of its series (the records pipeline allocates the number under the
   counter lock, from the sequence of the year of the order's OWN date), write the two history
   facts as two separate record versions
@@ -410,8 +411,9 @@ defmodule Letflow.Modules.Hr.Orders do
   end
 
   # A year series needs the order date in the year of the approval instant (tenant zone) or in
-  # December of the year before it: an order dated in December can be approved in January (the
-  # rule of the year, the owner of 2 Jan 2027). An order older than that is refused.
+  # December of the year before it WHILE the approval instant is in January: an order dated in
+  # December can be approved in January (the rule of the year, the owner of 2 Jan 2027). From
+  # February on the order of December is refused, like any order older than that.
   #
   # The period of the number is the year of the order's OWN date, so the year of the number and
   # the year of the order never differ; `nil` for a series without a period (the number counts
@@ -421,13 +423,15 @@ defmodule Letflow.Modules.Hr.Orders do
 
     case NumberSequences.fetch_binding(type, prefix) do
       {:ok, %{period: "year"} = definition} ->
-        current = current_year(definition)
+        {current, current_month} = approval_period(definition)
 
         case order_date_parts(date) do
           {year, _month} when year == current ->
             {:ok, Integer.to_string(year)}
 
-          {year, 12} when year == current - 1 ->
+          # The exception of the owner (2 Jan 2027): the order of December is approved in JANUARY
+          # of the next year. From February on the window is closed.
+          {year, 12} when year == current - 1 and current_month == 1 ->
             {:ok, Integer.to_string(year)}
 
           _other ->
@@ -439,12 +443,11 @@ defmodule Letflow.Modules.Hr.Orders do
     end
   end
 
-  # The year of the approval instant in the zone of the tenant that owns the series (the same
-  # clock the number sequence stamps its counter with).
-  defp current_year(definition) do
-    definition
-    |> NumberSequences.current_period()
-    |> String.to_integer()
+  # The year and the month of the approval instant in the zone of the tenant that owns the series
+  # (the same clock the number sequence stamps its counter with).
+  defp approval_period(definition) do
+    date = NumberSequences.current_date(definition)
+    {date.year, date.month}
   end
 
   # The year and the month of the order date, or `:error` when it is not an ISO date (an order
