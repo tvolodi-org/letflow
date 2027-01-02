@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** T-1705 (REQ-812) the "Waiting since" block with the REAL data hook (C-W6-loading-paging, C-W6-error retry, C-W7-requests).
+/** T-1705 (REQ-812) the "Waiting steps" block with the REAL data hook (C-W6-loading-paging, C-W6-error retry, C-W7-requests).
  *  Only the API client is mocked. Real timers. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -76,6 +76,18 @@ describe('T-1705 InstanceWaitingSince with the real hook', () => {
     fireEvent.click(retry)
     await waitFor(() => expect(screen.getByRole('list')).toBeInTheDocument())
     expect(instancesApi.nodeEntries).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['en', 'Waiting steps'],
+    ['ru', 'Ожидающие шаги'],
+    ['kk', 'Күтіп жүрген қадамдар'],
+  ] as const)('C-W8-%s the block is named for the steps that wait, in the language of the screen', async (lang, title) => {
+    act(() => useUiLocaleStore.getState().setLocale(lang))
+    vi.mocked(instancesApi.nodeEntries).mockResolvedValue({ items: P1, count: 2, next_cursor: null } as never)
+    show()
+    await screen.findByRole('list')
+    expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent(title)
   })
 
   it('C-W7-requests the block reads only the NODE_ENTERED history of its instance', async () => {
