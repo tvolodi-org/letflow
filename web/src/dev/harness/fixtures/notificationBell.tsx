@@ -16,6 +16,7 @@ const ago = (min: number) => new Date(NOW - min * 60_000).toISOString()
 const ROWS = [
   { id: 'n1', kind: 'task_assigned', ref_id: 't1', title: 'Approve stock count SC-0042', read: false, inserted_at: ago(3) },
   { id: 'n2', kind: 'exam_assigned', ref_id: 'a1', title: 'Safety Basics', read: false, inserted_at: ago(20) },
+  { id: 'n7', kind: 'exam_result', ref_id: 's1', title: 'Safety Basics', read: true, inserted_at: ago(35) },
   { id: 'n3', kind: 'task_assigned', ref_id: 't2', title: 'Post the receipt document', read: false, inserted_at: ago(55) },
   { id: 'n4', kind: 'task_assigned', ref_id: 't3', title: 'Review', read: false, inserted_at: ago(300) },
   { id: 'n5', kind: 'task_assigned', ref_id: 't4', title: 'Check the opening balances', read: true, inserted_at: ago(2000) },
