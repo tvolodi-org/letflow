@@ -14,7 +14,7 @@ defmodule Letflow.Metrics.Exposition do
 
   alias Letflow.Metrics.Registry
 
-  # {family, kind, prometheus_name, help_text} -- the registry families (two more gauges are read at render time, see admission_gauges/1) (six OBS-02, design §3; one REQ-497 PR 1b),
+  # {family, kind, prometheus_name, help_text} -- the registry families (two more gauges are read at render time, see admission_gauges/1) (nine registry families: six OBS-02, design §3; one REQ-497 PR 1b; the pool-queue counter of T-1613; the record-trigger loop-suppression counter of REQ-606 slice T-2),
   # in a fixed rendering order.
   @families [
     {:active_instances, :gauge, "letflow_active_instances",
@@ -37,7 +37,11 @@ defmodule Letflow.Metrics.Exposition do
      "Total number of shadow-mode org-scope would-deny decisions, labelled by reason."},
     {:db_pool_queue_time_microseconds_total, :counter,
      "letflow_db_pool_queue_time_microseconds_total",
-     "Total microseconds queries waited for a database pool connection, platform-wide."}
+     "Total microseconds queries waited for a database pool connection, platform-wide."},
+    # REQ-606 slice T-2 (decision 0067 D4): the record-trigger writes the lineage suppressed.
+    {:record_triggers_loop_suppressed_total, :counter,
+     "letflow_record_triggers_loop_suppressed_total",
+     "Total number of suppressed record-trigger writes, labelled by reason."}
   ]
 
   @spec render(GenServer.server()) :: String.t()
