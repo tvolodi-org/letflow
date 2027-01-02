@@ -73,24 +73,35 @@ defmodule Letflow.Modules.Exam do
     # GH #2596: the six runtime/result types. GH #2680 slice 3: the ten authoring types too; the
     # module's own authoring surface (`Letflow.Modules.Exam.Authoring`) is their only writer.
     # REQ-582: exam_assignment (who an exam is assigned to), written only with the exam module's authority.
+    #
+    # T-5823: the ORDER of this list is the FK-DAG order, not an alphabetical one -- the same
+    # order the pack document's own `entity_definitions` array carries (priv/modules/exam/
+    # generate_pack.exs calls it "the dependency-sorted order, kept identical to the activation
+    # order"). `Letflow.Modules.EntityActivation.ensure_promoted/2` walks this list and creates
+    # each type's per-entity-type table, and that table carries a `REFERENCES` clause for EVERY
+    # `fk_def` the type declares -- so a type's FK targets must have their tables before it.
+    # The list was alphabetical, so the platform's own repair step
+    # (`Letflow.Modules.EnsureSeeds.run/5`) created `entity_certificate` before `entity_session`
+    # and failed with the opaque Postgres 42P01. `EntityActivation`'s own moduledoc states the
+    # rule: "the order is pack content, not computed here" -- so the order belongs HERE.
     manages_entity_types: [
-      "certificate",
-      "session",
-      "session_answer",
-      "session_event",
-      "session_question",
-      "session_question_score",
+      "category",
+      "tag",
       "exam",
+      "exam_assignment",
+      "question",
       "exam_section",
+      "answer_option",
+      "question_tag",
       "exam_question_rule",
       "exam_question_rule_tag",
       "exam_manual_question",
-      "question",
-      "answer_option",
-      "question_tag",
-      "tag",
-      "category",
-      "exam_assignment"
+      "session",
+      "session_question",
+      "session_answer",
+      "session_event",
+      "session_question_score",
+      "certificate"
     ],
     # REQ-550 slice I6 (0067 OP-1, owner choice C2): the types this module keeps closed — every
     # type that carries a lifecycle and every part of it. A tenant may not add `x_` fields to them
