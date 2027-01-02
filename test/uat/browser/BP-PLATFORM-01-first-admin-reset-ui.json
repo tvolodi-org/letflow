@@ -49,10 +49,10 @@
     {
       "id": "U4",
       "actor": "admin",
-      "says": "Provisioning is done: the tenant record carries the realm the process made (the last provisioning step binds it). The record is read through the tenant registry, as the user's own session sees it.",
+      "says": "Provisioning is done: the tenant record carries the realm the process made AND the address of its first administrator. The process binds the realm first and stores the administrator grant in the step after it, so the realm alone is too early: the confirm step of the row action would say that no address is on record. The record is read through the tenant registry, as the user's own session sees it.",
       "do": {"api": "GET", "path": "/api/v1/tenants/${slug}"},
       "expect": {"status": 200},
-      "save": {"realm": "$.idp_realm_id"},
+      "save": {"realm": "$.idp_realm_id", "address": "$.admin_email"},
       "poll": {"every_s": 5, "for_s": 150}
     },
     {

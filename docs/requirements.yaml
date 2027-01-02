@@ -36656,9 +36656,11 @@ requirements:
       - SHADOW TELEMETRY IS IN-MEMORY AND GLOBAL: the would-deny event
         [:letflow, :scope, :shadow, :would_deny] feeds one ETS counter family
         `letflow_scope_shadow_would_deny_total` labelled by `reason` only
-        (six values), no tenant label (lib/letflow/metrics/registry.ex:36-51,
-        :151-170; exposition.ex:36). It is lost on restart and cannot be read
-        per tenant: AC 22 adds a persisted per-tenant counter.
+        (six values), no tenant label
+        (lib/letflow/metrics/registry.ex::handle_scope_shadow_would_deny/3 and the
+        family table in that module's moduledoc; the family is rendered by
+        lib/letflow/metrics/exposition.ex::render/1). It is lost on restart and
+        cannot be read per tenant: AC 22 adds a persisted per-tenant counter.
       - lib/letflow/api/scope.ex: `allowed?/3` (:99), `principal_from_conn/1`,
         `require_tenant_wide/2` (:296), used by
         lib/letflow/routers/tenant_scope_enforcement.ex (GET/PUT /, /integrity,
@@ -43757,7 +43759,7 @@ requirements:
     owner: ELIXIR-DEV
     status: in_progress
     # synced 2026-12-29: merged: 25798c03d, d31e86e76; built; only missing: a SECURITY-REVIEWER and a REVIEWER verdict recorded in the repository or the merged PR body (AC12); that body carries no Gates block. Caveat: HandlerWrites cannot reach a binding.
-    # after-merge review 2027-01-01 (T-5650, docs/status/after-merge-review-t5650.md): REVIEWER PASS_WITH_FINDINGS and SECURITY-REVIEWER PASS_WITH_FINDINGS, not closed; left: F-606-1 (the HandlerWrites half of AC8 is unreachable, because a binding on a managed type is refused), F-606-2 (the loop-suppression counter has no production subscriber), F-606-3 and the recorded verdicts (AC12).
+    # after-merge review 2027-01-01 (T-5650, docs/status/after-merge-review-t5650.md): REVIEWER PASS_WITH_FINDINGS and SECURITY-REVIEWER PASS_WITH_FINDINGS, not closed; left: F-606-1 (the HandlerWrites half of AC8 is unreachable, because a binding on a managed type is refused), F-606-3 and the recorded verdicts (AC12). F-606-2 (the loop-suppression counter has no production subscriber) was closed by T-5686 on 2027-01-02 (lib/letflow/metrics/registry.ex::handle_record_triggers_loop_suppressed/3).
     stage: S7
     gh: 3411
     # Source: docs/migration/decisions/0067-after-commit-trigger-outbox.md D1 (atomicity rule, where the insert happens, matching, rollback and replay), D2 (table, columns, states, "Lock position" item 5b), D4 ("How lineage reaches the insert", loop protection, Tests), D6 ("Depth cap per tenant", engine-side handling option a), D7 (last row of the failure table, tests for the insert failures), D8 (INV-1, INV-10), D9 slice T-2 and the SECURITY-REVIEWER marker, "Not decided here"; docs/migration/decisions/0061-engine-lock-order-platform-invariant.md items 5, 5a, 6; docs/migration/decisions/0006 D2 (tenant storage); docs/agents/instructions/security-invariants.md INV-1, INV-8, INV-10; REQ-570 (slice T-1, the binding table this slice reads). Code read: lib/letflow/entities/records.ex (create_record/3, update_record/3, delete_record/3, upsert_record_by_external_ref/4 and upsert_opts!/1, command_multi/3, interpret_in_multi/1, the private line_failure/3, the type step_refusal_code()), lib/letflow/entities/step_writes.ex (interpret_failure/2 and the private interpret_line/4), lib/letflow/entities/handler_writes.ex, lib/letflow/engine/entity_port.ex (the failure type), lib/letflow/engine.ex (interpret_service_step_failure/2, classify_service_apply_result/2, land_service_failure/5), lib/letflow/api/response.ex (entity_write_refused/3), lib/letflow/record_triggers.ex (enabled?/0, the T-1 context). Written by the business analyst (T-0811) 2026-10-28.
