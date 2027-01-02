@@ -402,6 +402,31 @@ defmodule Letflow.Modules.Assets do
       "assets_count_entry",
       "assets_count_signature"
     ],
+    # REQ-550 slice I6 (0067 OP-1, owner choice C2): the types this module keeps closed — every
+    # type that carries a lifecycle and every part of it. A tenant may not add `x_` fields to them
+    # until the module gives the freeze predicate (slice I2b). Master data stays open.
+    non_extensible_entity_types: [
+      "assets_change",
+      "assets_change_line",
+      "assets_commission",
+      "assets_commission_line",
+      "assets_count_entry",
+      "assets_count_line",
+      "assets_count_member",
+      "assets_count_order",
+      "assets_count_scope",
+      "assets_count_signature",
+      "assets_handover",
+      "assets_handover_line",
+      "assets_kind_change",
+      "assets_kind_change_line",
+      "assets_opening",
+      "assets_opening_line",
+      "assets_posting_mark",
+      "assets_writeoff",
+      "assets_writeoff_commission_member",
+      "assets_writeoff_line"
+    ],
     scope_declarations: %{
       "assets_card" => {:column, "org_unit_id"},
       "assets_commission" => {:column, "org_unit_id"},
