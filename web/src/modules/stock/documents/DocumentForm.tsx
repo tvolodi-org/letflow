@@ -94,14 +94,14 @@ export function DocumentForm({ kind = 'receipt', doc, onDone, onCancel, ...props
   const [lineCount, setLineCount] = useState<number | undefined>(undefined)
   const { tabsLayout, setTab } = useDocTabs()
   const focusInvalid = useFocusFirstInvalid()
-  const orgList = usePickerState('org_unit')
-  const locationList = usePickerState('location_node')
-  const employeeList = usePickerState('org_employee')
+  const orgList = usePickerState('org_unit', [], true, true)
+  const locationList = usePickerState('location_node', [], true, true)
+  const employeeList = usePickerState('org_employee', [], true, true)
   const orgUnits = orgList.options
   const locations = locationList.options
   const employees = employeeList.options
-  const counterparties = usePickerOptions('catalog_counterparty', [], form.kind === 'receipt')
-  const items = usePickerOptions('catalog_item')
+  const counterparties = usePickerOptions('catalog_counterparty', [], form.kind === 'receipt', true)
+  const items = usePickerOptions('catalog_item', [], true, true)
   // T-3577: the values this user saved last are proposed again while they are still in the active list.
   const userKey = `${tenantId}.${userId}`
   const last = loadLast(userKey)
