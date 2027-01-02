@@ -465,6 +465,36 @@ describe('an API step that must HOLD something (T-4507)', () => {
   })
 })
 
+describe('the reset walk waits for the administrator address, not only for the realm (T-5772)', () => {
+  it('U4 polls while the record has the realm and no address yet (test/uat/browser/BP-PLATFORM-01-first-admin-reset-ui.json)', async () => {
+    const raw = JSON.parse(readFileSync(join(DIR, 'BP-PLATFORM-01-first-admin-reset-ui.json'), 'utf8')) as Scenario
+    const u4 = raw.steps.find((s) => s.id === 'U4')!
+    const fakePage = { locator: () => ({}), screenshot: async () => undefined, waitForTimeout: async () => undefined } as never
+    const vars: Record<string, string> = { slug: 'uat-tmp-x' }
+    const reg = new ActorRegistry<Session>(
+      {},
+      async () => ({ session: { page: fakePage, context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      vars,
+    )
+    // The process binds the realm BEFORE it stores the administrator grant: the record has a state between the two.
+    const records = [
+      { idp_realm_id: 't-1', admin_email: null },
+      { idp_realm_id: 't-1', admin_email: 'uat-tmp-x@gmail.com' },
+    ]
+    let reads = 0
+    const request = {
+      fetch: async () => {
+        const record = records[Math.min(reads++, records.length - 1)]
+        return { status: () => 200, text: async () => JSON.stringify(record) }
+      },
+    }
+    const sc: Scenario = { id: 'fake', mode: 'browser', language: 'en', viewport: '1440x900', steps: [u4], cleanup: [] }
+    await playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never })
+    expect(reads).toBe(2)
+    expect(vars.address).toBe('uat-tmp-x@gmail.com')
+  })
+})
+
 describe('the verb expect_value_shape (T-4485): a value of the right shape, and the value itself nowhere', () => {
   const VALUE = 'Zq8-one-time-VALUE'
 
@@ -557,9 +587,26 @@ describe('the verb expect_value_shape (T-4485): a value of the right shape, and 
     expect(notes).toEqual([])
   })
 
+  it('waits for the value to take the shape: a status that the screen reads again after an action (T-5800)', async () => {
+    // web/tests/e2e/uat-browser/driver.ts: the row of a revoked token reads the old status until the list
+    // is fetched again, so one read right after the confirm click is not the verdict of the step.
+    const reads = ['Active', 'Active', 'Revoked']
+    const page = {
+      ...(fakePanel('') as object),
+      getByTestId: () => ({
+        waitFor: async () => undefined,
+        innerText: async () => (reads.length > 1 ? reads.shift()! : reads[0]),
+      }),
+    }
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_value_shape: { id: 'token-status', pattern: '^Revoked$' } }] }])
+    await play(s, page, [])
+    expect(reads).toEqual(['Revoked'])
+  })
+
   it('a value of another shape fails the step with one line that names the shape and not the value', async () => {
     const notes: string[] = []
-    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }])
+    // wait_s: the bound the step reads again within, before it gives the verdict.
+    const s = scenario([{ id: 'S1', actor: 'admin', wait_s: 1, ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }])
     await expect(play(s, fakePanel('***'), notes)).rejects.toThrow(
       /^step S1 \| verb expect_value_shape \| expected a value of the shape \^\\S\{8,\}\$ \| saw a value of another shape is shown/,
     )
@@ -819,5 +866,30 @@ describe('guard: a scenario chooses the year of its days on the working calendar
       { click: 'Показать год' },
       { expect_visible: 'Дни ${previous_month_year} года' },
     ])
+  })
+})
+
+describe('guard: the name of the company of a run holds no word the walk asks the screen for (T-5799)', () => {
+  // The side menu shows the name of the company on every screen of its users, and a text verb matches a
+  // SUBSTRING in any case: a company "UAT deactivate user <run>" answered for the dialog "Deactivate user"
+  // and for the button "Deactivate", so one check was always red and the others were always green.
+  type Step = { ui?: Record<string, unknown>[] }
+  const clashes = (steps: Step[]): string[] => {
+    const ui = steps.flatMap((s) => s.ui ?? [])
+    const names = ui.flatMap((el) => {
+      const name = (el.fill as Record<string, string> | undefined)?.Name
+      // The variables of the run are no text of the file: '${slug}' must not answer for the label "Slug".
+      return name ? [name.replace(/\$\{[^}]*\}/g, '').toLowerCase()] : []
+    })
+    return ui.flatMap((el) =>
+      [el.expect_visible, el.expect_text, el.expect_not_text].filter(
+        (text): text is string => typeof text === 'string' && names.some((name) => name.includes(text.toLowerCase())),
+      ),
+    )
+  }
+
+  it('BP-TENANT-ADMIN-06-deactivate-user-ui.json', () => {
+    const raw = JSON.parse(readFileSync(join(DIR, 'BP-TENANT-ADMIN-06-deactivate-user-ui.json'), 'utf8')) as { steps: Step[] }
+    expect(clashes(raw.steps)).toEqual([])
   })
 })

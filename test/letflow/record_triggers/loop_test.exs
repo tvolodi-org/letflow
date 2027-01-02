@@ -12,6 +12,7 @@ defmodule Letflow.RecordTriggers.LoopTest do
 
   alias Letflow.Audit.Entry
   alias Letflow.Entities.Records
+  alias Letflow.Metrics.Registry
   alias Letflow.RecordTriggerRunFixture, as: R
   alias Letflow.RecordTriggersFixture, as: RF
 
@@ -85,6 +86,7 @@ defmodule Letflow.RecordTriggers.LoopTest do
       )
 
     assert [%{status: :pending, depth: 0}] = RF.outbox_rows(schema)
+    counted_before = Registry.snapshot().counters
     R.drain!(schema)
 
     # the script ran and wrote ...
@@ -94,6 +96,12 @@ defmodule Letflow.RecordTriggers.LoopTest do
 
     assert_received {:telemetry, [:letflow, :record_triggers, :loop_suppressed],
                      %{reason: "in_chain"}}
+
+    # the production subscriber counts it: the metric registry is attached to the event
+    # the outbox emits, so the suppression is counted and not only emitted
+    counted_after = Registry.snapshot().counters
+    key = {:record_triggers_loop_suppressed_total, %{reason: "in_chain"}}
+    assert Map.get(counted_after, key, 0) - Map.get(counted_before, key, 0) >= 1
 
     assert [%{resource_id: bid}] = audits(schema, "trigger_loop_suppressed")
     assert bid == binding.id
