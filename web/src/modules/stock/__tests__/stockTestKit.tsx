@@ -88,8 +88,9 @@ function Routes() {
   return useRoutes(stockRouteObjects)
 }
 
-export function renderStock(path: string, access: AccessState = withAtom) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+/** `staleTime`: a test of what a cached read does takes the app's own value (main.tsx), else every mount reads again. */
+export function renderStock(path: string, access: AccessState = withAtom, staleTime = 0) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime } } })
   return render(
     <QueryClientProvider client={qc}>
       <AccessStateProvider state={access}>

@@ -32,12 +32,14 @@ export const refOptionText = (o: RefPickerOption, display: RefPickerDisplay): st
   return display === 'codeName' ? `${code} – ${title}` : `${title} – ${code}`
 }
 
-export function usePickerOptions(type: MasterType, extra: EntityQueryFilterClause[] = [], enabled = true): PickerOption[] {
-  return usePickerState(type, extra, enabled).options
+export function usePickerOptions(type: MasterType, extra: EntityQueryFilterClause[] = [], enabled = true, fresh = false): PickerOption[] {
+  return usePickerState(type, extra, enabled, fresh).options
 }
 
-/** The options, and for a form that must say why a field is empty: still loading, or the text of a failed read. */
-export function usePickerState(type: MasterType, extra: EntityQueryFilterClause[] = [], enabled = true): { options: PickerOption[]; loading: boolean; error: string | null } {
+/** The options, and for a form that must say why a field is empty: still loading, or the text of a failed read.
+ *  `fresh`: read again when the caller mounts, whatever the cache holds. A form takes it: the list beside it may
+ *  have read an empty list moments before a record was made (T-5790), and the form would offer nothing. */
+export function usePickerState(type: MasterType, extra: EntityQueryFilterClause[] = [], enabled = true, fresh = false): { options: PickerOption[]; loading: boolean; error: string | null } {
   const { session } = useAuth()
   const tenantId = session?.tenant_id ?? ''
   const scope = JSON.stringify(extra)
@@ -50,6 +52,7 @@ export function usePickerState(type: MasterType, extra: EntityQueryFilterClause[
     structuralSharing: false,
     enabled,
     retry: false,
+    ...(fresh ? { refetchOnMount: 'always' as const } : {}),
   }] })
   // The message of a refusal can be empty (no problem body, no status text): the status then says what happened.
   const failure = q.error as { message?: string; status?: number } | null

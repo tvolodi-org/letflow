@@ -106,7 +106,7 @@ language), `"viewport": "1440x900"`.
 | `expect_row` | `{"expect_row": "${slug}"}` | a list or table row contains this text |
 | `expect_row_order` | `{"expect_row_order": ["${first}", "${second}"]}` | the rows that hold these texts stand in this order among themselves (the rows between them may be any); see 5d |
 | `expect_readable_refusal` | `{"expect_readable_refusal": "Hostname"}` | under the field with this label a plain sentence appears; it is never the generic "The action failed" and is longer than a few words |
-| `expect_value_shape` | `{"expect_value_shape": {"id": "tenant-first-admin-password", "pattern": "^\\S{8,}$"}}` | a value of the right shape is shown in the element with that test id: the robot reads the value, checks the shape and forgets it — the value itself never reaches a line, a note or a picture (T-4485) |
+| `expect_value_shape` | `{"expect_value_shape": {"id": "tenant-first-admin-password", "pattern": "^\\S{8,}$"}}` | a value of the right shape is shown in the element with that test id: the robot reads the value (again and again until it has the shape or the bound of the step ends, T-5800), checks the shape and forgets it — the value itself never reaches a line, a note or a picture (T-4485) |
 | `screenshot` | `{"screenshot": "after-fill"}` | an extra named picture (see 4) |
 | `save` | `{"save": {"slug_seen": "row:${slug}"}}` | keeps a text the user saw in a variable for a later step (`row:<text>` = the text of that row; `text:<label>` = the text next to a label) |
 | `record_text` | `{"record_text": "the sign-in page"}` | keeps the WORDS of the page the user is looking at as TEXT of the run (see 4b): the host of the address bar and the visible text (the headings, the field labels, the button texts). The value of a password field is not text and never in it; every secret the run knows is masked out of it |
@@ -470,7 +470,8 @@ converted by T-4996 (22 Dec 2026) the same way. Three rules came with them:
   date of the run itself: a year variable of the run and a day and a month fixed by the file (`01-01`).
   The month of `previous_month` is NOT a safe part of a date: it is not padded (`2` for February), and
   `Date.from_iso8601("2026-2-01")` is refused, so a file writes the month itself. The К series counts
-  PER YEAR, so the date of an order of that series has to be in the year of the approval: the file
+  PER YEAR, so the date of an order of that series has to be in the year of the approval (or in
+  December of the year before it, and then only in January, the rule of the year of T-5689): the file
   writes `${run_year}-01-01` (`run_year` is the year of the day of the run, so it is right in January
   too, T-5570). `previous_month_year` (the year of the month before the day of the run) stays for a date
   that is not the date of a numbered document. The Л/С series has no period, so the date of a hiring

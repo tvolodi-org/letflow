@@ -4,9 +4,57 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "A platform administrator re-sends the invitation of a tenant's first administrator from the Tenants list (T-4484): the row action opens a confirm step naming the tenant and the administrator address, the confirmation sends the invitation, and the result panel says whether the mail went out. The administrator address is a made-up uat-tmp-<id>@gmail.com (never a real mailbox); its domain is deliberately NOT opened on the mail allow-list, so the mail is refused and the result panel shows the one-time password ONCE. The password is never saved by the run.",
-  "inputs": ["slug"],
+  "description": "A platform administrator re-sends the invitation of a tenant's first administrator from the Tenants list (T-4484): the row action opens a confirm step naming the tenant and the administrator address, the confirmation sends the invitation, and the result panel says whether the mail went out. The tenant (TEST type) is registered by this run through the Register tenant form (steps S1 to S4). The administrator address is a made-up uat-tmp-<id>@gmail.com (never a real mailbox); its domain is deliberately NOT opened on the mail allow-list, so the mail is refused and the result panel shows the one-time password ONCE. The password is never saved by the run.",
+  "inputs": ["slug", "hostname_suffix"],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "admin",
+      "says": "Open the Register tenant entry of the menu: the start form opens with its fields.",
+      "ui": [
+        {"open": "menu:Register tenant"},
+        {"expect_visible": "Slug"},
+        {"expect_visible": "Administrator e-mail"}
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "admin",
+      "says": "Register the throw-away TEST tenant of this run. The administrator address is a made-up one on gmail.com (never a real mailbox). Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "ui": [
+        {"fill": {"Slug": "${slug}"}},
+        {"fill": {"Name": "UAT first admin invitation ${slug}"}},
+        {"fill": {"Hostname": "${slug}.${hostname_suffix}"}},
+        {"fill": {"Administrator e-mail": "${slug}@gmail.com"}},
+        {"fill": {"Tenant type": "test"}},
+        {"fill": {"Invitation language": "en"}},
+        {"screenshot": "form-filled"}
+      ]
+    },
+    {
+      "id": "S3",
+      "actor": "admin",
+      "says": "Complete the task: the user sees the success text and no generic failure.",
+      "ui": [
+        {"click": "Complete"},
+        {"expect_text": "Task completed"},
+        {"expect_not_text": "The action failed"}
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "S4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made AND the address of its first administrator. The process binds the realm first and stores the administrator grant in the step after it, so the realm alone is too early for the confirm step of the row action.",
+      "do": {"api": "GET", "path": "/api/v1/tenants/${slug}"},
+      "expect": {"status": 200},
+      "save": {"realm": "$.idp_realm_id", "address": "$.admin_email"},
+      "poll": {"every_s": 5, "for_s": 150}
+    },
     {
       "id": "U1",
       "actor": "admin",
@@ -28,6 +76,7 @@
         {"expect_visible": "Resend invitation / reset first administrator"},
         {"expect_visible": "Tenant"},
         {"expect_visible": "Administrator address"},
+        {"expect_visible": "${slug}@gmail.com"},
         {"screenshot": "confirm-step"}
       ]
     },

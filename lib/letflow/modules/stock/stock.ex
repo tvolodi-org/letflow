@@ -576,6 +576,40 @@ defmodule Letflow.Modules.Stock do
       "stock_conclusion",
       "stock_conclusion_item"
     ],
+    # REQ-550 slice I6 (0067 OP-1, owner choice C2): the types this module keeps closed — every
+    # type that carries a lifecycle and every part of it. A tenant may not add `x_` fields to them
+    # until the module gives the freeze predicate (slice I2b). Master data stays open.
+    non_extensible_entity_types: [
+      "count_commission_member",
+      "count_entry",
+      "count_freeze_location",
+      "count_order",
+      "count_order_scope",
+      "count_sheet_line",
+      "count_signature",
+      "stock_conclusion",
+      "stock_conclusion_item",
+      "stock_handover",
+      "stock_handover_line",
+      "stock_inspection",
+      "stock_inspection_line",
+      "stock_issue",
+      "stock_issue_line",
+      "stock_opening",
+      "stock_opening_line",
+      "stock_posting_mark",
+      "stock_quick_count",
+      "stock_quick_count_line",
+      "stock_receipt",
+      "stock_receipt_line",
+      "stock_return",
+      "stock_return_line",
+      "stock_transfer",
+      "stock_transfer_line",
+      "stock_writeoff",
+      "stock_writeoff_commission_member",
+      "stock_writeoff_line"
+    ],
     scope_declarations: %{
       "stock_receipt" => {:column, "org_unit_id"},
       "stock_receipt_line" => {:column, "org_unit_id"},
