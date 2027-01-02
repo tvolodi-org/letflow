@@ -159,7 +159,9 @@ defmodule Letflow.Engine.SubProcessUninstalledModuleChildTest do
 
   defp execution_error_events(ctx, instance_id) do
     Repo.all(
-      from(e in Event, where: e.instance_id == ^instance_id and e.event_type == "EXECUTION_ERROR"),
+      from(e in Event,
+        where: e.instance_id == ^instance_id and e.event_type == "EXECUTION_ERROR"
+      ),
       prefix: ctx.schema
     )
   end
