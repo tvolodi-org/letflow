@@ -12,7 +12,7 @@ defmodule Letflow.Engine.ModuleStartLockOrderTest do
 
   Race-only: the interleavings cannot be forced without a hook. A barrier connection holds the audit
   chain row; both REAL transactions take their `tenant_modules` lock first and park on the audit
-  chain after it (`Installs.transition/7` -> `Audit.insert_entry`; the start ->
+  chain after it (`Installs.transition/8` -> `Audit.insert_entry`; the start ->
   `record_instance_create_audit`). `backend_query/1` names the statement each parked worker waits in.
 
   `async: false`: Sandbox `:auto` (real commits, parallel connections).

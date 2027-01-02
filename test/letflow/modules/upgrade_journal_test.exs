@@ -17,18 +17,19 @@ defmodule Letflow.Modules.UpgradeJournalTest do
     J1c a refusal writes no journal row and leaves the status as it was.
     J2  the kinds are registered for a new tenant: the journal table of a fresh tenant takes both.
     J3  the journal read shows both rows with their kind, actor and rationale.
-    J4  the read route shows them over HTTP; a role without `:ModulesManage` gets 403.
     J5  a newer uninstall row does not hide an older rollback row (the fleet's rule).
 
-  Dispatch: the real `Letflow.Modules.Installs` and the real `Letflow.Routers.TenantModules.call/2`.
+  The route of the journal read (J4, J4b) is in
+  `test/letflow/routers/tenant_modules_journal_test.exs`, with the other router tests of this
+  router: this file holds the context level, the route level is a router test.
+
+  Dispatch: the real `Letflow.Modules.Installs` and the real `Letflow.Modules.UpgradeJournal`.
   `async: false`: tenant provisioning needs the sandbox in auto mode.
   """
 
   use Letflow.DataCase, async: false
 
   import Ecto.Query
-  import Plug.Conn
-  import Plug.Test
 
   alias Letflow.ModuleUpgrade.Rollback
   alias Letflow.Modules.Installs
@@ -37,7 +38,6 @@ defmodule Letflow.Modules.UpgradeJournalTest do
   alias Letflow.Modules.UpgradeJournal
   alias Letflow.TenantFixture
 
-  @opts Letflow.Routers.TenantModules.init([])
   @why "test: decision 0066 D8 slice 4 journal"
   @module_id "fixture"
 
@@ -63,19 +63,6 @@ defmodule Letflow.Modules.UpgradeJournalTest do
   defp reactivate!(prefix, actor_id, rationale \\ @why) do
     Installs.reactivate(@module_id, actor_id, prefix: prefix, rationale: rationale)
   end
-
-  defp call(tenant_id, roles, path) do
-    conn(:get, path)
-    |> assign(:auth_context, %{
-      user_id: Ecto.UUID.generate(),
-      tenant_id: tenant_id,
-      roles: roles
-    })
-    |> assign(:trace_id, "req-journal-trace")
-    |> Letflow.Routers.TenantModules.call(@opts)
-  end
-
-  defp json(conn), do: Jason.decode!(conn.resp_body)
 
   describe "J1 -- the journal row of each transition" do
     test "J1: the uninstall writes exactly one row of kind :uninstall with the actor and the rationale",
@@ -226,32 +213,6 @@ defmodule Letflow.Modules.UpgradeJournalTest do
           ] do
         refute Map.has_key?(entry, field), "the read must not expose #{field}"
       end
-    end
-  end
-
-  describe "J4 -- the read route" do
-    test "J4: the route answers 200 with the rows; a role without :ModulesManage gets 403", ctx do
-      actor_id = Ecto.UUID.generate()
-      assert {:ok, _row} = uninstall!(ctx.prefix, actor_id)
-
-      conn = call(ctx.tenant_id, ["TENANT_ADMIN"], "/#{@module_id}/journal")
-      assert conn.status == 200
-
-      body = json(conn)
-      assert body["module_id"] == @module_id
-      assert [entry] = body["items"]
-      assert entry["kind"] == "uninstall"
-      assert entry["rationale"] == @why
-
-      for role <- ["TENANT_USER", "TENANT_AUDITOR", "TASK_WORKER"] do
-        denied = call(ctx.tenant_id, [role], "/#{@module_id}/journal")
-        assert denied.status == 403, role
-      end
-    end
-
-    test "J4b: an unknown module id answers the router's not-found", ctx do
-      conn = call(ctx.tenant_id, ["TENANT_ADMIN"], "/no-such-module/journal")
-      assert conn.status == 404
     end
   end
 
