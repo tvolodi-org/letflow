@@ -174,8 +174,13 @@ defmodule Letflow.TenantModuleUpgradesMigrationTest do
       |> Enum.filter(&(File.read!(&1) =~ "tenant_module_upgrades"))
       |> Enum.sort()
 
+    # T-5737 added `lib/letflow/modules/upgrade_journal.ex`: the journal READ of the tenant's own
+    # rows (decision 0066 D7 slice 4). It names the table in its moduledoc and reaches it only
+    # through the schema module, so the rule of T8 (no lib file touches the table but through the
+    # schema) still holds.
     assert hits == [
              "lib/letflow/modules/tenant_module_upgrade.ex",
+             "lib/letflow/modules/upgrade_journal.ex",
              "lib/letflow/tenant_provisioning.ex"
            ]
   end

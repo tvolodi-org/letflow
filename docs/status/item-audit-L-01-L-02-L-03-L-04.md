@@ -25,6 +25,14 @@ row "The uninstall leaves a trace in the upgrade journal" below reads BUILT, the
 slices table is delivered and the `Left over:` line of L02-C is gone; everything else of this page
 stands as it was read at `8920e5234`.
 
+**Update (T-5737, 2 Jan 2027, after the merge of the trunk).** The trunk brought slice L02-A
+(`dba967549`, T-5735): a SUB_PROCESS child of an uninstalled module's definition is refused the way
+a direct start is refused, and the moduledoc of `lib/letflow/engine.ex::Letflow.Engine` no longer
+calls it a known hole. The row "the children of the module's definitions are blocked too" below
+reads BUILT, the L02-A row of the slices table is delivered and its `Left over:` line is gone; the
+`Left over:` line of L02-D stays, because the entry of REQ-629 still reads `status: in_progress`
+(the AC8 verdicts are open).
+
 **Method.** For each item: the outcome sentence was split into its parts; each part was read in
 the code (the route, the module behind it, the screen behind it), in `docs/requirements.yaml`, in
 the area map under `docs/bp/`, and in the UAT/browser scenarios that would exercise it. A part
@@ -40,7 +48,7 @@ Commands a reader can re-run are named in the last section.
 | Item | Dashboard status now | True status | Why in one line |
 |---|---|---|---|
 | L-01 Tenant provisioning from the front door | on_qa | **building** | The whole route set is in the code, but the front door cannot be used on QA: `/admin/v1` answers 404 until infra deploys the provisioner credential, and the remaining parts of the outcome need the owner. |
-| L-02 Install and uninstall modules per tenant | building | **building** | Install is in use; the uninstall half cannot be exercised at all: the server flag is `false` in every configuration and the reason it may not be turned on (a known hole) is still open. |
+| L-02 Install and uninstall modules per tenant | building | **building** | Install is in use; the uninstall half cannot be exercised at all: the server flag is `false` in every configuration (the runtime switch of slice L02-B is not built). |
 | L-03 Solution packs with per-tenant overrides | building | **building** | The model, the routes, the permission, the update path and the screen are merged, but the tenant cannot complete an adjustment from the screen (no activate control) and the walk on QA is not written. |
 | L-04 Automation after save: record triggers and the outbox | building | **building** | The machinery is merged and sound, but it is off in every configuration, there is no screen at all, and a dead trigger can never be requeued. |
 
@@ -128,21 +136,22 @@ step, not a code change.
 | The uninstall is safe: a second approver | **NOT BUILT, by decision** | `docs/migration/decisions/0066-module-uninstall-soft-uninstall-and-reactivate.md` (one actor and a non-blank rationale; a second approver is in no slice) | An owner decision. |
 | The uninstall is safe: the data of the module is purged | **NOT BUILT, by decision** | The same record (soft uninstall keeps the data; the purge needs the owner's answer to its open question) | An owner decision. |
 | The uninstall is safe: the decision record is ratified | **NOT BUILT** | `docs/migration/decisions/0066-module-uninstall-soft-uninstall-and-reactivate.md` (Status: PROPOSED; the SECURITY-REVIEWER and REVIEWER sign-off sections read pending) | The owner (a sign-off). |
-| The uninstall is safe: the children of the module's definitions are blocked too | **NOT BUILT** | `lib/letflow/engine.ex::Letflow.Engine` (the moduledoc says it in one line: "Sub-process children are NOT blocked yet (known hole): `modules_uninstall_enabled` may be turned on only after that is settled") | The known hole is the stated reason the flag may not be turned on. |
+| The uninstall is safe: the children of the module's definitions are blocked too | **BUILT** (the trunk, `dba967549`) | `lib/letflow/engine/sub_process.ex::Letflow.Engine.SubProcess` (the child path refuses a definition stamped with an uninstalled module the way a direct start is refused: `{:error, {:definition_not_found, :owner_module_uninstalled}}`), `lib/letflow/modules/start_gate.ex::Letflow.Modules.StartGate`, `lib/letflow/engine.ex::Letflow.Engine` (the moduledoc no longer calls it a known hole), the proof `test/letflow/engine/sub_process_uninstalled_module_child_test.exs::Letflow.Engine.SubProcessUninstalledModuleChildTest` | Nothing in the code. |
 
 ### Why the status is `building`
 
 The install half of the outcome is in use on QA. The uninstall half cannot be exercised anywhere:
-the server flag is `false` in `config/config.exs` and no deployment file overrides it, the screen
-hides the section, and the reason the record gives for not turning it on — the sub-process children
-of an uninstalled module's definitions are not blocked — is still open. Until that hole is closed
-and the flag is switched, "an admin can uninstall a module" is not true anywhere.
+the server flag is `false` in `config/config.exs` and no deployment file overrides it and the
+screen hides the section. The reason the record gave for not turning the flag on — the sub-process
+children of an uninstalled module's definitions were not blocked — is closed (the trunk, `dba967549`);
+what is left is the runtime switch of slice L02-B and the owner's answer on the open questions of
+the record. Until the flag is switched, "an admin can uninstall a module" is not true anywhere.
 
 ### The slices
 
 | Slice | Title | Acceptance criteria | What it needs | Who |
 |---|---|---|---|---|
-| L02-A | Block the sub-process children of an uninstalled module's definitions | A SUB_PROCESS child of a definition whose `owner_module` is uninstalled is refused the way a direct start is refused (`lib/letflow/modules/start_gate.ex::Letflow.Modules.StartGate` + the child path of `lib/letflow/engine/sub_process.ex::Letflow.Engine.SubProcess`), and the moduledoc of `lib/letflow/engine.ex::Letflow.Engine` no longer calls it a known hole | The code; no new decision (decision 0066 D8 asks for it) | **buildable** |
+| L02-A | Block the sub-process children of an uninstalled module's definitions (delivered by T-5735, `dba967549`) | A SUB_PROCESS child of a definition whose `owner_module` is uninstalled is refused the way a direct start is refused (`lib/letflow/modules/start_gate.ex::Letflow.Modules.StartGate` + the child path of `lib/letflow/engine/sub_process.ex::Letflow.Engine.SubProcess`), and the moduledoc of `lib/letflow/engine.ex::Letflow.Engine` no longer calls it a known hole | The code; no new decision (decision 0066 D8 asks for it) | **buildable** — delivered |
 | L02-B | A runtime switch for the module uninstall | `config/runtime.exs` reads `LETFLOW_MODULES_UNINSTALL_ENABLED` and passes it to `lib/letflow/modules/installs.ex::Letflow.Modules.Installs.uninstall_enabled?/0`, so a deployment can turn the uninstall on without a rebuild; the screen reads the same switch (`web/src/config/modulesUninstallFlag.ts::isModulesUninstallEnabled/0`) | The code. Turning it on in a given environment stays the owner's step | **buildable** |
 | L02-C | The kinds `uninstall` and `reactivate` in the upgrade journal (delivered by T-5737) | `lib/letflow/modules/tenant_module_upgrade.ex::Letflow.Modules.TenantModuleUpgrade` carries the two kinds, an uninstall and a reactivate each write one row with the rationale, and the journal screen (or the journal read) shows them | The code; decision 0066 D8 slice 4 | **buildable** — delivered |
 | L02-D | The orphaned-read proof that does not hold | The reply of the session query of REQ-629 AC2 carries no row of another user, and the entry of REQ-629 in `docs/requirements.yaml` reads `status: done` with the criterion proven by a test | The code; the entry's status flip belongs to the change that delivers it | **buildable** |
@@ -150,7 +159,6 @@ and the flag is switched, "an admin can uninstall a module" is not true anywhere
 
 The buildable slices of L-02, each of which needs a task of its own:
 
-- Left over: L02-A Block the sub-process children of an uninstalled module's definitions
 - Left over: L02-B A runtime switch for the module uninstall
 - Left over: L02-D The orphaned-read proof that does not hold
 
@@ -275,6 +283,6 @@ solution pack) and BP-DESIGNER-11 (the record trigger).
 
 Every buildable slice of the four items is named under its item with the prefix `Left over:` (the
 marker the engine reads for a remainder), so the operator can queue each of them as a task of its
-own: L02-A, L02-B, L02-D, L03-A, L03-E, L04-A, L04-B and L04-C. The
+own: L02-B, L02-D, L03-A, L03-E, L04-A, L04-B and L04-C. The
 slices marked **needs the owner** are not buildable and wait for the owner's answer first: L01-A,
 L01-B, L01-C, L02-E, L03-D, L03-F, L04-D, L04-E and L04-F.
