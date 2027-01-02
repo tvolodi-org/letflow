@@ -678,6 +678,16 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert conn.resp_body =~ "order_date_outside_period"
     assert body_of(hr_call(a, :get, "/orders/#{old_id}", o))["state"] == "draft"
 
+    # A December of an OLDER year is refused too: the exception is one year wide, so a rule that
+    # only looked at the month of the order date would take this order and would pass the three
+    # cases above.
+    older = hr_call(a, :post, "/orders", o, bonus([c1], %{"order_date" => "2025-12-31"}))
+    older_id = body_of(older)["record_id"]
+    older_conn = approve(a, o, older_id)
+    assert older_conn.status == 422
+    assert older_conn.resp_body =~ "order_date_outside_period"
+    assert body_of(hr_call(a, :get, "/orders/#{older_id}", o))["state"] == "draft"
+
     # no number was used: the first order of 2027 takes number 1 of the sequence of 2027
     current = hr_call(a, :post, "/orders", o, bonus([c2], %{"order_date" => "2027-01-10"}))
     assert body_of(approve(a, o, body_of(current)["record_id"]))["number"] == "HR-2027-01-К"
