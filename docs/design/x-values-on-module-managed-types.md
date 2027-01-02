@@ -252,9 +252,9 @@ answered: module code cannot fill an `x_` field, and now the tenant can, through
 This is what the built check does today (`TypeExtensions` requires `managed_by` and refuses
 append-only), plus the closure of section 6.1, **built in slice I6** as the optional manifest key
 `:non_extensible_entity_types` (rule 22 of `Letflow.Modules.Catalog.validate/2`): the names of the
-module's own types that a tenant may not extend. `TypeExtensions` refuses a closed type with the
-same uniform `:not_found` as every other closed type, so a caller cannot tell a closed type from an
-unknown one.
+module's own types that a tenant may not extend. A type on that list is not extensible; every other
+managed type of the module is. `TypeExtensions` refuses a closed type with the same uniform
+`:not_found` as every other closed type, so a caller cannot tell a closed type from an unknown one.
 
 ### 6.1 What is closed (owner choice C2, 2 January 2027)
 
