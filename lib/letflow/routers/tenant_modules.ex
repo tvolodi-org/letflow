@@ -13,8 +13,10 @@ defmodule Letflow.Routers.TenantModules do
   Routes, all gated by `:ModulesManage` (tenant scope: `TENANT_ADMIN`, and the platform tenant's
   `PLATFORM_ADMIN`, per the roles matrix): `POST /` (full path `POST /api/v1/tenant/modules`),
   `PUT /:module_id/settings`, (T-4249, BP-ASSETS-19) `GET /:module_id/settings` (the stored settings map, so a
-  screen can send every key back to the whole-map PUT), and (REQ-578) `POST /:module_id/uninstall` and
-  `POST /:module_id/reactivate`. A role-grant key and a key the module writes ITSELF (`owned_setting_keys/0`) cannot be changed here (422; omitted or echoed unchanged it keeps its stored value, `Installs.put_settings/3`), so its own audited writer stays the only one (owner rule 15 Dec 2026: one way to do a thing); the body replaces every other key, and each write is audited. (REQ-768) `POST /:module_id/upgrade/plan` is the read-only upgrade plan report
+  screen can send every key back to the whole-map PUT), (REQ-578) `POST /:module_id/uninstall` and
+  `POST /:module_id/reactivate`, and (decision 0066 D7 slice 4) `GET /:module_id/journal` (the tenant's own
+  upgrade journal rows of that module — the plan, the apply, the rollback, the uninstall and the
+  reactivation; read-only, not behind the uninstall flag). A role-grant key and a key the module writes ITSELF (`owned_setting_keys/0`) cannot be changed here (422; omitted or echoed unchanged it keeps its stored value, `Installs.put_settings/3`), so its own audited writer stays the only one (owner rule 15 Dec 2026: one way to do a thing); the body replaces every other key, and each write is audited. (REQ-768) `POST /:module_id/upgrade/plan` is the read-only upgrade plan report
   (`Letflow.Modules.UpgradePlan`). (Rollback slice, decision 0055 D9) `POST /:module_id/rollback` returns the module to its previous applied version
   (`Letflow.ModuleUpgrade.Rollback`; body `rationale`, `target_version`, optional `dry_run`).
   (T-2217) `POST /:module_id/ensure-seeds` creates what an older install lacks (`Letflow.Modules.EnsureSeeds`; optional body `rationale`).
@@ -56,8 +58,10 @@ defmodule Letflow.Routers.TenantModules do
   alias Letflow.Api.Response
   alias Letflow.ModuleUpgrade.Apply
   alias Letflow.ModuleUpgrade.Rollback
+  alias Letflow.Modules.Catalog
   alias Letflow.Modules.Installs
   alias Letflow.Modules.TenantModule
+  alias Letflow.Modules.UpgradeJournal
   alias Letflow.Modules.UpgradePlan
   alias Letflow.PlatformTenant
 
@@ -97,7 +101,35 @@ defmodule Letflow.Routers.TenantModules do
     handle_ensure_seeds(conn, conn.params["module_id"])
   end
 
+  # Decision 0066 D7 slice 4: the tenant's own upgrade journal of one module — the plan, the
+  # apply, the rollback, the uninstall and the reactivation. Read-only, not behind the uninstall
+  # flag: the journal is the tenant's own history and holds rows of every kind.
+  authz_get "/:module_id/journal", :ModulesManage do
+    handle_journal(conn, conn.params["module_id"])
+  end
+
   authz_unmatched(:ordinary)
+
+  # ── GET /:module_id/journal (decision 0066 D7 slice 4) ──────────────────
+  # The prefix comes only from `scoped_opts` (INV-1); no tenant identifier of the request is read.
+  # An unknown module id answers the router's not-found (INV-5); a module with no journal row
+  # answers an empty list, not an error.
+  defp handle_journal(conn, module_id) when is_binary(module_id) do
+    prefix = Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+
+    case Catalog.fetch(module_id) do
+      {:ok, _entry_module} ->
+        Response.ok(conn, %{
+          "module_id" => module_id,
+          "items" => UpgradeJournal.list(module_id, prefix: prefix)
+        })
+
+      {:error, :not_found} ->
+        Response.not_found(conn)
+    end
+  end
+
+  defp handle_journal(conn, _module_id), do: Response.not_found(conn)
 
   # ── POST /:module_id/uninstall and /reactivate (REQ-578, decision 0066 D8) ─
 

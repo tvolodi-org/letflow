@@ -698,7 +698,9 @@ The administrator installs a module or a solution (a set of modules, with a rati
    Result: an upgrade is rolled back
 7. **TENANT_ADMIN**: screen `admin/module-lifecycle`, call `POST /api/v1/tenant/modules/:module_id/uninstall`, `POST /api/v1/tenant/modules/:module_id/reactivate`
    Result: a module is uninstalled and later reactivated
-8. **TENANT_ADMIN**: call `POST /api/v1/tenant/modules/:module_id/ensure-seeds`
+8. **TENANT_ADMIN**: call `GET /api/v1/tenant/modules/:module_id/journal`
+   Result: the tenant's own upgrade journal of that module: the plan, the apply, the rollback, the uninstall and the reactivation, each row with its kind, its actor and the rationale
+9. **TENANT_ADMIN**: call `POST /api/v1/tenant/modules/:module_id/ensure-seeds`
    Result: the seeds of an installed module are ensured
 
 **Refusals.**

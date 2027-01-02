@@ -73,7 +73,10 @@ defmodule Letflow.Modules.Installs do
 
   A `tenant_modules` row is `:active` or `:uninstalled`. `uninstall/3` and `reactivate/3` flip
   that status (the row, its settings, version and manifest hash stay), each in one transaction with
-  the transition's own audit entry. `uninstall/3` also deletes the tenant's process BINDING rows of
+  the transition's own audit entry and with ONE ROW OF THE UPGRADE JOURNAL: `kind: :uninstall` for the
+  uninstall and `kind: :reactivate` for the reactivation (decision 0066 D7, REQ-640's journal), each
+  with the actor and the rationale; a failed journal write rolls the transition back like a failed
+  audit write. `uninstall/3` also deletes the tenant's process BINDING rows of
   the module's own pack keys (T-4877, design `docs/bp/tenant-process-binding.md` section 5), one
   `process_binding_changed` audit entry per deleted row; the copies, the stamped definitions and
   every other module's bindings stay, and `reactivate/3` does not restore the bindings. `list_installed/1`, `installed?/2`, `installed_manifest_hash/2`,
@@ -110,6 +113,7 @@ defmodule Letflow.Modules.Installs do
   alias Letflow.Modules.EnsureSeeds
   alias Letflow.Modules.InstallContext
   alias Letflow.Modules.TenantModule
+  alias Letflow.Modules.TenantModuleUpgrade
   alias Letflow.Repo
 
   @type opts :: [prefix: String.t(), rationale: String.t()]
@@ -190,6 +194,7 @@ defmodule Letflow.Modules.Installs do
       opts,
       :active,
       :uninstalled,
+      :uninstall,
       &check_uninstallable/2,
       "module.uninstall"
     )
@@ -211,6 +216,7 @@ defmodule Letflow.Modules.Installs do
       opts,
       :uninstalled,
       :active,
+      :reactivate,
       &check_reactivatable/2,
       "module.reactivate"
     )
@@ -218,7 +224,7 @@ defmodule Letflow.Modules.Installs do
 
   # The audit step is not rescued: a database failure raises out of `Repo.transaction/1`, which
   # has rolled back the status change (REQ-578 criterion 9).
-  defp transition(module_id, actor_id, opts, from, to, check_fun, action) do
+  defp transition(module_id, actor_id, opts, from, to, kind, check_fun, action) do
     prefix = Keyword.fetch!(opts, :prefix)
 
     with {:ok, rationale} <- fetch_rationale(opts) do
@@ -230,6 +236,9 @@ defmodule Letflow.Modules.Installs do
       )
       |> maybe_ledger_storage_step(module_id, prefix, to)
       |> maybe_unbind_step(module_id, actor_id, prefix, to)
+      |> Multi.run(:journal, fn repo, %{row: row} ->
+        write_journal_row(repo, module_id, actor_id, rationale, kind, from, to, row, prefix)
+      end)
       |> Multi.run(:audit, fn repo, %{row: row} ->
         Audit.insert_entry(
           repo,
@@ -254,6 +263,29 @@ defmodule Letflow.Modules.Installs do
         {:error, _step, reason, _changes} -> {:error, reason}
       end
     end
+  end
+
+  # Decision 0066 D7: the journal row of the transition, in the same transaction as the status
+  # change and the audit entry (one row per uninstall, one per reactivate). The version does not
+  # change, so `from_version` and `to_version` are the stored one; the transition itself is in
+  # `touches`. The journal write is not rescued either: a failure rolls the whole transition back.
+  defp write_journal_row(repo, module_id, actor_id, rationale, kind, from, to, row, prefix) do
+    now = DateTime.utc_now()
+
+    %TenantModuleUpgrade{}
+    |> TenantModuleUpgrade.changeset(%{
+      module_id: module_id,
+      from_version: row.version,
+      to_version: row.version,
+      kind: kind,
+      state: :done,
+      actor_id: actor_id,
+      rationale: rationale,
+      started_at: now,
+      finished_at: now,
+      touches: %{"status_from" => Atom.to_string(from), "status_to" => Atom.to_string(to)}
+    })
+    |> repo.insert(prefix: prefix)
   end
 
   # REQ-711: reactivation (never uninstall) makes sure the module's ledger partitions exist; they

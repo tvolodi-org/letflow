@@ -28,8 +28,10 @@ defmodule Letflow.ModuleUpgrade.Fleet do
 
   The driver never sends `ack_destructive`: a plan that needs an acknowledgement is refused by
   Apply and recorded as a `failed` outcome with Apply's refusal code; the tenant admin decides. A
-  tenant whose newest finished journal row is a rollback is skipped (`rolled_back`): an admin's
-  rollback is not undone by the fleet.
+  tenant whose newest finished UPGRADE or ROLLBACK journal row is a rollback is skipped
+  (`rolled_back`): an admin's
+  rollback is not undone by the fleet. The uninstall and reactivate rows of the journal (decision
+  0066 D7) are not upgrade outcomes and are not read here.
 
   Tenancy (INV-1): every tenant read and write goes through the `schema_name` of the tenant
   registry row as `prefix:`; the outcome rows hold ids and codes only. No branch can crash the
@@ -45,10 +47,10 @@ defmodule Letflow.ModuleUpgrade.Fleet do
   alias Letflow.Identity.Tenant
   alias Letflow.Identity.TenantTimezone
   alias Letflow.ModuleUpgrade.Apply
+  alias Letflow.ModuleUpgrade.Rollback
   alias Letflow.ModuleUpgrade.Settings
   alias Letflow.Modules.Catalog
   alias Letflow.Modules.TenantModule
-  alias Letflow.Modules.TenantModuleUpgrade
   alias Letflow.Modules.UpgradePlan
   alias Letflow.Platform.ModuleRollout.Outcome
   alias Letflow.Platform.ModuleRollout.Rollout
@@ -518,16 +520,7 @@ defmodule Letflow.ModuleUpgrade.Fleet do
   end
 
   defp rolled_back?(schema, module_id) do
-    latest =
-      from(u in TenantModuleUpgrade,
-        where: u.module_id == ^module_id and u.state == :done and not is_nil(u.finished_at),
-        order_by: [desc: u.finished_at, desc: u.id],
-        limit: 1,
-        select: u.kind
-      )
-      |> Repo.one(prefix: schema)
-
-    latest == :rollback
+    Rollback.rolled_back?(module_id, schema)
   end
 
   defp plan_and_apply(%Rollout{module_id: module_id} = rollout, tenant_id, schema, actor_id) do

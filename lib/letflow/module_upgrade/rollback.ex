@@ -92,6 +92,30 @@ defmodule Letflow.ModuleUpgrade.Rollback do
     end)
   end
 
+  @doc """
+  Whether the newest finished UPGRADE or ROLLBACK journal row of `module_id` is a rollback.
+
+  The admin's rollback is not undone by the fleet (decision 0055 D11) and the upgrade on deploy
+  holds such a module (decision 0080): both read the answer here. The uninstall and the reactivate
+  rows of the journal (decision 0066 D7) are not upgrade outcomes, so they are not read — a module
+  that was uninstalled after its rollback stays rolled back for the fleet.
+  """
+  @spec rolled_back?(String.t(), String.t()) :: boolean()
+  def rolled_back?(module_id, prefix) do
+    latest =
+      from(u in TenantModuleUpgrade,
+        where:
+          u.module_id == ^module_id and u.state == :done and not is_nil(u.finished_at) and
+            u.kind in [:upgrade, :rollback],
+        order_by: [desc: u.finished_at, desc: u.id],
+        limit: 1,
+        select: u.kind
+      )
+      |> Repo.one(prefix: prefix)
+
+    latest == :rollback
+  end
+
   # ── request validation ─────────────────────────────────────────────────────────────────
 
   defp fetch_rationale(params) do

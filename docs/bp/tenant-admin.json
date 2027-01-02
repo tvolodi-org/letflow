@@ -1399,6 +1399,17 @@
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [],
+        "route": "GET /api/v1/tenant/modules/:module_id/journal",
+        "code_refs": [
+          "lib/letflow/routers/tenant_modules.ex::GET /api/v1/tenant/modules/:module_id/journal",
+          "lib/letflow/modules/upgrade_journal.ex"
+        ],
+        "result": "the tenant's own upgrade journal of that module: the plan, the apply, the rollback, the uninstall and the reactivation, each row with its kind, its actor and the rationale"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
         "route": "POST /api/v1/tenant/modules/:module_id/ensure-seeds",
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds"
