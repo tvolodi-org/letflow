@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { createBrowserRouter, type RouteObject } from 'react-router-dom'
+import { createBrowserRouter, type RouteObject, Navigate } from 'react-router-dom'
 import { ProtectedRoute } from '@/auth/ProtectedRoute'
 import { P, RequirePermission, type Permission } from '@/auth/access'
 import OidcCallbackPage from '@/pages/OidcCallbackPage'
@@ -52,7 +52,6 @@ import SolutionPackUpdateReviewPage from '@/pages/solution-packs/SolutionPackUpd
 import SolutionPackOverridesPage from '@/pages/solution-packs/SolutionPackOverridesPage'
 import EventRetentionPage from '@/pages/admin/event-retention/EventRetentionPage'
 import NotificationTemplatesPage from '@/pages/admin/NotificationTemplatesPage'
-import PrintTemplatesPage from '@/pages/admin/PrintTemplatesPage'
 import IntegrationMappingsPage from '@/pages/mappings/IntegrationMappingsPage'
 import CurrenciesPage from '@/pages/admin/currencies/CurrenciesPage'
 import ScheduledJobsPage from '@/pages/scheduledJobs/ScheduledJobsPage'
@@ -173,7 +172,8 @@ export const appRoutes: RouteObject[] = [
       { path: 'me/settings', element: <MySettingsPage /> },
       { path: 'me/problem-reports', element: <MyProblemReportsPage /> },
       { path: 'admin/notification-templates', element: <RequirePermission permission={P.NotificationTemplatesManage}><NotificationTemplatesPage /></RequirePermission> },
-      { path: 'admin/print-templates', element: <RequirePermission permission={P.DocumentPrintTemplatesManage}><PrintTemplatesPage /></RequirePermission> },
+      // T-5732: the screen Print templates is gone; its old address opens Official forms (which guards itself).
+      { path: 'admin/print-templates', element: <Navigate to="/admin/official-forms" replace /> },
       { path: 'admin/integration-mappings', element: <RequirePermission permission={P.IntegrationMappingsManage}><IntegrationMappingsPage /></RequirePermission> },
       { path: 'admin/currencies', element: <RequirePermission permission={P.CurrenciesManage}><CurrenciesPage /></RequirePermission> },
       { path: 'admin/official-forms', element: <RequirePermission permission={P.OfficialFormTemplatesManage}><OfficialFormTemplatesPage /></RequirePermission> },

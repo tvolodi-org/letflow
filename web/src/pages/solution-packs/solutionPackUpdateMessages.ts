@@ -1,7 +1,7 @@
 /** Texts of the solution-pack update screens and of the two shared components they render, per UI
  *  language (T-5193, GUI audit F31).
  *
- *  Local on purpose, like `printTemplatesMessages.ts` and `groupsMessages.ts`: the update screens
+ *  Local on purpose, like `groupsMessages.ts`: the update screens
  *  had no catalogue of their own, and the words of the overrides report
  *  (`solutionOverrides.report.*`, `web/src/i18n/solutionOverridesMessages.ts`) stay where they are.
  *  The shared words of the platform (Save, Cancel, Close, Delete) are NOT here: they come from
