@@ -488,6 +488,15 @@ defmodule Letflow.Modules.UpgradePlan do
   change that is A (decision 0055: "widened enum") is values ADDED to a field that has no column
   of its own (not queried, in no index, constraint or foreign key), with nothing else of the field
   changed (T-3095): a promoted enum carries a database check, which no step here would widen.
+
+  Two additive changes of an existing field are class A: `required: true` dropped
+  (`required_relaxed/2`) and `queried: false` turned into `queried: true`
+  (`queried_promoted/2`, L-15 S4). The second one is safe because no stored value changes and
+  nothing has to be created: the field is not new, every stored record already holds its value,
+  and `queried` decides that the field is allowlisted for a query. It has to be class A: a class
+  B row without a covering step refuses the whole upgrade
+  (`Letflow.ModuleUpgrade.Apply.gate/3`), and a module whose definition changed would then strand
+  every tenant that installed it earlier.
   """
   @spec classify_entity(map(), map()) :: :unchanged | {String.t(), String.t()}
   def classify_entity(tenant_json, pack_json) do
@@ -535,6 +544,9 @@ defmodule Letflow.Modules.UpgradePlan do
           required_relaxed?(old_field, new_field) ->
             {"A", "required_relaxed"}
 
+          queried_promoted?(old_field, new_field) ->
+            {"A", "queried_promoted"}
+
           enum_widened?(old_field, new_field) and unpromoted?(name, old_json, new_json) ->
             {"A", "enum_widened"}
 
@@ -555,6 +567,27 @@ defmodule Letflow.Modules.UpgradePlan do
   defp required_relaxed?(old_field, new_field) do
     Map.get(old_field, "required") == true and Map.get(new_field, "required") != true and
       Map.delete(old_field, "required") == Map.delete(new_field, "required")
+  end
+
+  # `queried: false` -> `queried: true` and nothing else of the field changed (L-15 S4: the money
+  # fields of the asset card and the quantity, price and value of the stock receipt line, so a
+  # saved report may total them). Additive, like `required_relaxed?/2` above: the field is not new,
+  # every stored record already holds the value, and `queried` decides two things only -- whether
+  # the field is allowlisted for a query (`Letflow.Entities.Query.Allowlist`) and whether a table
+  # CREATED with the flag set carries a column for the field
+  # (`Letflow.Entities.Definition.DDL.promotion_trigger/2`).
+  # No record changes meaning and nothing has to be created, so no data step is needed and the
+  # change is class A: a class B row without a covering step would refuse the whole upgrade
+  # (`Letflow.ModuleUpgrade.Apply.gate/3`), which would strand every tenant that installed the
+  # module earlier -- the opposite of what the definition change is for.
+  # A tenant that installed the module earlier keeps the table it has: the upgrade creates no
+  # column for the field (the additive ensure never alters a table that exists,
+  # `Letflow.Modules.EntityActivation.ensure_promoted/2`) and registers no promotion for it (only
+  # a constrained field is promoted when its definition is activated), so the allowlist resolves
+  # the field as a JSON field and the report reads it from the record's own `field_values`.
+  defp queried_promoted?(old_field, new_field) do
+    Map.get(old_field, "queried") != true and Map.get(new_field, "queried") == true and
+      Map.delete(old_field, "queried") == Map.delete(new_field, "queried")
   end
 
   defp enum_widened?(

@@ -731,7 +731,7 @@
             "type": "unique"
           }
         ],
-        "description": "GH #3894 / REQ-748, docs/assets/asset-register.md section 3, owner decision D-097, decisions 0050 D6, 0051 M4, 0076 R7. The asset card of module assets (Russian: Карточка актива; Kazakh: Актив карточкасы). One row per asset; the card holds no location, no responsible person, no actual user and no quantity: those live only in the register. inventory_number is unique per tenant (uq_assets_card_inventory_number). org_unit_id is the record_id of an org_unit of module org; it is another pack, so it has no foreign key and the write logic checks it. It is optional (T-1488): empty until a document or the import sets it, never typed by a route; an empty value is visible to tenant-wide principals only. It is the scope column of the card (scope declaration {:column, org_unit_id}, immutable). kind is fixed, low_value or intangible. currency is optional text; the tenant currency is the module setting currency (KZT by default). The decimals are exact strings (decimal_strict) and information only. depreciation_method and depreciation_rate are typed or imported information (T-1530). valid_until is allowed only for kind intangible (write rule, a later step). active false retires the card; there is no delete. external_ref_system and external_ref_id are the nullable import key, unique as a pair.",
+        "description": "GH #3894 / REQ-748, docs/assets/asset-register.md section 3, owner decision D-097, decisions 0050 D6, 0051 M4, 0076 R7. The asset card of module assets (Russian: Карточка актива; Kazakh: Актив карточкасы). One row per asset; the card holds no location, no responsible person, no actual user and no quantity: those live only in the register. inventory_number is unique per tenant (uq_assets_card_inventory_number). org_unit_id is the record_id of an org_unit of module org; it is another pack, so it has no foreign key and the write logic checks it. It is optional (T-1488): empty until a document or the import sets it, never typed by a route; an empty value is visible to tenant-wide principals only. It is the scope column of the card (scope declaration {:column, org_unit_id}, immutable). kind is fixed, low_value or intangible. currency is optional text; the tenant currency is the module setting currency (KZT by default). The decimals are exact strings (decimal_strict) and information only: they are never posted to the ledger. acquisition_cost, accumulated_depreciation and book_value are queried: true since the asset list report (docs/assets/government-lists.md section 3) totals them -- a queried field is the only one the aggregate route may sum, group by or filter on (lib/letflow/entities/query/allowlist.ex), and the three money fields are decimals, the type sum and avg take. depreciation_method and depreciation_rate are typed or imported information (T-1530). valid_until is allowed only for kind intangible (write rule, a later step). active false retires the card; there is no delete. external_ref_system and external_ref_id are the nullable import key, unique as a pair.",
         "display_name": "Asset card",
         "fields": [
           {
@@ -819,6 +819,7 @@
             "decimal_scale": 9,
             "decimal_strict": true,
             "name": "acquisition_cost",
+            "queried": true,
             "type": "decimal"
           },
           {
@@ -826,6 +827,7 @@
             "decimal_scale": 9,
             "decimal_strict": true,
             "name": "accumulated_depreciation",
+            "queried": true,
             "type": "decimal"
           },
           {
@@ -833,6 +835,7 @@
             "decimal_scale": 9,
             "decimal_strict": true,
             "name": "book_value",
+            "queried": true,
             "type": "decimal"
           },
           {
@@ -876,7 +879,7 @@
       },
       "display_name": "Asset card",
       "entity_definition_id": "1cdfbd2c-8b56-31a6-5aab-9eec562480bd",
-      "logical_shape_version": "332754555d3692a15828e41839e4beae974fd306d23a358130709e33e661d039",
+      "logical_shape_version": "8bdbd0a21d2f64f5c6d21121eb3b794d9d0be8a4226a47420bed77f73cec8fd3",
       "name": "assets_card"
     },
     {
@@ -2390,5 +2393,5 @@
   "pack_id": "letflow-assets",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.6.0"
+  "version": "0.7.0"
 }

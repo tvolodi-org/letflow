@@ -38,17 +38,22 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   alias Letflow.Modules.Catalog
   alias Letflow.Modules.MesCore
   alias Letflow.Modules.TenantModule
+  alias Letflow.TenantProvisioning.ColumnPromotion
 
   @old_hash String.duplicate("9", 64)
   @dir Path.expand("../../fixtures/previous_packs", __DIR__)
 
+  # The money fields of the asset card carry `queried: true` since module `assets` 0.39.0
+  # (L-15 S4); a tenant that installed the module earlier has no column for them.
+  @money_attributes ~w(acquisition_cost accumulated_depreciation book_value)
+
   # The upgrade pairs with a test behind them: {module, old version, fixture, current version}.
   @pairs [
-    {"assets", "0.28.0", "assets_0_28_0.json", "0.38.0"},
+    {"assets", "0.28.0", "assets_0_28_0.json", "0.39.0"},
     {"catalog_items", "0.2.0", "catalog_items_0_2_0.json", "0.9.0"},
     {"locations", "0.4.0", "locations_0_4_0.json", "0.5.0"},
-    {"stock", "0.10.0", "stock_0_10_0.json", "0.35.0"},
-    {"stock", "0.14.0", "stock_0_14_0.json", "0.35.0"},
+    {"stock", "0.10.0", "stock_0_10_0.json", "0.36.0"},
+    {"stock", "0.14.0", "stock_0_14_0.json", "0.36.0"},
     {"codes", "0.3.0", "codes_0_3_0.json", "0.7.0"},
     {"org", "0.2.0", "org_0_2_0.json", "0.7.0"},
     {"org", "0.3.0", "org_0_3_0.json", "0.7.0"},
@@ -68,12 +73,12 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   # The current version each module's upgrade test was last run for (G1). A first release has no
   # previous pack and is pinned as such.
   @tested %{
-    "assets" => "0.38.0",
+    "assets" => "0.39.0",
     "catalog_items" => "0.9.0",
     "codes" => "0.7.0",
     "locations" => "0.5.0",
     "org" => "0.7.0",
-    "stock" => "0.35.0",
+    "stock" => "0.36.0",
     "exam" => "0.1.0",
     "mes_core" => "0.21.0",
     "procurement" => "0.1.0",
@@ -102,7 +107,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
         prefix: fx.schema_name
       )
 
-    %{schema: fx.schema_name, tok: tok, slug: slug}
+    %{schema: fx.schema_name, tok: tok, slug: slug, tenant_id: fx.tenant_id}
   end
 
   defp downgrade!(schema, module_id, version, fixture) do
@@ -195,6 +200,46 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     |> put_req_header("authorization", "Bearer " <> ctx.tok)
     |> put_req_header("x-tenant-slug", ctx.slug)
     |> Letflow.Router.call(Letflow.Router.init([]))
+  end
+
+  # L-15 S4: a tenant that installed assets 0.28.0 has no money column in its `assets_card`
+  # table. The upgrade creates none for a newly queried field (the additive ensure never alters
+  # a table that exists) and registers no promotion for it, so the allowlist resolves the field
+  # as a JSON field and a report reads it from the record's own `field_values`. The fixture
+  # installed the CURRENT module, whose table carries the three money columns; dropping them
+  # (and their promotions) holds the shape of an installed-earlier tenant.
+  defp drop_money_columns!(ctx) do
+    for attribute <- @money_attributes do
+      Repo.query!(
+        ~s|ALTER TABLE "#{ctx.schema}".entity_assets_card DROP COLUMN IF EXISTS "#{attribute}"|,
+        []
+      )
+    end
+
+    Repo.delete_all(
+      from(cp in ColumnPromotion,
+        where:
+          cp.tenant_id == ^ctx.tenant_id and cp.entity_type == "assets_card" and
+            cp.attribute in ^@money_attributes
+      )
+    )
+  end
+
+  # The aggregate route answers the sum of a strict decimal as its canonical text; the shape of
+  # `Decimal.parse/1` differs with the version of the decimal library, so every shape is accepted.
+  defp decimal_eq?(value, expected) do
+    Decimal.equal?(to_decimal!(value), Decimal.new(expected))
+  end
+
+  defp to_decimal!(%Decimal{} = value), do: value
+
+  defp to_decimal!(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {decimal, ""} -> decimal
+      {:ok, decimal} -> decimal
+      {:ok, decimal, ""} -> decimal
+      other -> raise "not a decimal: #{inspect(other)}"
+    end
   end
 
   defp upgrade!(ctx, module_id) do
@@ -389,6 +434,10 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert ["assets_card", "assets_writeoff"] =
              downgrade!(ctx.schema, "assets", "0.28.0", "assets_0_28_0.json")
 
+    # Hold the physical shape of a tenant that installed the module earlier (L-15 S4): its
+    # `assets_card` table has no money column, so the field is read through the JSONB path.
+    drop_money_columns!(ctx)
+
     actor = Ecto.UUID.generate()
     opts = fn -> %{actor_id: actor, idempotency_key: Ecto.UUID.generate()} end
     cards = Letflow.Modules.Assets.Cards
@@ -396,18 +445,38 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert {:ok, old} =
              cards.create_card(
                ctx.schema,
-               %{"inventory_number" => "DA2-UP", "name" => "Existing asset", "kind" => "fixed"},
+               %{
+                 "inventory_number" => "DA2-UP",
+                 "name" => "Existing asset",
+                 "kind" => "fixed",
+                 "acquisition_cost" => "123.45"
+               },
                opts.()
              )
 
     report = upgrade!(ctx, "assets")
     assert report["from_version"] == "0.28.0"
-    assert report["to_version"] == "0.38.0"
+    assert report["to_version"] == "0.39.0"
 
     assert {:ok, unchanged} =
              Letflow.Modules.ReadApi.lookup(ctx.schema, old["record_id"], ["assets_card"])
 
     assert unchanged == old
+
+    # The money field of a card written BEFORE the upgrade is totalled by a report after it: the
+    # upgrade changed nothing of the stored value, so the sum of the field is the card's own.
+    conn =
+      post_json(ctx, "/api/v1/entities/query/aggregate", %{
+        "entity_type" => "assets_card",
+        "aggregates" => [%{"fn" => "sum", "field" => "acquisition_cost"}]
+      })
+
+    assert conn.status == 200, conn.resp_body
+
+    assert [%{"values" => %{"sum_acquisition_cost" => total}}] =
+             Jason.decode!(conn.resp_body)["results"]
+
+    assert decimal_eq?(total, "123.45")
 
     assert {:ok, updated} =
              cards.update_card(

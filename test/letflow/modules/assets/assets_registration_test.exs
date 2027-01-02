@@ -18,7 +18,7 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
     m = Assets.manifest()
 
     assert m.id == "assets"
-    assert m.version == "0.38.0"
+    assert m.version == "0.39.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org", "stock"]
     assert m.pack == "modules/assets/pack.json"
 
@@ -192,9 +192,9 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
       %{"name" => "commissioning_date", "type" => "date"},
       %{"name" => "acquisition_date", "type" => "date"},
       %{"name" => "currency", "type" => "string"},
-      Map.put(dec, "name", "acquisition_cost"),
-      Map.put(dec, "name", "accumulated_depreciation"),
-      Map.put(dec, "name", "book_value"),
+      Map.put(Map.put(dec, "queried", true), "name", "acquisition_cost"),
+      Map.put(Map.put(dec, "queried", true), "name", "accumulated_depreciation"),
+      Map.put(Map.put(dec, "queried", true), "name", "book_value"),
       %{"name" => "depreciation_as_of", "type" => "date"},
       %{"name" => "depreciation_method", "type" => "string"},
       Map.put(dec, "name", "depreciation_rate"),

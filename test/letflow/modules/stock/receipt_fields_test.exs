@@ -45,7 +45,7 @@ defmodule Letflow.Modules.Stock.ReceiptFieldsTest do
 
   test "RF-1 version and the field sets of both types" do
     m = Stock.manifest()
-    assert m.version == "0.35.0"
+    assert m.version == "0.36.0"
     assert Catalog.validate(m) == :ok
 
     header = names("stock_receipt")
@@ -63,6 +63,16 @@ defmodule Letflow.Modules.Stock.ReceiptFieldsTest do
       assert d["type"] == "decimal" and d["decimal_strict"] == true
       assert d["decimal_scale"] == 9 and d["decimal_precision"] == 24
       refute d["required"]
+    end
+
+    # L-15 S4 (0.36.0): the quantity, the price and the value of a receipt line are the business
+    # quantities and amounts a company totals, so they carry `queried: true` -- a queried field is
+    # the only one the aggregate route may sum, group by or filter on
+    # (`Letflow.Entities.Query.Allowlist`), and all three are decimals, the type `sum` and `avg`
+    # take (`Letflow.Entities.Query.Compiler.check_aggregate_field_type/2`).
+    for f <- ~w(quantity unit_price line_value) do
+      d = Enum.find(lines, &(&1["name"] == f))
+      assert d["queried"] == true
     end
   end
 
