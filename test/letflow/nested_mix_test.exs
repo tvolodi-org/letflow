@@ -45,10 +45,6 @@ defmodule Letflow.NestedMixTest do
 
   # Files whose bare `System.cmd("mix", ...)` children never open a Repo pool.
   @no_pool_children %{
-    "test/letflow/admission_runtime_config_test.exs" =>
-      "`mix compile` / `mix run --no-start`: no app start",
-    "test/letflow/client_ip_runtime_config_test.exs" =>
-      "`mix compile` / `mix run --no-start`: no app start",
     "test/letflow/login_discovery/enablement_gate_runtime_test.exs" =>
       "`mix compile` / `mix run --no-start`: no app start",
     "test/letflow/login_discovery_runtime_config_test.exs" =>
