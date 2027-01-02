@@ -145,6 +145,7 @@ defmodule Letflow.Engine.SubProcess do
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.EventStore.Registry.JsonSchema
   alias Letflow.EventStore.Registry.ValidationFailure
+  alias Letflow.Modules.StartGate
   alias Letflow.Repo
   alias Letflow.ServiceCatalog.PinLookup
   alias Letflow.TenantProvisioning
@@ -435,6 +436,11 @@ defmodule Letflow.Engine.SubProcess do
     prefix = Keyword.get(opts, :prefix)
 
     with {:ok, definition} <- resolve_child_definition(node, prefix),
+         # REQ-627 (decision 0066 D4): a child of a definition whose `owner_module` is
+         # uninstalled is unknown to a child start, exactly as it is unknown to a direct
+         # start (`Letflow.Engine.gate_uninstalled_owner/2`). The refusal runs BEFORE the
+         # graph is built and before the child's snapshot, so nothing is written.
+         :ok <- refuse_uninstalled_owner_child(definition, prefix),
          {:ok, graph} <- Letflow.Engine.build_graph(definition.graph),
          :ok <- refuse_module_only_child(graph, definition, parent_instance_id, prefix),
          # D-204 P7: the fence of a module child (design record 9.3) runs BEFORE the
@@ -503,6 +509,28 @@ defmodule Letflow.Engine.SubProcess do
       end
     end
   end
+
+  # REQ-627 (decision 0066 D4, slice L02-A): the CHILD path of the module-uninstall gate.
+  #
+  # A definition stamped with a module that the tenant uninstalled is unknown to a start, whether
+  # the start is direct (`Letflow.Engine.gate_uninstalled_owner/2`) or a SUB_PROCESS child
+  # (here). The child is resolved by NAME and late-bound, so the version that would be pinned is
+  # the one this check reads: a version the tenant made later carries no stamp and starts
+  # normally (0066 D4, "Which definitions are the module's (rule)").
+  #
+  # The answer is the one for an unknown definition (`{:definition_not_found, _}`), the same
+  # answer an unknown child name gets, so a caller cannot tell an uninstalled module from a
+  # definition that never existed (INV-5). The cause goes to the server log, never to the answer.
+  defp refuse_uninstalled_owner_child(%{owner_module: module_id}, prefix)
+       when is_binary(module_id) do
+    if StartGate.uninstalled?(module_id, prefix) do
+      {:error, {:definition_not_found, :owner_module_uninstalled}}
+    else
+      :ok
+    end
+  end
+
+  defp refuse_uninstalled_owner_child(_definition, _prefix), do: :ok
 
   # T-2444: a definition with `module_writes` reads its write targets from the start variables, so it
   # is started by its module only: as a child it needs a parent definition stamped with the SAME
@@ -1006,8 +1034,18 @@ defmodule Letflow.Engine.SubProcess do
     parent_token_key = {:sub_process_parent_token, child_instance_id}
     parent_scope_key = {:sub_process_parent_scope, child_instance_id}
     parent_starter_key = {:sub_process_parent_starter, child_instance_id}
+    owner_module_key = {:sub_process_child_owner_module, child_instance_id}
 
     multi
+    # REQ-627 (decision 0066 D4): the authoritative half of the module-uninstall gate on the
+    # CHILD path. The child's own owner module is share-locked to commit, so a concurrent
+    # uninstall (which holds the row FOR UPDATE) either waits for this child start or is seen
+    # here. The parent's own stamp says nothing about the child's, so the row is the child's.
+    # The step comes before the child's projection insert (decision 0061: tenant_modules before
+    # the P_x writes) and before the audit chain, which the start takes last.
+    |> Multi.run(owner_module_key, fn repo, _changes ->
+      lock_child_owner_module(repo, definition, prefix)
+    end)
     # REQ-531: a child inherits the parent's stored scope node, never a caller value.
     |> Multi.run(parent_scope_key, fn repo, _changes ->
       read_parent_scope_node(repo, parent_instance_id, prefix)
@@ -1090,6 +1128,16 @@ defmodule Letflow.Engine.SubProcess do
       prefix
     )
   end
+
+  # REQ-627 (decision 0066 D4): the child's own owner module, share-locked to commit. The same
+  # read the direct start takes (`Letflow.Engine.lock_owner_module/3` over
+  # `Letflow.Modules.StartGate.lock_live_for_share/3`); a child with no stamp takes no lock.
+  defp lock_child_owner_module(repo, %{owner_module: module_id}, prefix)
+       when is_binary(module_id) do
+    StartGate.lock_live_for_share(repo, module_id, prefix)
+  end
+
+  defp lock_child_owner_module(_repo, _definition, _prefix), do: {:ok, :live}
 
   defp maybe_chain_synchronous_completion(
          %Multi{} = multi,

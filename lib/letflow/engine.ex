@@ -695,8 +695,12 @@ defmodule Letflow.Engine do
   audit chain last; the uninstall takes `tenant_modules FOR UPDATE`, plain count reads, then the audit chain.
   Both take `tenant_modules` before the audit chain and the uninstall holds no `P_x`, scope-node or task
   lock, so no wait-for cycle exists and 0061 needs no amendment. Scheduled jobs of the module's definitions
-  stop and may be auto-disabled; re-enable them by hand after reactivation. Sub-process children are NOT
-  blocked yet (known hole): `modules_uninstall_enabled` may be turned on only after that is settled.
+  stop and may be auto-disabled; re-enable them by hand after reactivation. A SUB_PROCESS child is blocked
+  alike: a child of a definition whose `owner_module` is uninstalled is refused the way a direct start is
+  refused -- the same gate (`Letflow.Modules.StartGate`), the same answer for an unknown definition
+  (`Letflow.Engine.SubProcess`), checked before the child's snapshot and share-locked in the child's own
+  transaction. `modules_uninstall_enabled` may be turned on only after that is settled; it is settled, and
+  the flag stays off in every configuration until an operator turns it on.
   """
   @spec create(attrs :: create_attrs(), opts :: opts()) ::
           {:ok, create_result()} | create_error()
