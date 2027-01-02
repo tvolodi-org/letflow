@@ -312,7 +312,8 @@ detach.
   committed") is therefore not satisfied, and cannot be satisfied while a binding on a managed
   type is refused. The requirement's sync note already carries this caveat; it needs to be
   recorded as an unmet criterion, not as delivered.
-- **F-606-2 (minor): the loop-suppression counter has no production subscriber.** The
+- **F-606-2 (minor, closed by T-5686): the loop-suppression counter had no production
+  subscriber.** The
   suppression emits `[:letflow, :record_triggers, :loop_suppressed]` with `%{count: 1}`
   (`lib/letflow/record_triggers/outbox.ex::suppress!`) and the module's own doc calls it a
   counter, but in the reviewed tree (`9c0b77f61`) `lib/letflow/metrics/registry.ex` attached no
