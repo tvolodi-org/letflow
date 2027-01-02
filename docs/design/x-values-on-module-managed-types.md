@@ -10,7 +10,8 @@ Answers findings F-550-1 and F-550-2 of `docs/status/after-merge-review-t5649.md
 `docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md` (called
 "0067" below). That file number is shared by two records; this one means the tenant `x_` layer.
 
-Read on `origin/main` at `37bfd9ae7`.
+Read on `origin/main` at `37bfd9ae7`. Re-read for the slice I6 build on `origin/main` at
+`336841128`; the code claims of sections 1, 4 and 6 were checked against that revision.
 
 ## 1. The problem
 

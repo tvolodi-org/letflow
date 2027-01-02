@@ -92,6 +92,15 @@ defmodule Letflow.Modules.CatalogExtensibleTest do
       assert Catalog.validate_extension_keys(definitions) == :ok
     end
 
+    test "a malformed definition is skipped, never raised on" do
+      assert Catalog.extension_keys([%{"name" => "t", "definition_json" => "not a map"}]) == []
+
+      assert Catalog.extension_keys([%{"name" => "t", "definition_json" => %{"fields" => "x"}}]) ==
+               []
+
+      assert Catalog.extension_keys(["not a map"]) == []
+    end
+
     test "a module whose pack uses an x_ key is refused" do
       assert Catalog.validate(manifest(%{pack: "module_fixtures/x_key_pack.json"})) ==
                {:error, {:module_uses_extension_key, "x_key_type", "x_tenant_field"}}

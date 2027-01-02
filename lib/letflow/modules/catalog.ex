@@ -317,22 +317,36 @@ defmodule Letflow.Modules.Catalog do
   """
   @spec extension_keys(entity_definitions :: [map()]) :: [{String.t(), String.t()}]
   def extension_keys(entity_definitions) when is_list(entity_definitions) do
-    Enum.flat_map(entity_definitions, fn definition ->
-      entity_type = Map.get(definition, "name")
-      definition_json = Map.get(definition, "definition_json", %{})
+    Enum.flat_map(entity_definitions, fn
+      definition when is_map(definition) ->
+        entity_type = Map.get(definition, "name")
+        definition_json = Map.get(definition, "definition_json", %{})
 
-      keys =
-        Map.get(definition_json, "fields", []) ++ Map.get(definition_json, "constraints", [])
+        keys = list_of(definition_json, "fields") ++ list_of(definition_json, "constraints")
 
-      for key <- keys,
-          name = Map.get(key, "name"),
-          is_binary(name),
-          String.starts_with?(name, "x_"),
-          do: {entity_type, name}
+        for key <- keys,
+            is_map(key),
+            name = Map.get(key, "name"),
+            is_binary(name),
+            String.starts_with?(name, "x_"),
+            do: {entity_type, name}
+
+      _other ->
+        []
     end)
   end
 
   def extension_keys(_entity_definitions), do: []
+
+  # A pack is a checked-in file, but `validate/2` never raises on a malformed one (INV-8).
+  defp list_of(map, key) when is_map(map) do
+    case Map.get(map, key) do
+      list when is_list(list) -> list
+      _other -> []
+    end
+  end
+
+  defp list_of(_map, _key), do: []
 
   @doc """
   Rule 23 of `validate/2` (REQ-550, decision 0067 R0, slice I6): a module may not use an `x_`
