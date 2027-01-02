@@ -77,7 +77,18 @@ const actionScreen = (name: string, at: string, opts: { process?: string; click?
 })
 const pressStart = '[data-testid="start-entry-button"]'
 
+/** T-5732: Official forms, the target of the old Print templates address, inside the real shell (the group of the menu that
+ *  held the removed entry is open). `-menu` keeps the phone drawer open; `-denied` is a role without the permission. */
+const formsScreen = (name: string, role: NavRole, drawer: 'open' | 'tapped'): HarnessScreen => ({
+  name,
+  routes,
+  render: ({ state }) => <Suspense fallback={null}><Shell screen={name} role={role} state={state} at="/admin/official-forms" drawer={drawer} /></Suspense>,
+})
+
 export const navRoleScreens: HarnessScreen[] = [
+  formsScreen('nav-forms', 'admin', 'tapped'),
+  formsScreen('nav-forms-menu', 'admin', 'open'),
+  formsScreen('nav-forms-denied', 'worker', 'tapped'),
   actionScreen('start-action-starting', '/start/leave_request', { click: pressStart, start: { pending: true, reply: () => ({ status: 201, body: {} }) } }),
   actionScreen('start-action-failed', '/start/leave_request', { click: pressStart, start: { reply: () => ({ status: 404, body: { title: 'not found' } }) } }),
   actionScreen('start-action-instance', '/instances/inst-1'),

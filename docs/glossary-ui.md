@@ -7,7 +7,7 @@ translation of its own. That is the rule of the platform design system (rule 17 
 
 The terms below are the ones several screens share: the pager, the common buttons, the answer to a
 boolean cell, the status words of the process definitions, the instances and the tasks, and the words
-of the Groups, Webhooks, Print templates, user detail, module lifecycle and conflict resolver screens.
+of the Groups, Webhooks, user detail, module lifecycle and conflict resolver screens.
 The contested terms of the UI audit (place, item, instance, import, export, company) are decided one at a
 time by the owner and a native Kazakh speaker. T-5435 (the GUI audit of 29 Dec 2026) decided the words of the
 company, of the running processes and of the storage place; they are in the table below. The words of the item,
