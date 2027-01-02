@@ -13,6 +13,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { instancesApi } from '@/api/instances'
 import type { ApiError, EffectivePin, RebindPinsResult } from '@/types/api'
+import { useInstancePanelsText } from './instancePanelsMessages'
+import { useGlossary } from '@/i18n/glossary'
 
 export interface RebindPinDialogProps {
   open: boolean
@@ -25,6 +27,8 @@ export interface RebindPinDialogProps {
 const REASON_MAX_LENGTH = 1024
 
 export function RebindPinDialog({ open, instanceId, pin, onClose, onSuccess }: RebindPinDialogProps) {
+  const t = useInstancePanelsText()
+  const g = useGlossary()
   const [targetVersion, setTargetVersion] = useState('')
   const [reason, setReason] = useState('')
   const dialogRef = useRef<HTMLDivElement | null>(null)
@@ -99,7 +103,7 @@ export function RebindPinDialog({ open, instanceId, pin, onClose, onSuccess }: R
   }
 
   const errorMessage = mutation.isError
-    ? ((mutation.error as unknown as ApiError | undefined)?.message ?? 'Failed to rebind pin.')
+    ? ((mutation.error as unknown as ApiError | undefined)?.message ?? t('instances.rebind.failed'))
     : null
 
   return (
@@ -132,15 +136,15 @@ export function RebindPinDialog({ open, instanceId, pin, onClose, onSuccess }: R
         }}
       >
         <h3 id="rebind-pin-title" style={{ marginTop: 0, marginBottom: '.5rem' }}>
-          Rebind {pin.ref}
+          {t('instances.rebind.title', { ref: pin.ref })}
         </h3>
 
         <div style={{ color: 'var(--text-secondary)', fontSize: '.85rem', marginBottom: '.75rem' }}>
-          Current version: <code>{pin.version}</code>
+          {t('instances.rebind.currentVersion', { version: pin.version })}
         </div>
 
         <label htmlFor="rebind-target-version" style={{ display: 'block', fontSize: '.85rem', color: 'var(--color-neutral-700)', marginBottom: '.25rem' }}>
-          Target version
+          {t('instances.rebind.targetVersion')}
         </label>
         <input
           id="rebind-target-version"
@@ -159,7 +163,7 @@ export function RebindPinDialog({ open, instanceId, pin, onClose, onSuccess }: R
         />
 
         <label htmlFor="rebind-reason" style={{ display: 'block', fontSize: '.85rem', color: 'var(--color-neutral-700)', marginBottom: '.25rem' }}>
-          Reason (required)
+          {t('instances.rebind.reason')}
         </label>
         <textarea
           id="rebind-reason"
@@ -210,7 +214,7 @@ export function RebindPinDialog({ open, instanceId, pin, onClose, onSuccess }: R
               cursor: mutation.isPending ? 'not-allowed' : 'pointer',
             }}
           >
-            Close
+            {g['action.close']}
           </button>
           <button
             data-testid="rebind-confirm"
@@ -225,7 +229,7 @@ export function RebindPinDialog({ open, instanceId, pin, onClose, onSuccess }: R
               cursor: mutation.isPending || !canSubmit ? 'not-allowed' : 'pointer',
             }}
           >
-            {mutation.isPending ? 'Rebinding…' : 'Confirm rebind'}
+            {mutation.isPending ? t('instances.rebind.rebinding') : t('instances.rebind.confirm')}
           </button>
         </div>
       </div>

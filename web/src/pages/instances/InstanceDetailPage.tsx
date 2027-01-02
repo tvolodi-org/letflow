@@ -239,7 +239,12 @@ function InstanceDetail({ id }: { id: string | undefined }) {
   })
 
   return (
-    <div style={{ padding: '1.5rem', maxWidth: '900px' }}>
+    // T-5459, point 6: this div is the item of the grid of the content column (`.lf-content`).
+    // Without `min-width: 0` it takes the width of its widest child — the table of the event history
+    // of 640 px — and the page itself scrolls sideways on a phone (the measure of 1 Jan 2027: the
+    // document of the page was 704 px in a window of 390 px). With it the page keeps the width of
+    // the column and the table of the history scrolls inside its own frame.
+    <div style={{ padding: '1.5rem', maxWidth: '900px', minWidth: 0 }}>
       <QueryStateBoundary
         state={rendererState}
         onRetry={() => { void refetch() }}

@@ -32,7 +32,9 @@ const HAND_MADE: Record<string, { count: number; reason?: string }> = {
   'components/forms/widgets/slider.tsx': { count: 1, reason: 'special editor on purpose: a range slider has no box of a field' },
   'components/instances/AttachmentPanel.tsx': { count: 2 },
   'components/instances/CancelInstanceDialog.tsx': { count: 1 },
-  'components/instances/EventHistoryPanel.tsx': { count: 1 },
+  // T-5459: the filter of the event history uses the shared `Select`, so the panel has no hand-made
+  // field of its own any more.
+  'components/instances/EventHistoryPanel.tsx': { count: 0 },
   'components/instances/InstanceReplay.tsx': { count: 1 },
   'components/instances/RebindPinDialog.tsx': { count: 2 },
   'components/layout/NavSearch.tsx': { count: 1 },
