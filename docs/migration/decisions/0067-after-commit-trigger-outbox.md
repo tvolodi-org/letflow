@@ -428,8 +428,8 @@ Not in the list: bulk import volume handling, outbox pruning of `done` rows, a t
   - D5 "The triggering user id is recorded for attribution, not used for access": a trigger has no user at run
     time; the actor of the original write is recorded for attribution (D5).
 - **0054 / REQ-499** (no amendment): the process-step write path (`HandlerWrites`, `StepWrites` over
-  `Records.command_multi/3`, `sys:step:` keys; the kinds are the ones of D3: `StepWrites` writes `kind: :create`
-  only, `HandlerWrites` writes `kind: :create` and `kind: :update`) raises triggers through the shared Multi (D1) and its
+  `Records.command_multi/3`, `sys:step:` keys, the kinds of D3: `StepWrites` writes `kind: :create` only and
+  `HandlerWrites` writes `kind: :create` or `kind: :update`) raises triggers through the shared Multi (D1) and its
   semantics are unchanged; trigger RESULTS do not use `command_multi/3` (D3). D3's lock order is unchanged. Unlike
   0065 D1, no step-path refusal of the write is needed; the only step-path addition is the `trigger_backlog_full`
   refusal code (D6).
