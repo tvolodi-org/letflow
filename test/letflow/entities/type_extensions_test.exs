@@ -11,6 +11,7 @@ defmodule Letflow.Entities.TypeExtensionsTest do
   alias Letflow.Audit.Entry
   alias Letflow.Entities.EntityDefinition
   alias Letflow.Entities.EntityTypeExtension
+  alias Letflow.Entities.TypeAccess
   alias Letflow.Entities.TypeExtensions
   alias Letflow.EntityWritesFixture, as: Fx
   alias Letflow.Repo
@@ -101,6 +102,19 @@ defmodule Letflow.Entities.TypeExtensionsTest do
       assert {:error, :not_found} = create(ctx, "x_ok", %{"type" => "string"}, "fxm_ledger")
       assert {:error, :not_found} = create(ctx, "x_ok", %{"type" => "string"}, 5)
       assert rows(ctx) == []
+    end
+
+    test "K5b a type its module keeps for itself is not extensible (REQ-550 slice I6)", ctx do
+      # The fixture module closes `fxm_uom` (`:non_extensible_entity_types`); `fxm_site` stays
+      # open. The actor may access BOTH types, so the refusal of the first one is the flag and
+      # not the type access.
+      assert {:ok, :allowed} = TypeAccess.authorized?(ctx.actor.user_id, "fxm_uom", ctx.schema)
+      assert {:ok, :allowed} = TypeAccess.authorized?(ctx.actor.user_id, "fxm_site", ctx.schema)
+
+      assert {:error, :not_found} = create(ctx, "x_closed", %{"type" => "string"}, "fxm_uom")
+
+      assert {:ok, %EntityTypeExtension{name: "x_open"}} =
+               create(ctx, "x_open", %{"type" => "string"}, "fxm_site")
     end
 
     test "K6 a type restricted for the actor is not found; a grant restores it", ctx do

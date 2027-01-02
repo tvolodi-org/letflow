@@ -57,7 +57,11 @@ defmodule Letflow.Modules.FixtureManaged do
       "fxm_item",
       "fxm_uom",
       "fxm_ledger"
-    ]
+    ],
+    # REQ-550 slice I6 (decision 0067 OP-1): the opt-OUT of one type. `fxm_uom` is the type the
+    # extension-layer tests use for the closed case; every other managed type of this fixture
+    # stays extensible.
+    non_extensible_entity_types: ["fxm_uom"]
   )
 
   @doc "Every entity type this fixture's pack defines, managed or not."
