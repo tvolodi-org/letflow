@@ -41149,8 +41149,10 @@ requirements:
       Source: decision 0071 D1 and D9 slice X1; core roadmap "Customization beyond scripts", bullet
       "extension points in module processes".
       The problem. Decision 0071 D1 says an extension point is a named site that a module VERSION declares in
-      its manifest against one of its own process definitions; a tenant never creates one. On main nothing of
-      this exists (`grep -rni extension_point lib` prints nothing, 0071 "What main already has"). Slice X1 is the
+      its manifest against one of its own process definitions; a tenant never creates one. Nothing of this
+      existed on the tree read on 2026-10-25 (`grep -rni extension_point lib` printed nothing then, 0071
+      "What main already has" as it read then; this slice built the concept since, and the record names the
+      revision it reads). Slice X1 is the
       declaration and its checks only: later slices add the attachment table and routes (X2), run-time dispatch
       (X3), upgrade handling (X4), pinning (X5) and the entity-write kind (X6). X1 is the first slice because
       every later one needs a validated declaration to attach to.

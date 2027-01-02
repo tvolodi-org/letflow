@@ -5,7 +5,13 @@ before the review. The trunk moved six commits later (`1f12919fa`, `d3872cc3e`, 
 `37bfd9ae7`, `a8b64cb25`, `bb9f94b15`); of the files this review cites only
 `docs/requirements.yaml` and `docs/status/requirement-sync-batch2.md` changed, and neither is a
 code file an evidence line depends on, so every line citation below still holds against the tree
-the branch now carries. Reviewer: the team's AI agent on task T-5650. The verdicts below answer
+the branch now carries. The two decision records this page cites by line
+(`docs/migration/decisions/0067-after-commit-trigger-outbox.md` and
+`docs/migration/decisions/0071-extension-points-in-module-processes.md`) changed on 2027-01-02 under
+the correction task T-5687 (F-560-1 and F-568-1 to F-568-3 were corrected in them; F-606-1, F-606-3,
+F-754-1 and F-754-2 in `docs/requirements.yaml`), so the line citations into them, and the quotes
+of them, are read at `9c0b77f61`, the revision this page names; the findings below are unchanged.
+Reviewer: the team's AI agent on task T-5650. The verdicts below answer
 the
 REVIEWER and SECURITY-REVIEWER questions after the merge. They are not an owner confirmation and
 they ratify no decision record. No finding is fixed here.
