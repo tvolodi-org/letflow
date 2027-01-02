@@ -19,6 +19,7 @@ defmodule Letflow.Modules.Exam.AssignmentRoutesTest do
   alias Letflow.Identity.User
   alias Letflow.Modules.Exam.Authoring
   alias Letflow.Modules.Exam.Session
+  alias Letflow.UserNotifications
 
   @base "/api/v1/modules/exam/assignments"
 
@@ -466,6 +467,31 @@ defmodule Letflow.Modules.Exam.AssignmentRoutesTest do
     assert {:ok, %{record: replayed}} = await_process(waiter)
     assert replayed.record_id == first.record_id
     assert [_one] = Authoring.list_assignments(c.exam_id, c.schema).items
+  end
+
+  describe "A17 the bell row of the assignment (the slice S1 of the L-06 audit)" do
+    test "the candidate's bell carries the row; another user's bell does not", c do
+      conn =
+        assign(c.admin, %{
+          "exam_id" => c.exam_id,
+          "assignee_type" => "user",
+          "assignee_id" => c.candidate.user_id
+        })
+
+      assert conn.status == 201, conn.resp_body
+
+      assert [%{"kind" => "exam_assigned", "ref_id" => ref}] =
+               UserNotifications.list(c.schema, c.candidate.user_id).items
+
+      assert ref == json(conn)["record_id"]
+      assert UserNotifications.list(c.schema, c.admin.user_id).items == []
+    end
+
+    test "an assignment to all writes no row for anybody", c do
+      assert assign(c.admin, %{"exam_id" => c.exam_id, "assignee_type" => "all"}).status == 201
+      assert UserNotifications.list(c.schema, c.candidate.user_id).items == []
+      assert UserNotifications.list(c.schema, c.admin.user_id).items == []
+    end
   end
 
   describe "A14 department (org_unit)" do

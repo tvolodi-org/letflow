@@ -14,6 +14,7 @@ export interface NotificationCatalog {
   unread: string
   kindTaskAssigned: string
   kindCountAssigned: string
+  kindExamAssigned: string
   kindProblemReceived: string
   kindProblemInWork: string
   kindProblemQuestion: string
@@ -37,6 +38,7 @@ export const notificationMessages: Record<UiLocale, NotificationCatalog> = {
     unread: 'Unread',
     kindTaskAssigned: 'A task was assigned to you',
     kindCountAssigned: 'A stock count was assigned to you',
+    kindExamAssigned: 'An exam was assigned to you',
     kindProblemReceived: 'Your problem report was received',
     kindProblemInWork: 'Your problem report is in work',
     kindProblemQuestion: 'A question about your problem report',
@@ -58,6 +60,7 @@ export const notificationMessages: Record<UiLocale, NotificationCatalog> = {
     unread: 'Не прочитано',
     kindTaskAssigned: 'Вам назначена задача',
     kindCountAssigned: 'Вам назначена инвентаризация',
+    kindExamAssigned: 'Вам назначен экзамен',
     kindProblemReceived: 'Ваше сообщение о проблеме получено',
     kindProblemInWork: 'Ваше сообщение о проблеме взято в работу',
     kindProblemQuestion: 'Вопрос по вашему сообщению о проблеме',
@@ -79,6 +82,7 @@ export const notificationMessages: Record<UiLocale, NotificationCatalog> = {
     unread: 'Оқылмаған',
     kindTaskAssigned: 'Сізге тапсырма тағайындалды',
     kindCountAssigned: 'Сізге түгендеу тағайындалды',
+    kindExamAssigned: 'Сізге емтихан тағайындалды',
     kindProblemReceived: 'Мәселе туралы хабарламаңыз қабылданды',
     kindProblemInWork: 'Мәселе туралы хабарламаңыз жұмысқа алынды',
     kindProblemQuestion: 'Мәселе туралы хабарламаңыз бойынша сұрақ',
@@ -95,12 +99,16 @@ export function notificationLink(kind: string, refId: string | null): string | n
   const id = encodeURIComponent(refId)
   if (kind === 'task_assigned') return `/tasks?task=${id}`
   if (kind === 'count_assigned') return `/admin/stock/counts/${id}`
+  // The candidate's own assignment: the exam list of the candidate, which holds exactly the exams
+  // that are assigned to them (`GET /modules/exam/exam-sessions/available` lists no other exam).
+  if (kind === 'exam_assigned') return '/exam'
   return null
 }
 
 export function notificationText(m: NotificationCatalog, kind: string): string {
   if (kind === 'task_assigned') return m.kindTaskAssigned
   if (kind === 'count_assigned') return m.kindCountAssigned
+  if (kind === 'exam_assigned') return m.kindExamAssigned
   if (kind === 'problem_report_received') return m.kindProblemReceived
   if (kind === 'problem_report_in_work') return m.kindProblemInWork
   if (kind === 'problem_report_question') return m.kindProblemQuestion
