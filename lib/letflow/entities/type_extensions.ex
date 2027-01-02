@@ -8,7 +8,9 @@ defmodule Letflow.Entities.TypeExtensions do
   ## The D4 refusals
 
   1. The type must be extensible by the caller: it has an active definition, it is module-managed
-     (`managed_by` set), not append-only, and the caller is not denied by a type restriction.
+     (`managed_by` set), not append-only, not closed by its module
+     (`:non_extensible_entity_types`, REQ-550 slice I6), and the caller is not denied by a type
+     restriction.
      Every failure is the one `{:error, :not_found}`, so a caller cannot tell an unknown type from
      one it may not extend (INV-5).
   2. The key is `x_` plus a valid identifier (`Letflow.Entities.Definition.DDL.valid_identifier?/1`).
@@ -52,6 +54,7 @@ defmodule Letflow.Entities.TypeExtensions do
   alias Letflow.Entities.EntityDefinition
   alias Letflow.Entities.EntityTypeExtension
   alias Letflow.Entities.TypeAccess
+  alias Letflow.Modules.Catalog
   alias Letflow.Repo
   alias Letflow.TenantProvisioning
 
@@ -220,15 +223,29 @@ defmodule Letflow.Entities.TypeExtensions do
       {:ok, %EntityDefinition{definition_json: %{"append_only" => true}}} ->
         {:error, :not_found}
 
-      {:ok, %EntityDefinition{} = definition} ->
-        case TypeAccess.authorized?(actor_id, entity_type, prefix) do
-          {:ok, :denied} -> {:error, :not_found}
-          {:ok, _allowed} -> {:ok, definition}
-          {:error, _reason} -> {:error, :not_found}
+      {:ok, %EntityDefinition{managed_by: module_id} = definition} when is_binary(module_id) ->
+        # REQ-550, decision 0067 OP-1, slice I6: a type the module keeps for itself is not
+        # extensible. The refusal is the same one as for every other closed type, so a caller
+        # cannot tell a closed type from an unknown one (INV-5).
+        if Catalog.extensible?(module_id, entity_type) do
+          authorize_type(actor_id, entity_type, prefix, definition)
+        else
+          {:error, :not_found}
         end
+
+      {:ok, %EntityDefinition{} = definition} ->
+        authorize_type(actor_id, entity_type, prefix, definition)
 
       {:error, _reason} ->
         {:error, :not_found}
+    end
+  end
+
+  defp authorize_type(actor_id, entity_type, prefix, definition) do
+    case TypeAccess.authorized?(actor_id, entity_type, prefix) do
+      {:ok, :denied} -> {:error, :not_found}
+      {:ok, _allowed} -> {:ok, definition}
+      {:error, _reason} -> {:error, :not_found}
     end
   end
 

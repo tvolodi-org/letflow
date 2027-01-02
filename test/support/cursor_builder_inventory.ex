@@ -322,6 +322,14 @@ defmodule Letflow.TestSupport.CursorBuilderInventory do
       file: "lib/letflow/entities/query/cursor.ex",
       line: 236,
       legacy: nil
+    },
+    %{
+      name: "record_trigger_dead_rows",
+      prefix: "RTO:",
+      layout: [:mint, :uuid, :dt],
+      file: "lib/letflow/record_triggers/dead_rows.ex",
+      line: 210,
+      legacy: nil
     }
   ]
 

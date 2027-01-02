@@ -13,6 +13,8 @@
  * REQ-634 part B — run panel: R1 one aggregate + one query call, tables  R2 no columns: no query
  *   R3 403/404/422 (and 400) on either call: alert, no tables  R4 no EntitiesAggregate  R5 double click
  *   R6 run strings in every locale  R7 create then Run
+ *
+ * L-15 S8 — the redaction marker of the server is an empty cell: R8 the listing  R9 the summary
  */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -23,6 +25,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { accessState } from '@/auth/access/fixtures'
 import { P } from '@/auth/access'
 import { entitiesMessages } from '@/i18n/entitiesMessages'
+import { FIELD_REDACTED } from '@/lib/entities/fieldRedaction'
 import type { AccessState } from '@/auth/access'
 import type { ReportView } from '@/types/api'
 import { ReportBuilderPage } from '../ReportBuilderPage'
@@ -442,5 +445,48 @@ describe('REQ-634 ReportBuilderPage', () => {
       group_by: REPORT.group_by,
       filters: REPORT.filter,
     })
+  })
+
+  // L-15 S8: a field the caller has no grant on is redacted by the server
+  // (`Letflow.Entities.Query.FieldGrants` puts the marker in `field_values`, the key kept).
+  // The marker is not data: a cell holding it is an empty cell, the way the record list
+  // browser renders it (`web/src/lib/entities/fieldRedaction.ts::isRedacted`).
+  it('R8 a redacted field of the listing is an empty cell and the marker text never reaches the screen', async () => {
+    api.get.mockResolvedValue({ ...REPORT, columns: ['status', 'secret'] })
+    qry.mockResolvedValue({
+      items: [
+        {
+          record_id: 'x1',
+          field_values: { status: 'open', secret: FIELD_REDACTED },
+          deleted: false,
+          entity_def_version: '1',
+          last_event_global_seq: 1,
+        },
+      ],
+      next_cursor: null,
+    })
+    const { container } = renderPage()
+    await openExisting()
+    fireEvent.click(screen.getByTestId('report-run'))
+    const detail = await screen.findByTestId('report-detail')
+    const cells = within(detail).getAllByRole('cell')
+    expect(cells).toHaveLength(2)
+    expect(cells[0].textContent).toBe('open')
+    expect(cells[1].textContent).toBe('')
+    expect(screen.queryByText(FIELD_REDACTED)).toBeNull()
+    expect(container.textContent).not.toContain(FIELD_REDACTED)
+  })
+
+  it('R9 the same rule empties a redacted cell of the summary table', async () => {
+    agg.mockResolvedValue({ results: [{ group: { status: FIELD_REDACTED }, values: { sum__total: 42 } }] })
+    const { container } = renderPage()
+    await openExisting()
+    fireEvent.click(screen.getByTestId('report-run'))
+    const summary = await screen.findByTestId('report-summary')
+    const cells = within(summary).getAllByRole('cell')
+    expect(cells[0].textContent).toBe('')
+    expect(cells[1].textContent).toBe('42')
+    expect(screen.queryByText(FIELD_REDACTED)).toBeNull()
+    expect(container.textContent).not.toContain(FIELD_REDACTED)
   })
 })

@@ -289,6 +289,10 @@ defmodule Letflow.Plugs.ApiPipeline do
   # unbind). Tenant scope; :ScriptsWrite / :ScriptsPublish; behind the record-triggers flag (see the router).
   forward("/record-trigger-bindings", to: Letflow.Routers.RecordTriggerBindings)
 
+  # REQ-638 part B (GH #3561): the tenant's dead record-trigger rows (list, count, requeue).
+  # Tenant scope; :ScriptsPublish; behind the record-triggers flag (see the router).
+  forward("/record-trigger-outbox", to: Letflow.Routers.RecordTriggerOutbox)
+
   # REQ-561 part 2 (GH #3194): tenant-defined scheduled jobs. Tenant scope; :ScheduledJobsManage,
   # TENANT_ADMIN only. Behind the :scheduled_jobs flag (404 while it is off).
   forward("/scheduled-jobs", to: Letflow.Routers.ScheduledJobs)
