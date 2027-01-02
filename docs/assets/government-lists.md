@@ -63,16 +63,17 @@ origin/main.
 | Stock | Current balance | no record field (a ledger balance row, REQ-728) | not reachable by the report builder: a balance is not a record |
 | Stock | Price | `stock_receipt_line.unit_price` | reachable today as a detail column of a report over `stock_receipt_line`; sortable, filterable and summable since module `stock` 0.36.0 (L-15 S4), which set `queried` true on it |
 | Stock | Value | `stock_receipt_line.line_value` | as Price; reachable as a detail column, summable since module `stock` 0.36.0 (L-15 S4) |
-| Asset | Asset code | `assets_card.inventory_number` | reachable by a saved report once the C1 card exists; sorting needs `queried` true (section 3) |
-| Asset | Receipt date | `assets_card.acquisition_date` | reachable once the C1 card exists |
+| Asset | Asset code | `assets_card.inventory_number` | reachable by a saved report: the field carries `queried` true, so it can be sorted and filtered (section 3) |
+| Asset | Receipt date | `assets_card.acquisition_date` | not reachable as a filter, a sort or a group: the field carries no `queried` flag (section 3 names none), so it is a detail column of the list only |
 | Asset | Current balance | no record field (the quantity lives only in the asset register) | not reachable by the report builder |
 | Asset | Price | `assets_card.acquisition_cost` (proposal) | reachable once the C1 card exists; summable since module `assets` 0.39.0 (L-15 S4), which set `queried` true on it |
 | Asset | Value | `assets_card.book_value` (proposal) | reachable once the C1 card exists; summable since module `assets` 0.39.0 (L-15 S4) |
 | Asset | Depreciation | `assets_card.accumulated_depreciation` | reachable once the C1 card exists; summable since module `assets` 0.39.0 (L-15 S4) |
 
 "Reachable once the C1 card exists" means: reachable after a named definition change, namely the build of the C1
-card with the `queried` flags of section 3 (the card does not exist on origin/main). Which card field is the
-form's "price" and "value" is the proposal above, a UAT assumption (section 7).
+card with the `queried` flags of section 3. The card itself is on the trunk (module `assets` ships
+`assets_card`); the three money flags of section 3 arrived with module `assets` 0.39.0 (L-15 S4). Which card
+field is the form's "price" and "value" is the proposal above, a UAT assumption (section 7).
 
 ## 3. The asset list as one saved report
 
@@ -93,10 +94,11 @@ business terms:
 - Summary part: grouped by `kind`, with `count` and `sum` of `acquisition_cost`, `accumulated_depreciation` and
   `book_value`.
 
-Definition precondition, a requirement on the later build of the C1 card and not a change made by this item:
-`queried` true on `inventory_number`, `kind`, `acquisition_cost`, `accumulated_depreciation` and `book_value`,
-because a sort, `group_by` or `sum` field must be allowlisted (`allowlist.ex`) and `sum` takes only decimal or
-integer fields (`compiler.ex`; the three money fields are decimal).
+Definition precondition, and now met: `queried` true on `inventory_number`, `kind`, `acquisition_cost`,
+`accumulated_depreciation` and `book_value`, because a sort, `group_by` or `sum` field must be allowlisted
+(`allowlist.ex`) and `sum` takes only decimal or integer fields (`compiler.ex`; the three money fields are
+decimal). `inventory_number` and `kind` carried the flag from the start; the three money fields carry it
+since module `assets` 0.39.0 (L-15 S4), which is the change this section waited for.
 
 The list has **no current balance column**. A written-off card, whose quantity is 0 in the register, still
 appears on it (UAT assumption, to be confirmed by the process owner). The organisation unit is shown as a record

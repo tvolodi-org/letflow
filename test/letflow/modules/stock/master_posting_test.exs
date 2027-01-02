@@ -764,8 +764,9 @@ defmodule Letflow.Modules.Stock.MasterPostingTest do
       # REQ-776 (0.33.0): the commission of a stock write-off (the child type and the scope declaration)
       # REQ-778 (0.34.0): unit_price and vat_rate on the issue line
       # REQ-760 part 3B (0.35.0): reverse_document takes the pair reversal of a change of kind
+      # L-15 S4 (0.36.0): the queried flags on the receipt line's quantity, price and value
       assert Catalog.manifest_hash("stock") ==
-               {:ok, "fb36e4019a7382ce6d3798b403d55a0b9d23cbe2b30e25ba0a3ef6231ff92074"}
+               {:ok, "db5ac0290cb31dde5c3a43ab286eff7b69a03581ee7118ab22d20c5c0c534a32"}
     end
   end
 

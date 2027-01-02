@@ -274,6 +274,7 @@ defmodule Letflow.Modules.Assets.ReportTotalsTest do
         "entity_type" => "stock_receipt_line",
         "aggregates" => [
           %{"fn" => "sum", "field" => "quantity"},
+          %{"fn" => "sum", "field" => "unit_price"},
           %{"fn" => "sum", "field" => "line_value"}
         ]
       })
@@ -287,6 +288,7 @@ defmodule Letflow.Modules.Assets.ReportTotalsTest do
     assert conn.status == 200, conn.resp_body
     assert [%{"values" => values}] = body_of(conn)["results"]
     assert decimal?(values["sum_quantity"], "5")
+    assert decimal?(values["sum_unit_price"], "3")
     assert decimal?(values["sum_line_value"], "15")
   end
 end
