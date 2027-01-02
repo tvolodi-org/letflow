@@ -102,7 +102,7 @@ defmodule Letflow.Routers.Entities do
   | create_record | `POST /entities/records/:entity_type` | `Letflow.Entities.Records.create_record/2` | `EntitiesRecordsWrite` | 201 / 404 / 422 (422 also `idempotency_key_reuse`, GH #2543; `idempotency_key` over 199 bytes -> 422 `max_length`, not valid UTF-8 or containing NUL -> 422 `format`, GH #2550) |
   | update_record | `PUT /entities/records/:entity_type/:record_id` | `Letflow.Entities.Records.update_record/2` | `EntitiesRecordsWrite` | 200 / 404 / 409 / 422 (422 also `idempotency_key_reuse`, GH #2543; `idempotency_key` over 199 bytes -> 422 `max_length`, not valid UTF-8 or containing NUL -> 422 `format`, GH #2550) |
   | delete_record | `DELETE /entities/records/:entity_type/:record_id` | `Letflow.Entities.Records.delete_record/2` | `EntitiesRecordsWrite` | 200 / 400 / 404 / 409 / 422 (a fresh key per request, so never `idempotency_key_reuse`) |
-  | query | `POST /entities/query` | `Letflow.Entities.RequestAccess.check/4` (type gate over the primary and every join target, then the restricted-field guard) then `Letflow.Entities.Query.Compiler.compile/2` then `Letflow.Entities.Query.Allowlist.load/2` then `Letflow.Entities.Query.Cursor.paginate/5` then a `Letflow.Entities.Query.FieldGrants` redaction step | `EntitiesQuery` | 200 / 400 / 404 / 422 |
+  | query | `POST /entities/query` | `Letflow.Entities.RequestAccess.check/4` (type gate over the primary and every join target, then the restricted-field guard) then `Letflow.Entities.Query.Compiler.compile/2` then `Letflow.Entities.Query.Allowlist.load/2` then `Letflow.Entities.Query.Cursor.paginate/5` then a `Letflow.Entities.Query.FieldGrants` redaction step; `Letflow.Entities.OwnRecordGate` narrows a caller without `:TasksReadAll` to their own exam sessions here and on aggregate, export, history and attachments (REQ-629) | `EntitiesQuery` | 200 / 400 / 404 / 422 |
   | query_aggregate | `POST /entities/query/aggregate` | `Letflow.Entities.RequestAccess.check/4` (kind `:aggregate`: type gate over the primary and every join target, then the shared restricted-field walker covering every field and join fk) then `Letflow.Entities.Query.Compiler.run_aggregate/2` | `EntitiesAggregate` | 200 / 400 / 403 / 404 / 422 |
   | create_record_attachment | `POST /entities/records/:entity_type/:record_id/attachments` | `Letflow.Repository.EntityAttachments.upload/2` | `EntitiesAttachmentsManage` | 201 / 404 / 422 |
   | list_record_attachments | `GET /entities/records/:entity_type/:record_id/attachments` | `Letflow.Repository.EntityAttachments.list/2` | `EntitiesAttachmentsRead` | 200 / 400 / 404 |
@@ -308,6 +308,7 @@ defmodule Letflow.Routers.Entities do
   alias Letflow.Entities.Record.Decimals
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.ModuleReadGate
+  alias Letflow.Entities.OwnRecordGate
   alias Letflow.Entities.RequestAccess
   alias Letflow.Entities.Restrictions
   alias Letflow.Entities.ScopeResolver
@@ -1300,13 +1301,19 @@ defmodule Letflow.Routers.Entities do
     # REQ-518: the caller's allowed node set, read through the ONE gate (`ScopeGate` returns the
     # conn that carries the "scope applied" marker; every response below is sent on it).
     {conn, scope_set} = ScopeGate.scope_set(conn, :EntitiesQuery)
+    own = OwnRecordGate.access(conn)
 
     with {:ok, request} <- build_query_request(body),
          {:ok, opts} <- build_paginate_opts(body),
          {:ok, %{sets: sets}} <-
-           RequestAccess.check(principal_for_access(conn, user_id, prefix), :row, request, %{
-             exempt?: false
-           }),
+           RequestAccess.check(
+             principal_for_access(conn, user_id, prefix, own, request),
+             :row,
+             request,
+             %{exempt?: false}
+           ),
+         # REQ-629: after the guard, so the added filter is not a caller clause.
+         request = OwnRecordGate.narrow_request(own, request),
          {:ok, compiled} <- Compiler.compile(request, prefix, scope_set),
          {:ok, allowlist, primary_specs} <-
            Allowlist.load(request.entity_type, prefix, :with_specs),
@@ -1553,22 +1560,27 @@ defmodule Letflow.Routers.Entities do
   end
 
   # T-1864: the caller identity of `RequestAccess.check/4` plus the types a module's read
-  # permission refuses this caller (`ModuleReadGate`).
-  defp principal_for_access(conn, user_id, prefix),
-    do: %{user_id: user_id, prefix: prefix, module_denied: ModuleReadGate.denied(conn)}
+  # permission refuses this caller (`ModuleReadGate`) and those the own-sessions rule refuses
+  # (REQ-629, `OwnRecordGate`).
+  defp principal_for_access(conn, user_id, prefix, own, request) do
+    denied = MapSet.union(ModuleReadGate.denied(conn), OwnRecordGate.denied_types(own, request))
+    %{user_id: user_id, prefix: prefix, module_denied: denied}
+  end
 
   @spec run_query_aggregate(Plug.Conn.t(), map(), String.t(), String.t()) :: Plug.Conn.t()
   defp run_query_aggregate(conn, body, user_id, prefix) do
     {conn, scope_set} = ScopeGate.scope_set(conn, :EntitiesAggregate)
+    own = OwnRecordGate.access(conn)
 
     with {:ok, request} <- build_aggregate_request(body),
          {:ok, _guard_ok} <-
            RequestAccess.check(
-             principal_for_access(conn, user_id, prefix),
+             principal_for_access(conn, user_id, prefix, own, request),
              :aggregate,
              request,
              %{exempt?: false}
            ),
+         request = OwnRecordGate.narrow_request(own, request),
          {:ok, rows} <- Compiler.run_aggregate(request, prefix, scope_set) do
       Response.ok(conn, %{"results" => Enum.map(rows, &aggregate_result_map/1)})
     else
@@ -1741,6 +1753,7 @@ defmodule Letflow.Routers.Entities do
   @spec run_export(Plug.Conn.t(), map(), String.t(), String.t(), String.t()) :: Plug.Conn.t()
   defp run_export(conn, body, path_entity_type, user_id, prefix) do
     {conn, scope_set} = ScopeGate.scope_set(conn, :EntitiesRecordsExport)
+    own = OwnRecordGate.access(conn)
 
     with {:ok, format} <- parse_export_format(conn),
          :ok <- check_export_entity_type_match(body, path_entity_type),
@@ -1750,11 +1763,12 @@ defmodule Letflow.Routers.Entities do
          {:ok, opts} <- build_export_paginate_opts(body),
          {:ok, guard} <-
            RequestAccess.check(
-             principal_for_access(conn, user_id, prefix),
+             principal_for_access(conn, user_id, prefix, own, request),
              :row,
              request,
              %{exempt?: unredacted?}
            ),
+         request = OwnRecordGate.narrow_request(own, request),
          {:ok, compiled} <- Compiler.compile(request, prefix, scope_set),
          :ok <- audit_exempted(user_id, path_entity_type, prefix, guard.exempted),
          {:ok, allowlist, primary_specs} <-
