@@ -349,6 +349,15 @@ defmodule Letflow.Modules.Stock do
   and the storekeeper's `inspect` carry none. With a route set a quick count waits for the route even when the count
   rule is OFF (the system's self-approval is not a person's decision). A running instance keeps its pinned drawing.
 
+  ## The receipt line totals (L-15 S4, version 0.36.0, spec `docs/assets/government-lists.md` section 2)
+
+  `quantity`, `unit_price` and `line_value` of `stock_receipt_line` are `queried: true`, so a saved report
+  may filter, group by and sum them (`sum` takes decimals only,
+  `Letflow.Entities.Query.Compiler.check_aggregate_field_type/2`). The price and the value stay on the
+  document and are never posted to the ledger (decision 0079 D2); the report only reads them. A tenant
+  that installed an earlier version gets the new definition through the in-place module upgrade; the
+  change is class B (the definition changed).
+
   ## Slots and their order (append-only, rule 12)
 
   `sku, location, org_unit, responsible, lot`, all uuid text. `sku` is slot 1 because the sign rule
@@ -502,7 +511,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.35.0",
+    version: "0.36.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],

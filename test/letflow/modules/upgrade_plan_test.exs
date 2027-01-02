@@ -64,6 +64,28 @@ defmodule Letflow.Modules.UpgradePlanTest do
                UpgradePlan.classify_entity(old, json([field("a", %{"type" => "integer"})]))
     end
 
+    test "L-15 S4: turning queried on (and nothing else of the field) is A, any other change stays B" do
+      old = json([field("a")])
+
+      assert {"A", "queried_promoted"} =
+               UpgradePlan.classify_entity(old, json([field("a", %{"queried" => true})]))
+
+      # the field itself changed too: the cheap diff cannot tell, so it stays B
+      assert {"B", "field_changed"} =
+               UpgradePlan.classify_entity(
+                 old,
+                 json([field("a", %{"queried" => true, "enum" => ["x"]})])
+               )
+
+      # a queried field that stays queried: nothing changed at all
+      queried = json([field("a", %{"queried" => true})])
+      assert UpgradePlan.classify_entity(queried, queried) == :unchanged
+
+      # a field that loses queried is not additive
+      assert {"B", "field_changed"} =
+               UpgradePlan.classify_entity(queried, json([field("a")]))
+    end
+
     test "T-3095: values added to an unpromoted enum are A (decision 0055), else B" do
       enum = fn values, extra ->
         field("e", Map.merge(%{"type" => "enum", "enum_values" => values}, extra))

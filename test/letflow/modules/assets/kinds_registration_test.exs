@@ -105,7 +105,7 @@ defmodule Letflow.Modules.Assets.KindsRegistrationTest do
     m = Assets.manifest()
 
     # the version moves one minor step above the value on origin/main (0.35.0 there)
-    assert m.version == "0.38.0"
+    assert m.version == "0.39.0"
     assert Version.compare(m.version, "0.35.0") == :gt
 
     # the member type is managed and scoped by the org unit like the header

@@ -61,14 +61,14 @@ origin/main.
 | Stock | SKU code | `stock_receipt_line.catalog_item_id` (a record id, not the code) | not reachable by the report builder: a report has no join to the SKU's code (REQ-619 criterion 2) |
 | Stock | Receipt date | `stock_receipt.received_on` (header); the line holds `header_id` only | not reachable on a line row: no join from the line to the header |
 | Stock | Current balance | no record field (a ledger balance row, REQ-728) | not reachable by the report builder: a balance is not a record |
-| Stock | Price | `stock_receipt_line.unit_price` | reachable today as a detail column of a report over `stock_receipt_line`; not sortable, filterable or usable in a summary until a definition change sets `queried` true on it |
-| Stock | Value | `stock_receipt_line.line_value` | as Price; reachable as a detail column, summable only after a definition change sets `queried` true |
+| Stock | Price | `stock_receipt_line.unit_price` | reachable today as a detail column of a report over `stock_receipt_line`; sortable, filterable and summable since module `stock` 0.36.0 (L-15 S4), which set `queried` true on it |
+| Stock | Value | `stock_receipt_line.line_value` | as Price; reachable as a detail column, summable since module `stock` 0.36.0 (L-15 S4) |
 | Asset | Asset code | `assets_card.inventory_number` | reachable by a saved report once the C1 card exists; sorting needs `queried` true (section 3) |
 | Asset | Receipt date | `assets_card.acquisition_date` | reachable once the C1 card exists |
 | Asset | Current balance | no record field (the quantity lives only in the asset register) | not reachable by the report builder |
-| Asset | Price | `assets_card.acquisition_cost` (proposal) | reachable once the C1 card exists; summing needs `queried` true |
-| Asset | Value | `assets_card.book_value` (proposal) | reachable once the C1 card exists; summing needs `queried` true |
-| Asset | Depreciation | `assets_card.accumulated_depreciation` | reachable once the C1 card exists; summing needs `queried` true |
+| Asset | Price | `assets_card.acquisition_cost` (proposal) | reachable once the C1 card exists; summable since module `assets` 0.39.0 (L-15 S4), which set `queried` true on it |
+| Asset | Value | `assets_card.book_value` (proposal) | reachable once the C1 card exists; summable since module `assets` 0.39.0 (L-15 S4) |
+| Asset | Depreciation | `assets_card.accumulated_depreciation` | reachable once the C1 card exists; summable since module `assets` 0.39.0 (L-15 S4) |
 
 "Reachable once the C1 card exists" means: reachable after a named definition change, namely the build of the C1
 card with the `queried` flags of section 3 (the card does not exist on origin/main). Which card field is the
@@ -77,8 +77,10 @@ form's "price" and "value" is the proposal above, a UAT assumption (section 7).
 ## 3. The asset list as one saved report
 
 > **Built (plan key E2b):** install of module `assets` creates this report (`Letflow.Modules.Assets.Reports`),
-> with the detail columns and sort below and no filter. The summary part is only a `count` with no `group_by`
-> (a report needs at least one aggregate); the sums by kind wait for `queried` on the money fields. Tenants that
+> with the detail columns and sort below and no filter. Since module `assets` 0.39.0 (L-15 S4) the summary part is
+> the one below: grouped by `kind`, with a `count` and the `sum` of `acquisition_cost`,
+> `accumulated_depreciation` and `book_value` -- the three money fields carry `queried: true` since that version, and
+> only a queried field may be summed. Tenants that
 > installed `assets` 0.1.0 before this change do not get the report. The stock list (section 4) is not built.
 
 One saved report of kind `report` over `assets_card`, named **Asset list** (government list, provisional), in
@@ -132,7 +134,7 @@ it would need; no answer is given here.
 | A list that joins a record with ledger balances (current balance on both lists) | REQ-619 (no joins, REQ-300 out of scope); REQ-728; REQ-689 criterion 8 | a balance-with-value read or a joined report |
 | A list that shows a referenced record's code instead of its record id (SKU code on the stock list, org unit on the asset list) | REQ-619 criterion 2 | a join or a resolved-reference column |
 | The receipt date of the header on a line row | `stock_receipt` / `stock_receipt_line` split | a join, or a copy of the date on the line |
-| `queried` true on `unit_price` and `line_value` of `stock_receipt_line` | `allowlist.ex`; the two stock definition files | a definition change and a module version |
+| (built, L-15 S4) `queried` true on `quantity`, `unit_price` and `line_value` of `stock_receipt_line` | `allowlist.ex`; the two stock definition files | module `stock` 0.36.0 carries it |
 | A list as of a date | REQ-704, decision 0078 D2 (a report reads the current records) | a dated read |
 | Export or printing of a report | REQ-619 out of scope; print templates (L-07); `asset-xlsx.md` (REQ-729) for the asset balances export | an export and the print templates |
 

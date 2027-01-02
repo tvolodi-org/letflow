@@ -63,7 +63,14 @@ defmodule Letflow.Modules.Assets.AssetListReportTest do
     assert view.filter in [[], nil]
     assert view.columns == body["columns"]
     assert [%{"field" => "inventory_number", "dir" => "asc"}] = view.sort
-    assert [%{"fn" => "count"}] = view.aggregates
+    assert view.group_by == [%{"field" => "kind"}]
+
+    assert [
+             %{"fn" => "count"},
+             %{"fn" => "sum", "field" => "acquisition_cost"},
+             %{"fn" => "sum", "field" => "accumulated_depreciation"},
+             %{"fn" => "sum", "field" => "book_value"}
+           ] = view.aggregates
   end
 
   test "R-2: readable by a caller who may read the type, hidden from one denied it",

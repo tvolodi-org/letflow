@@ -4,17 +4,22 @@ defmodule Letflow.Modules.Assets.Reports do
   `docs/assets/government-lists.md` section 3): **Asset list**, kind `report` over `assets_card`,
   detail columns and a sort by `inventory_number`, no filter.
 
-  A report needs a non-empty `aggregates`; the summary is the minimum legal one, a `count` without
-  `group_by`. The spec's sums by kind wait for `queried` on the money fields (a definition change not
-  made here). The stock list needs a joined report the builder does not have and is not shipped.
+  A report needs a non-empty `aggregates`. The summary is the one the spec asks for: grouped by
+  `kind`, with a `count` and the `sum` of `acquisition_cost`, `accumulated_depreciation` and
+  `book_value` (L-15 S4, module `assets` 0.39.0 -- the three money fields carry `queried: true`
+  since that version, and only a queried field may be summed). The stock list needs a joined report
+  the builder does not have and is not shipped.
 
   The view is created through `Letflow.Entities.Views.create/3` from `Letflow.Modules.Assets.on_install/3`,
   inside the install transaction, as the installer. A replay of the report is the ordinary scoped
-  `POST /query`, so a scoped reader sees only its units; the row stores no record value.
+  `POST /query` and `POST /query/aggregate`, so a scoped reader sees only its units; the row stores
+  no record value.
 
   `ensure_asset_list/2` checks for the row first: `Views.create` nests its own transaction and a
   unique-index violation would poison the install transaction, so a duplicate is never inserted.
   Uninstall keeps `entity_views`, hence a reinstall finds the row and leaves it (edits survive).
+  A tenant that installed an earlier version keeps the report it was given then (the seed runs at
+  install only); its summary gains the sums when the tenant edits the report in the builder.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -45,7 +50,13 @@ defmodule Letflow.Modules.Assets.Reports do
         "depreciation_as_of"
       ],
       "sort" => [%{"field" => "inventory_number", "dir" => "asc"}],
-      "aggregates" => [%{"fn" => "count"}]
+      "group_by" => [%{"field" => "kind"}],
+      "aggregates" => [
+        %{"fn" => "count"},
+        %{"fn" => "sum", "field" => "acquisition_cost"},
+        %{"fn" => "sum", "field" => "accumulated_depreciation"},
+        %{"fn" => "sum", "field" => "book_value"}
+      ]
     }
   end
 

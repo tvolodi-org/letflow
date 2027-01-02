@@ -192,6 +192,14 @@ defmodule Letflow.Modules.Assets do
   spec `docs/assets/government-lists.md` section 3). Installs made before this change do not get it
   (no upgrade runner carries it).
 
+  **The card totals** (L-15 S4, version 0.39.0, spec `docs/assets/government-lists.md` section 3):
+  `acquisition_cost`, `accumulated_depreciation` and `book_value` are `queried: true` on
+  `assets_card`, so a saved report may filter, group by and sum them (`sum` takes decimals only,
+  `Letflow.Entities.Query.Compiler.check_aggregate_field_type/2`). The shipped "Asset list" report
+  groups by `kind` and sums the three, which is the summary the spec asks for. A tenant that
+  installed an earlier version gets the new definition through the in-place module upgrade; the
+  change is class B (the definition changed), so the upgrade plan lists the card as a new version.
+
   **Storekeeper grant** (T-1570, version 0.16.0, D-097): the setting `storekeeper_grants` (subset of
   `AssetsRead`, `AssetsPost`) lets a tenant's STOREKEEPER read and post assets. `role_grants` stays empty
   (a manifest line would widen every tenant); the grant is a per-tenant overlay read by
@@ -339,7 +347,7 @@ defmodule Letflow.Modules.Assets do
   @impl true
   defmanifest(
     id: "assets",
-    version: "0.38.0",
+    version: "0.39.0",
     # T-1860: step-less window; the plan's class rows still gate unsafe changes. Without it a bump strands every tenant.
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "codes", "locations", "org", "stock"],

@@ -984,7 +984,7 @@
     },
     {
       "definition_json": {
-        "description": "GH #3749 / REQ-712, docs/assets/stock-workflow-documents.md sections 1.4 and 9.3. One line of a stock receipt. header_id is the record_id of the stock_receipt header (not the document id); the foreign_keys entry fk_stock_receipt_line_header_id promotes it to a uuid column with ON DELETE RESTRICT (inert on the soft-delete path). org_unit_id is the header's value copied by the module (queried; the scope column of decision 0076 R7, so a scoped read can filter lines). line_no is the position 1..n. quantity is an exact decimal (precision 24, scale 9, decimal_strict). catalog_item_id, catalog_uom_id and catalog_lot_id are record ids of module catalog_items (another pack: no foreign key; the module checks them at issue). GH #3747 / REQ-714: unit_price and line_value are optional exact decimals kept on the document only (never posted to the ledger). Written only by module stock; after issue nothing of a line changes.",
+        "description": "GH #3749 / REQ-712, docs/assets/stock-workflow-documents.md sections 1.4 and 9.3. One line of a stock receipt. header_id is the record_id of the stock_receipt header (not the document id); the foreign_keys entry fk_stock_receipt_line_header_id promotes it to a uuid column with ON DELETE RESTRICT (inert on the soft-delete path). org_unit_id is the header's value copied by the module (queried; the scope column of decision 0076 R7, so a scoped read can filter lines). line_no is the position 1..n. quantity is an exact decimal (precision 24, scale 9, decimal_strict). catalog_item_id, catalog_uom_id and catalog_lot_id are record ids of module catalog_items (another pack: no foreign key; the module checks them at issue). GH #3747 / REQ-714: unit_price and line_value are optional exact decimals kept on the document only (never posted to the ledger). quantity, unit_price and line_value are queried: true since a saved report totals them (docs/assets/government-lists.md section 2): a queried field is the only one the aggregate route may sum, group by or filter on (lib/letflow/entities/query/allowlist.ex), and the three are decimals, the type sum and avg take. Written only by module stock; after issue nothing of a line changes.",
         "display_name": "Stock receipt (line)",
         "fields": [
           {
@@ -1023,6 +1023,7 @@
             "decimal_scale": 9,
             "decimal_strict": true,
             "name": "quantity",
+            "queried": true,
             "required": true,
             "type": "decimal"
           },
@@ -1031,6 +1032,7 @@
             "decimal_scale": 9,
             "decimal_strict": true,
             "name": "unit_price",
+            "queried": true,
             "type": "decimal"
           },
           {
@@ -1038,6 +1040,7 @@
             "decimal_scale": 9,
             "decimal_strict": true,
             "name": "line_value",
+            "queried": true,
             "type": "decimal"
           }
         ],
@@ -1060,7 +1063,7 @@
       },
       "display_name": "Stock receipt (line)",
       "entity_definition_id": "450d0aee-6502-e643-a766-5d4bb96c2171",
-      "logical_shape_version": "509883652a737faaea8278b6a3451037f19c774cde86b135e8872e4d36412837",
+      "logical_shape_version": "c3a72750cded3122422a7faca832a978935e9d9669f513850d1feb15ddf58c83",
       "name": "stock_receipt_line"
     },
     {
@@ -3046,5 +3049,5 @@
   "pack_id": "letflow-stock",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }
