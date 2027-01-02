@@ -12,6 +12,7 @@ defmodule Letflow.Routers.Entities.RecordAttachments do
   alias Letflow.Api.Response
   alias Letflow.Api.ScopeGate
   alias Letflow.Entities.Query.Types
+  alias Letflow.Entities.OwnRecordGate
   alias Letflow.Entities.RecordAccess
   alias Letflow.Entities.ScopedLookup
   alias Letflow.Repository.Artifact
@@ -46,6 +47,17 @@ defmodule Letflow.Routers.Entities.RecordAttachments do
   defp record_attachment_write_access(conn, entity_type),
     do:
       RecordAccess.attachment_write(conn.assigns.auth_context.user_id, entity_type, prefix!(conn))
+
+  # REQ-629: the two READ routes also hide another user's exam session (and the rows of one).
+  defp own_record_access(_conn, :hidden, _entity_type, _record_id), do: :hidden
+
+  defp own_record_access(conn, :open, entity_type, record_id) do
+    own = OwnRecordGate.access(conn)
+
+    if OwnRecordGate.record_readable?(own, entity_type, record_id, prefix!(conn)),
+      do: :open,
+      else: :hidden
+  end
 
   defp hide_if_denied(:open, id), do: id
   defp hide_if_denied(:hidden, _id), do: Ecto.UUID.generate()
@@ -232,6 +244,7 @@ defmodule Letflow.Routers.Entities.RecordAttachments do
     query = conn.query_params
 
     with {:ok, record_id} <- cast_record_id(raw_record_id),
+         access = own_record_access(conn, access, entity_type, record_id),
          visible? =
            parent_visible?(
              scope,
@@ -307,6 +320,7 @@ defmodule Letflow.Routers.Entities.RecordAttachments do
     access = record_attachment_access(conn, entity_type)
 
     with {:ok, record_id} <- cast_record_id(raw_record_id),
+         access = own_record_access(conn, access, entity_type, record_id),
          visible? =
            parent_visible?(
              scope,
