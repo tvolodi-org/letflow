@@ -101,6 +101,10 @@ defmodule Letflow.Entities.Record.LiveProjection do
   # per-entity-type table's own jsonb column unconditionally (0024 §3 step
   # 1) -- independent of any single attribute's own dual-write flag, and
   # regardless of whether the promotion has reached "active".
+  #
+  # A GENERATED column (a `:localized_text` field's per-locale columns, T-5823)
+  # is the one exception: it is computed by Postgres from the row's own
+  # `field_values`, so it is never named by this write.
   defp write_entity_table_row(promotions, changes, ctx) do
     with {:ok, table_name} <- TenantProvisioning.table_name_for_entity_type(ctx.entity_type) do
       unless DDL.valid_identifier?(table_name) do
@@ -111,7 +115,19 @@ defmodule Letflow.Entities.Record.LiveProjection do
       global_seq = fetch_global_seq(changes)
       deleted = ctx.kind == :delete
 
-      promoted_pairs = Enum.map(promotions, &promoted_column_pair(&1, ctx.field_values))
+      promoted_pairs =
+        promotions
+        # T-5823: a `:localized_text` field's per-locale columns are
+        # `GENERATED ALWAYS AS (...) STORED` (DDL.localized_text_column_specs/1):
+        # Postgres computes them from the row's own `field_values`, and a write
+        # that NAMES such a column is refused outright ("cannot insert a
+        # non-DEFAULT value into column ...", SQLSTATE 428C9 /
+        # `generated_always`). They are therefore never written by name -- here
+        # and in the backfill
+        # (`Letflow.Entities.Record.Projector.insert_entity_table_row/4`), which
+        # refused the very same way.
+        |> Enum.reject(& &1.generated_as)
+        |> Enum.map(&promoted_column_pair(&1, ctx.field_values))
 
       structural_columns = [
         "id",
