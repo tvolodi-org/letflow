@@ -6,14 +6,19 @@
 
 **The outcome audited.** "Users get notified of assigned work and results".
 
-**Read at.** The product's `origin/main` = `336841128` (2 January 2027) — the tree this branch is
+**Read at.** The product's `origin/main` = `2b9ed01bd4` (2 January 2027) — the tree this branch is
 cut from and the tree this page ships with. Every part below is read in the code, the screens, the
 business-process map and the requirement file; nothing is taken from the dashboard's own state or
 from the wording of a document.
 
+*Re-read for this revision.* The claim of every part was re-read in the tree of `2b9ed01bd4`. That
+commit moves REQ-967 in `docs/requirements.yaml` and writes `docs/status/req-967-ac6-ac8-record.md`;
+it touches no notification surface, and every evidence below was checked against it again.
+
 **Sources used.** `docs/requirements.yaml` (REQ-563, REQ-584, REQ-597, REQ-800, REQ-815),
 `docs/bp/tenant-admin.json` (BP-TENANT-ADMIN-24, BP-TENANT-ADMIN-26), `docs/bp/exam.json`
-(BP-EXAM-06), the screens under `web/src`, the UAT files under `test/uat` and `test/fixtures/uat`.
+(BP-EXAM-06), the code under `lib/letflow/`, the screens under `web/src`, the UAT files under
+`test/uat` and `test/fixtures/uat`.
 
 **The vocabulary of the table.** `built` — the code and the screen are on the trunk.
 `built, off by default` — the code is there but a switch keeps it off, so a user gets nothing.
@@ -23,16 +28,18 @@ from the wording of a document.
 
 | # | Part of the outcome | State | Evidence |
 |---|---|---|---|
-| 1 | The in-app notice that work was assigned to me | built | The assignment writes the bell row after the commit: `lib/letflow/tasks.ex::notify_assigned` → `lib/letflow/user_notifications.ex::notify` (kind `task_assigned`; REQ-584 and REQ-800). Read: `lib/letflow/routers/me.ex::handle_list_notifications` and `lib/letflow/routers/me.ex::handle_read_notifications`. Screen: `web/src/components/layout/NotificationBell.tsx::NotificationBell` in the shell (`web/src/components/layout/AppShell.tsx::AppShell`), with en/ru/kk texts. Map: BP-TENANT-ADMIN-24 (state `implemented`). A stock count writes its own row too (`lib/letflow/modules/stock/counts.ex::issue`, kind `count_assigned`); a problem report writes six kinds (`lib/letflow/problem_reports/status.ex::notify`). |
+| 1 | The in-app notice that a task was assigned to me | built | The assignment writes the bell row after the commit: `lib/letflow/tasks.ex::notify_assigned` → `lib/letflow/user_notifications.ex::notify` (kind `task_assigned`; REQ-584 and REQ-800). Read: `lib/letflow/routers/me.ex::handle_list_notifications` and `lib/letflow/routers/me.ex::handle_read_notifications`. Screen: `web/src/components/layout/NotificationBell.tsx::NotificationBell` in the shell (`web/src/components/layout/AppShell.tsx::AppShell`), with en/ru/kk texts. Map: BP-TENANT-ADMIN-24 (state `implemented`). A stock count writes its own row too (`lib/letflow/modules/stock/counts.ex::issue`, kind `count_assigned`); a problem report writes six kinds (`lib/letflow/problem_reports/status.ex::notify`). |
 | 2 | The e-mail copy of that notice | built, off by default | `lib/letflow/notifications.ex::after_assignment` → `lib/letflow/notifications.ex::deliver_assignment_copy` → `lib/letflow/notifications.ex::deliver_task_assigned`: one mail per committed (re)assignment and one row in the delivery log. Two gates stand in front of it: the company setting `notifications.email_copy` (absent = off) and the user's own opt-out (`lib/letflow/user_preferences.ex::email_opt_out?`). On QA the mail adapter is the Noop one, so every attempt is written down as `skipped`/`adapter_noop` and nothing leaves the platform (`docs/testing/uat-mail-trap.md`). |
-| 3 | The in-app notice of a result | NOT built | The closed list of kinds holds `task_assigned`, `count_assigned` and the six `problem_report_*` kinds (`lib/letflow/user_notifications.ex::Letflow.UserNotifications`); there is no kind for a result and no producer — the result of a finished session is written only as a mail (`lib/letflow/modules/exam/notifications.ex::result`). The screen has no text for such a kind either (`web/src/components/layout/notificationMessages.ts::notificationMessages`). |
-| 4 | The e-mail of a result | built, off by default | `lib/letflow/modules/exam/notifications.ex::result` sends the `exam_result` mail after a session is scored. The application switch is false in the shipped configuration (`config/config.exs::exam_notifications_enabled`), so the UAT scenarios of the exam notifications are blocked by the environment (`test/fixtures/uat/scenario-env-limitations/bilimbaga-exam-notifications-2-result-message-on-submit.yaml`). |
-| 5 | A reminder before the due date of assigned work | NOT built (the exam); built, off by default (the assets) | The exam reminder function exists and nothing calls it (`lib/letflow/modules/exam/notifications.ex::send_reminders`; the map says the same in BP-EXAM-06). The asset expiry reminder is wired into the platform's own hourly sweep (`lib/letflow/modules/assets/assets.ex::reminder_function` → `lib/letflow/modules/assets/reminders.ex::sweep`) but its switch is false (`config/config.exs::asset_notifications_enabled`). The customs-conclusion warning has no switch and runs (`lib/letflow/modules/stock/conclusion_reminders.ex::sweep`). |
-| 6 | The wording of the message in the language of the company | built | Ten registered keys, each with its own texts in en, ru and kk (`lib/letflow/notification_templates/registry.ex::Letflow.NotificationTemplates.Registry`; REQ-563 and REQ-815). The company overrides a key, previews it and removes it through `lib/letflow/routers/notification_templates.ex::Letflow.Routers.NotificationTemplates`; the screen is `web/src/pages/admin/NotificationTemplatesPage.tsx::NotificationTemplatesPage` (nav item "Notification templates", permission `NotificationTemplatesManage`), with the browser scenario `test/uat/browser/BP-TENANT-ADMIN-26-notification-templates-ui.json`. |
-| 7 | My own switch: I do not want the e-mail copy | NOT built (the screen) | The server holds the key `notifications.email` ("on"/"off") and reads it (`lib/letflow/user_preferences.ex::Letflow.UserPreferences`, `lib/letflow/user_preferences.ex::email_opt_out?`); the settings screen of the user offers only the layout of the document (`web/src/pages/me/MySettingsPage.tsx::MySettingsPage`). The key `notifications.email` occurs nowhere in `web/src`. |
-| 8 | The company's switch: the company turns the e-mail channel on | NOT built (the screen) | The key `notifications.email_copy` is an allowed key of the tenant settings (`lib/letflow/identity/tenant_settings.ex::Letflow.Identity.TenantSettings`) and the server checks it (`lib/letflow/identity/tenant.ex::validate_email_copy`); it is set through the tenant-settings route. No screen of `web/src` names the key. |
-| 9 | The administrator reads what was sent | NOT built (the screen) | The route is there (`lib/letflow/routers/notification_deliveries.ex::Letflow.Routers.NotificationDeliveries`, `GET /api/v1/notification-deliveries`, permission `:NotificationTemplatesManage`, newest first, at most 100 rows, an optional status filter), but no screen reads it: the templates page itself says that the delivery log is a later part (`web/src/pages/admin/NotificationTemplatesPage.tsx::NotificationTemplatesPage`). |
-| 10 | A message the process itself sends | built (not a notification of a user) | The notification step of the designer sends a registered template to an address the running instance resolved, over the mail channel or the file channel: `lib/letflow/notification_steps/dispatcher.ex::Letflow.NotificationSteps.Dispatcher` and `lib/letflow/engine/notify_step_runner.ex::Letflow.Engine.NotifyStepRunner`. The recipient is an address, not a user of the company, so this part stands outside the outcome audited here. |
+| 3 | The in-app notice of an exam assignment | NOT built | The closed list of kinds holds eight kinds and none of them is an exam kind (`lib/letflow/user_notifications.ex::Letflow.UserNotifications`); the bell row has exactly three producers — `lib/letflow/tasks.ex::notify_assigned`, `lib/letflow/modules/stock/counts.ex::issue` and `lib/letflow/problem_reports/status.ex::notify` — and the exam is none of them. The exam creates no platform task either (no file under `lib/letflow/modules/exam/` names `Letflow.Tasks`), so a candidate gets no `task_assigned` row. The screen carries no text for such a kind (`web/src/components/layout/notificationMessages.ts::notificationMessages`). |
+| 4 | The e-mail of an exam assignment | built, off by default | `lib/letflow/modules/exam/notifications.ex::assigned` starts the `exam_assigned` delivery of a freshly written assignment, and the router calls it when the assignment is written (`lib/letflow/modules/exam/router.ex::handle_create_assignment`). The application switch is false in the shipped configuration (`config/config.exs::exam_notifications_enabled`), so the candidate receives nothing today; the UAT scenario of this message is blocked by the environment (`test/fixtures/uat/scenario-env-limitations/bilimbaga-exam-notifications-3-assignment-message-person-only.yaml`). |
+| 5 | The in-app notice of a result | NOT built | The closed list of kinds holds `task_assigned`, `count_assigned` and the six `problem_report_*` kinds (`lib/letflow/user_notifications.ex::Letflow.UserNotifications`). The problem-report kinds ARE notices of a result — the text of each of them is in the screen (`web/src/components/layout/notificationMessages.ts::notificationMessages`) — but the result of a FINISHED piece of work (a task, an exam session) has no kind and no producer: the result of a session is written only as a mail (`lib/letflow/modules/exam/notifications.ex::result`). |
+| 6 | The e-mail of a result | built, off by default | `lib/letflow/modules/exam/notifications.ex::result` sends the `exam_result` mail after a session is scored. The application switch is false in the shipped configuration (`config/config.exs::exam_notifications_enabled`), so the UAT scenarios of the exam notifications are blocked by the environment (`test/fixtures/uat/scenario-env-limitations/bilimbaga-exam-notifications-2-result-message-on-submit.yaml`). |
+| 7 | A reminder before the due date of assigned work | NOT built (the exam); built, off by default (the assets) | The exam reminder function exists and nothing calls it (`lib/letflow/modules/exam/notifications.ex::send_reminders`; the map says the same in BP-EXAM-06). The asset expiry reminder is wired into the platform's own hourly sweep (`lib/letflow/modules/assets/assets.ex::reminder_function` → `lib/letflow/modules/assets/reminders.ex::sweep`) but its switch is false (`config/config.exs::asset_notifications_enabled`). The customs-conclusion warning has no switch and runs (`lib/letflow/modules/stock/conclusion_reminders.ex::sweep`). |
+| 8 | The wording of the message in the language of the company | built for eight of the ten registered keys; NOT built for two | Ten keys are registered (`lib/letflow/notification_templates/registry.ex::Letflow.NotificationTemplates.Registry`). Eight of them carry their own Russian and Kazakh texts in the `translations` map of the entry; the two keys `problem_report_status` and `tenant_registered` carry none, and the registry's own fallback answers the key's own English text in every locale (`lib/letflow/notification_templates/registry.ex::default`) — the moduledoc of the registry states the rule that a key carries its own default texts in the three languages of the platform, and these two keys break it. REQ-815 is the requirement of the six keys it names, not of all ten. The company overrides a key, previews it and removes it through `lib/letflow/routers/notification_templates.ex::Letflow.Routers.NotificationTemplates` (REQ-563); the screen is `web/src/pages/admin/NotificationTemplatesPage.tsx::NotificationTemplatesPage` (nav item "Notification templates", permission `NotificationTemplatesManage`), with the browser scenario `test/uat/browser/BP-TENANT-ADMIN-26-notification-templates-ui.json`. |
+| 9 | My own switch: I do not want the e-mail copy | NOT built (the screen) | The server holds the key `notifications.email` ("on"/"off") and reads it (`lib/letflow/user_preferences.ex::Letflow.UserPreferences`, `lib/letflow/user_preferences.ex::email_opt_out?`); the settings screen of the user offers only the layout of the document (`web/src/pages/me/MySettingsPage.tsx::MySettingsPage`). The key `notifications.email` occurs nowhere in `web/src`. |
+| 10 | The company's switch: the company turns the e-mail channel on | NOT built (the screen) | The key `notifications.email_copy` is an allowed key of the tenant settings (`lib/letflow/identity/tenant_settings.ex::Letflow.Identity.TenantSettings`) and the server checks it (`lib/letflow/identity/tenant.ex::validate_email_copy`); it is set through the tenant-settings route. No screen of `web/src` names the key. |
+| 11 | The administrator reads what was sent | NOT built (the screen) | The route is there (`lib/letflow/routers/notification_deliveries.ex::Letflow.Routers.NotificationDeliveries`, `GET /api/v1/notification-deliveries`, permission `:NotificationTemplatesManage`, newest first, at most 100 rows, an optional status filter), but no screen reads it: the templates page itself says that the delivery log is a later part (`web/src/pages/admin/NotificationTemplatesPage.tsx::NotificationTemplatesPage`). The map row BP-TENANT-ADMIN-26 says the other half of the truth — its title is "Edit notification templates and read the delivery log", its description promises the log of sent, failed and skipped deliveries and its state is `implemented` (`docs/bp/tenant-admin.json`) — so the map overstates the code; this report changes no map row and leaves the row to the task that owns the map. |
+| 12 | A message the process itself sends | built (not a notification of a user) | The notification step of the designer sends a registered template to an address the running instance resolved, over the mail channel or the file channel: `lib/letflow/notification_steps/dispatcher.ex::Letflow.NotificationSteps.Dispatcher` and `lib/letflow/engine/notify_step_runner.ex::Letflow.Engine.NotifyStepRunner`. The recipient is an address, not a user of the company, so this part stands outside the outcome audited here. |
 
 ## The true status
 
@@ -42,6 +49,10 @@ from the wording of a document.
   trunk that QA runs, and nothing gates them — no flag, no company switch, no adapter. A user of a
   QA tenant sees "A task was assigned to you" (en/ru/kk) when work is assigned to them, and can
   mark the entry read.
+- The exam is the exception inside that half: a candidate of an exam is not notified at all today
+  (rows 3 and 4 — the bell row of the exam assignment does not exist and the mail of it stands
+  behind a switch that is false in the shipped configuration). The `on_qa` state of the item rests
+  on the platform task path, not on the exam.
 - It is not `accepted`: no owner walk and no UAT run of the bell is recorded. The scenario files
   exist (`test/fixtures/uat/scenarios/tenant-administration/notification-bell-1-task-assigned-badge-list-link.yaml`
   and its neighbours), but no chain of `test/uat/chains/` plays them, and the delivery scenario is
@@ -57,10 +68,40 @@ from the wording of a document.
 
 ## The slices
 
-One slice per part that is NOT built. A slice that needs the owner (a decision only the owner can
-make, a new grant, a real key or money) is marked **needs the owner** and is not buildable here.
+One slice per part that is NOT built, and one more for the e-mail half that is built but cannot reach
+a mailbox (S8). A slice that needs the owner (a decision only the owner can make, a new grant, a
+real key or money) is marked **needs the owner** and is not buildable here.
 
-### S1 — The bell entry for a result
+### S1 — The bell entry of an exam assignment
+
+**Left over: the bell entry of an exam assignment (the in-app notice that an exam was assigned to
+the candidate).**
+
+*Acceptance criteria.*
+
+1. A new kind in the closed list of `lib/letflow/user_notifications.ex::Letflow.UserNotifications`
+   (the kind of the exam assignment), with one text per language in
+   `web/src/components/layout/notificationMessages.ts::notificationMessages` (en, ru, kk — the
+   Kazakh read word by word against the English), and a link of the kind that opens the candidate's
+   own assignment.
+2. The row is written when the assignment is written, next to the mail of the same event
+   (`lib/letflow/modules/exam/notifications.ex::assigned`), and it carries the assignment record id
+   as its reference.
+3. The row is written for the candidate of the assignment and for nobody else: an `all`, a `group`
+   or an `org_unit` assignment writes no row, the way the mail of the same event writes none, and
+   the bell lists the rows of the caller only (the INV-5 test of the bell holds).
+4. A click on the row marks it read, as the other kinds do.
+5. A test: after an assignment is written the candidate's bell carries the new kind and another
+   user's bell does not; a test of the three language texts.
+6. The slice states in its own words whether the row follows the application switch
+   `exam_notifications_enabled` — the row is not a mail, so the slice's decision is that it does
+   not — and says why.
+
+*What it needs.* Nothing from the owner: no new permission atom, no new grant, no key, no money.
+The switch `exam_notifications_enabled` stays off by default and the row does not stand behind it —
+turning the switch on is a deploy (an operator step), not a build.
+
+### S2 — The bell entry for a result
 
 **Left over: the bell entry for a result (the in-app notice of a finished piece of work).**
 
@@ -86,7 +127,7 @@ make, a new grant, a real key or money) is marked **needs the owner** and is not
 *What it needs.* Nothing from the owner: no new permission atom, no new grant, no key, no money.
 The only open point is the switch question of criterion 6, which the slice settles itself.
 
-### S2 — The reminder of assigned work that is due
+### S3 — The reminder of assigned work that is due
 
 **Left over: the reminder of assigned work that is due (the exam reminder gets its caller).**
 
@@ -108,29 +149,33 @@ The only open point is the switch question of criterion 6, which the slice settl
 application switch `exam_notifications_enabled` stays off by default — turning it on is a deploy (an
 operator step), not a build.
 
-### S3 — The administrator reads the delivery log
+### S4 — The ru and kk default texts of the two keys that have none
 
-**Left over: the administrator reads the delivery log (the screen of what was sent).**
+**Left over: the ru and kk default texts of the two registered keys that carry none
+(`problem_report_status` and `tenant_registered`).**
 
 *Acceptance criteria.*
 
-1. A panel (on the notification templates page, or a page of its own in the same place of the menu)
-   lists the rows of `GET /api/v1/notification-deliveries`: the template key, the locale, the
-   recipient user id, the status, the reason, the trigger reference and the time; newest first, at
-   most 100 rows.
-2. The status filter of the route is a control of the screen; an unknown status answers 422 and the
-   screen shows the fixed text of the server, never the text of the answer.
-3. The panel is shown only to a caller holding `NotificationTemplatesManage`; the nav entry and the
-   guard of the route agree.
-4. The panel shows no field the row does not hold: no address, no subject, no body.
-5. The states of the panel: loading, empty, error with a retry; the texts in en, ru and kk.
-6. A browser scenario of the panel under `test/uat/browser/`, in the format of the driver.
+1. The two keys of the registry declare their own Russian and Kazakh texts, in the shape the other
+   eight keys use: a `translations` map of the entry with a `ru` and a `kk` entry, each holding a
+   subject and a body (`lib/letflow/notification_templates/registry.ex::Letflow.NotificationTemplates.Registry`).
+2. The placeholders of the English text stay in the same order and under the same names, so a tenant
+   that stores its own text sees the same placeholders (the allow-list of the entry does not
+   change).
+3. The fallback of the registry is left as it is: a key that declares no `translations` answers its
+   own English text in every locale (`lib/letflow/notification_templates/registry.ex::default`).
+4. A test per key: the Russian and the Kazakh default of the subject and of the body answer the new
+   texts and not the English one; a language outside ru, kk and en still answers the English text.
+5. The slice names the reader step of the wording in its own text: the Russian and the Kazakh text
+   is a machine draft and a native reader checks it before UAT, the way the moduledoc of the
+   registry says it — that check is an operator step after the build.
 
-*What it needs.* Nothing from the owner: the route and the permission are already declared
-(`lib/letflow/routers/notification_deliveries.ex::Letflow.Routers.NotificationDeliveries`), so
-there is no new route, no new permission atom, no grant, no key and no money.
+*What it needs.* Nothing from the owner: no new permission atom, no new grant, no key, no money.
+The wording is the platform's own text of a key it ships, and the reader check of it is an operator
+step (REQ-815 records the same for the six keys it names), not a decision the owner has to make
+before the slice is buildable.
 
-### S4 — My own switch of the e-mail copy
+### S5 — My own switch of the e-mail copy
 
 **Left over: my own switch — the e-mail copy of the bell, on the settings screen of the user.**
 
@@ -153,7 +198,7 @@ there is no new route, no new permission atom, no grant, no key and no money.
 (`lib/letflow/routers/me.ex::handle_put_preferences`), so there is no new permission atom, no new
 grant, no key and no money.
 
-### S5 — The company's switch of the e-mail channel
+### S6 — The company's switch of the e-mail channel
 
 **Left over: the company's switch — the e-mail channel of the company, on the settings screen of the
 tenant administrator.**
@@ -175,7 +220,30 @@ tenant administrator.**
 (`lib/letflow/identity/tenant_settings.ex::Letflow.Identity.TenantSettings`) and the route and its
 permission are the existing ones, so there is no new grant, no key and no money.
 
-### S6 — The mail of the platform reaches a mailbox on QA — **needs the owner**
+### S7 — The administrator reads the delivery log
+
+**Left over: the administrator reads the delivery log (the screen of what was sent).**
+
+*Acceptance criteria.*
+
+1. A panel (on the notification templates page, or a page of its own in the same place of the menu)
+   lists the rows of `GET /api/v1/notification-deliveries`: the template key, the locale, the
+   recipient user id, the status, the reason, the trigger reference and the time; newest first, at
+   most 100 rows.
+2. The status filter of the route is a control of the screen; an unknown status answers 422 and the
+   screen shows the fixed text of the server, never the text of the answer.
+3. The panel is shown only to a caller holding `NotificationTemplatesManage`; the nav entry and the
+   guard of the route agree.
+4. The panel shows no field the row does not hold: no address, no subject, no body.
+5. The states of the panel: loading, empty, error with a retry; the texts in en, ru and kk.
+6. A browser scenario of the panel under `test/uat/browser/`, in the format of the driver.
+
+*What it needs.* Nothing from the owner: the route and the permission are already declared
+(`lib/letflow/routers/notification_deliveries.ex::Letflow.Routers.NotificationDeliveries`), so
+there is no new route, no new permission atom, no grant, no key and no money. The map row
+BP-TENANT-ADMIN-26 already promises this screen; the slice keeps the map true.
+
+### S8 — The mail of the platform reaches a mailbox on QA — **needs the owner**
 
 **Left over: the mail of the platform reaches a mailbox on QA (the smtp adapter of the QA
 deployment) — needs the owner.**
@@ -205,3 +273,13 @@ buildable by the team.**
   2026 (`docs/testing/uat-mail-trap.md`); nothing in the tree has changed it since.
 - It claims nothing about the parts of the outcome the platform has not built yet: no feature is
   proposed here that the outcome does not ask for.
+- It changes no file of the platform but this page, so two inconsistencies it found in the tree are
+  recorded here and left to the tasks that own them. (1) The limitation file of the exam assignment
+  scenario
+  (`test/fixtures/uat/scenario-env-limitations/bilimbaga-exam-notifications-3-assignment-message-person-only.yaml`)
+  still says that no route calls the assignment notice and that no route writes an assignment; the
+  second half is now false — the router writes the assignment and calls the notice
+  (`lib/letflow/modules/exam/router.ex::handle_create_assignment`). The reason the file records (the
+  switch is an application setting that no UAT actor can turn on) still holds, so the scenario stays
+  blocked. (2) The map row BP-TENANT-ADMIN-26 promises the delivery log and states `implemented`
+  while the code has no screen for it (row 11).
