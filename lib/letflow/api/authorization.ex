@@ -185,8 +185,10 @@ defmodule Letflow.Api.Authorization do
   * `:TasksReadAll` (roles stage 0 S0-5) — **not** route-level. Read by `evaluate_access/2` for
     `:TasksList` and by `Letflow.Routers.Tasks` for the inbox and by-id reads, through
     `reads_all_tasks?/2`: a `:TasksRead` holder without it sees only tasks addressed to the user, one
-    of its groups or one of its roles. Held by PLATFORM_ADMIN and TENANT_ADMIN (catch-alls),
-    PROCESS_DESIGNER, PROCESS_OPERATOR and TENANT_AUDITOR; non-assignable (0088 D4): not in
+    of its groups or one of its roles. Also read by `Letflow.Entities.OwnRecordGate` (REQ-629):
+    without it the generic entity read routes answer only the caller's own exam sessions. Held by
+    PLATFORM_ADMIN and TENANT_ADMIN (catch-alls), PROCESS_DESIGNER, PROCESS_OPERATOR and
+    TENANT_AUDITOR; non-assignable (0088 D4): not in
     `grantable/0`, modules cannot grant core permissions.
 
   Per design §5, this requirement deliberately adds **no** new
@@ -553,6 +555,9 @@ defmodule Letflow.Api.Authorization do
           | :EntityTypeHooksDryRun
           | :RecordTriggerBindingsList
           | :RecordTriggerBindingsManage
+          | :RecordTriggerOutboxList
+          | :RecordTriggerOutboxCount
+          | :RecordTriggerOutboxRequeue
           | :UnmatchedPlatformPath
           | :UnmatchedRoute
           | :Unknown
@@ -1463,6 +1468,14 @@ defmodule Letflow.Api.Authorization do
       when method in ["PUT", "DELETE"],
       do: :RecordTriggerBindingsManage
 
+  # REQ-638 part B (GH #3561, decision 0067 D2/D7): the tenant's dead record-trigger rows
+  # (Letflow.Routers.RecordTriggerOutbox). List, count and requeue all need :ScriptsPublish.
+  def endpoint_policy_key("GET", "/record-trigger-outbox"), do: :RecordTriggerOutboxList
+  def endpoint_policy_key("GET", "/record-trigger-outbox/count"), do: :RecordTriggerOutboxCount
+
+  def endpoint_policy_key("POST", "/record-trigger-outbox/:id/requeue"),
+    do: :RecordTriggerOutboxRequeue
+
   # GH 2534 PR 7b-2a (decision 0053 D5, D7): the tenant's script policy
   # (Letflow.Routers.ScriptPolicy, mounted at /script-policy). Distinct route keys over
   # existing permissions (design P3): reads -> :ScriptsWrite, writes -> :ScriptsPublish. 0051
@@ -2068,6 +2081,9 @@ defmodule Letflow.Api.Authorization do
   def required_permission(:EntityTypeHooksDryRun), do: :ScriptsWrite
   def required_permission(:RecordTriggerBindingsList), do: :ScriptsWrite
   def required_permission(:RecordTriggerBindingsManage), do: :ScriptsPublish
+  def required_permission(:RecordTriggerOutboxList), do: :ScriptsPublish
+  def required_permission(:RecordTriggerOutboxCount), do: :ScriptsPublish
+  def required_permission(:RecordTriggerOutboxRequeue), do: :ScriptsPublish
   def required_permission(:MyModulesRead), do: :MyModulesRead
   def required_permission(:MyAccessRead), do: :MyAccessRead
   def required_permission(:MyPreferencesSet), do: :MyPreferencesSet

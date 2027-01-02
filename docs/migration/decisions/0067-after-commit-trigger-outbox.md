@@ -149,12 +149,16 @@ cannot (see Consistency, 0053 D7).
   `record_trigger:` is not the reserved `sys:step:` prefix (`Records.step_key_prefix/0`, refused by
   `reject_step_key` with `:reserved_idempotency_key`); it is reserved by this record for the worker, and slice T-4
   adds it to the reserved-prefix refusal so that no request or process step can supply one.
-- **The write entry points (decided; the code read on 2026-10-25).** `Records.command_multi/3` is NOT used for
-  trigger results: it accepts only `kind: :create` (`check_step_command/1` answers `{:command_kind_not_supported,
-  kind}` otherwise), it refuses any command that carries its own `idempotency_key` or `line_key`
+- **The write entry points (decided; the code read on 2026-10-25, re-read on 2027-01-02).** `Records.command_multi/3`
+  is NOT used for trigger results: it accepts `kind: :create` and `kind: :update` and no other kind
+  (`check_step_command/1` answers `{:command_kind_not_supported, kind}` otherwise; the `:update` clause was added on
+  2026-11-09, so the revision read on 2026-10-25 carried `:create` only; the `:update` line is the module write
+  handler's form, `Letflow.Entities.HandlerWrites.update/3`, and a `StepWrites` line is create-only), it refuses any
+  command that carries its own `idempotency_key` or `line_key`
   (`reject_caller_keys`, `:invalid_step_source`) because it derives `sys:step:<origin id>:<line index>` from a
   mandatory `%StepSource{}` that describes a process-step origin, and a trigger has none; and a duplicate key is
-  `:idempotency_conflict`, never the original. Instead each write line goes through the public single-command
+  `:idempotency_conflict`, never the original. The conclusion holds on the other two grounds, so no slice changes.
+  Instead each write line goes through the public single-command
   paths with the authority `:tenant`: `Records.create_record/3` (mode `create`), `Records.update_record/3` (mode
   `update_self`) and `Records.upsert_record_by_external_ref/3` (mode `upsert_by_external_ref`), called in order
   INSIDE one outer `Repo.transaction/1` of the worker (each path's own `Repo.transaction` then joins it; an error of
@@ -279,8 +283,10 @@ cannot (see Consistency, 0053 D7).
 - **Depth cap per tenant.** The number of outbox rows in `pending` or `running` per tenant is capped (default
   **10 000**, config; the figure is a target to be measured in slice T-2). When the count is at the cap, the
   insert step of D1 FAILS the write with `trigger_backlog_full` (retriable by the caller, nothing committed). The
-  check runs ONLY when at least one active binding matches the write's type and event; a write with no matching
-  binding never reads the count and can never fail for this reason. Mapping by caller: a direct HTTP write answers
+  check runs ONLY when a row would actually be inserted: at least one active binding matches the write's type and
+  event AND that binding is not suppressed by the loop protection or the depth cap of D4; a write with no matching
+  binding, and a write whose only matching bindings are suppressed, never read the count and can never fail for this
+  reason. Mapping by caller: a direct HTTP write answers
   a refusal with a retry hint (status number under Not decided here); on the process-step path the insert step is a
   `{:line, i, :enqueue_trigger}` step of the shared Multi. **Decided engine-side handling (option a): backlog full
   is treated as contention.** Slice T-2 adds a clause to `Records.line_failure/3` so that `trigger_backlog_full`
@@ -296,8 +302,12 @@ cannot (see Consistency, 0053 D7).
   answers a retryable refusal `entity_write_refused` with code `trigger_backlog_full` (HTTP status under Not decided
   here), nothing committed, and the caller repeats the completion. `trigger_enqueue_failed` (a database fault of the
   insert) stays internal on every path, `{:entity_write_failed, i, :enqueue_trigger}` landing as `entity_write_failed`
-  (an incident as today): a real fault, not a refusal. T-2 tests both mappings through `HandlerWrites`,
-  `StepWrites`, the service-task route, the script-task route and the user-task completion route.
+  (an incident as today): a real fault, not a refusal. T-2 tests both mappings through `StepWrites`, the service-task
+  route, the script-task route and the user-task completion route, and proves the mapping of the `HandlerWrites` path
+  at the unit level, for a handler-range key: a test through a `HandlerWrites` write with a full backlog is not
+  possible, because a binding is refused for a module-managed type and `HandlerWrites` writes only module-managed
+  types, so a handler write never matches a binding, never reads the backlog count and can never be refused with
+  `trigger_backlog_full`.
   In practice a full backlog rarely drains within the short backoff (100/300 ms), so this route mostly lands a retryable refusal rather than recovering.
   Dropping a trigger silently would break D1, and backpressure to the writer is the fail-closed answer. The count
   is a bounded `count` over a partial index and takes no lock, so concurrent writers may overshoot the cap by the
@@ -418,7 +428,8 @@ Not in the list: bulk import volume handling, outbox pruning of `done` rows, a t
   - D5 "The triggering user id is recorded for attribution, not used for access": a trigger has no user at run
     time; the actor of the original write is recorded for attribution (D5).
 - **0054 / REQ-499** (no amendment): the process-step write path (`HandlerWrites`, `StepWrites` over
-  `Records.command_multi/3`, `sys:step:` keys, create-only) raises triggers through the shared Multi (D1) and its
+  `Records.command_multi/3`, `sys:step:` keys, the kinds of D3: `StepWrites` writes `kind: :create` only and
+  `HandlerWrites` writes `kind: :create` or `kind: :update`) raises triggers through the shared Multi (D1) and its
   semantics are unchanged; trigger RESULTS do not use `command_multi/3` (D3). D3's lock order is unchanged. Unlike
   0065 D1, no step-path refusal of the write is needed; the only step-path addition is the `trigger_backlog_full`
   refusal code (D6).

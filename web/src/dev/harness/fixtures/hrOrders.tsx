@@ -127,6 +127,18 @@ const refusedTransferSaveRoute: FixtureRoute = {
     body: { title: 'Fixture refusal', status: 422, detail: 'transfer_no_change' },
   }),
 }
+/** The draft of an order of an old year (T-5689): its date is older than the December of the year
+ *  before the approval, so the server refuses the approval of it. */
+const DRAFT_OLD_YEAR = { ...DRAFT, record_id: 'o-23', order_date: '2025-11-30' }
+/** The approval the server refuses: the banner of the order says why (the year of the order date
+ *  and the year of the approval, the rule of the year). */
+const refusedApproveRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/orders/o-23/approve' && method === 'POST',
+  reply: () => ({
+    status: 422,
+    body: { title: 'Fixture refusal', status: 422, detail: 'order_date_outside_period' },
+  }),
+}
 
 /** The facts of the life of an invented order (T-4829, the gap analysis P-03; the route of the gap
  *  analysis P-02): the oldest first, with the actor and the instant of every fact. The last fact has
@@ -174,6 +186,7 @@ const orderRoute: FixtureRoute = {
             DRAFT_NO_BASIS,
             DRAFT_NO_DATES,
             DRAFT_LONG_OVERTIME,
+            DRAFT_OLD_YEAR,
             TRANSFER_DRAFT,
             TRANSFER_DRAFT_NO_DATE,
             TRANSFER_APPROVED,
@@ -807,6 +820,18 @@ export const hrOrdersScreens: HarnessScreen[] = [
       page(
         <ClickTestIds ids={['hr-order-save']}>
           <HrOrdersPage orderId="o-3" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-5689: the approval the server refuses because the year of the order date is older than the
+    // December of the year before the approval. The banner of the order says the rule.
+    name: 'hr-order-refusal-date',
+    routes: [listRoute(ORDERS), refusedApproveRoute, orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-approve']}>
+          <HrOrdersPage orderId="o-23" />
         </ClickTestIds>,
       ),
   },

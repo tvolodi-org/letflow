@@ -28,6 +28,7 @@ defmodule Letflow.Routers.Entities.RecordHistory do
   alias Letflow.Entities.Definitions
   alias Letflow.Entities.FieldPolicy
   alias Letflow.Entities.Record.Decimals
+  alias Letflow.Entities.OwnRecordGate
   alias Letflow.Entities.RecordHistory
   alias Letflow.Instances
 
@@ -48,6 +49,7 @@ defmodule Letflow.Routers.Entities.RecordHistory do
 
     with {:ok, record_id} <- cast_record_id(raw_record_id),
          :ok <- RecordHistory.visible?(user_id, entity_type, record_id, scope, prefix),
+         :ok <- own_record(conn, entity_type, record_id, prefix),
          {:ok, raw_page_size} <- Pagination.parse_page_size_param(Map.get(query, "page_size")),
          {:ok, page_size} <- Pagination.validate_page_size(raw_page_size),
          {:ok, after_seq} <- decode_cursor(Map.get(query, "cursor")),
@@ -81,6 +83,15 @@ defmodule Letflow.Routers.Entities.RecordHistory do
       {:error, :invalid_schema_name} ->
         Response.internal_error(conn)
     end
+  end
+
+  # REQ-629: another user's exam session (or a row of one) is the same 404 as an absent record.
+  defp own_record(conn, entity_type, record_id, prefix) do
+    access = OwnRecordGate.access(conn)
+
+    if OwnRecordGate.record_readable?(access, entity_type, record_id, prefix),
+      do: :ok,
+      else: :not_found
   end
 
   # The sequence cursor of this route. Its prefix (`RH:`) differs from the instance history

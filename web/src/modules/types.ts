@@ -62,6 +62,10 @@ export interface ModuleDefinition {
   /** The words of the module's menu items in en, ru and kk, keyed by the route (`to`). Core code merges them
    *  into the menu's catalogue (`navMessages`); an entry with no word keeps its own English label. */
   navLabels?: ModuleWords
+  /** The route a bell row of one of the module's kinds opens, keyed by the kind (T-5755). The core bell names
+   *  no module, so the module declares its own route here and the core merges the map into the bell. A route
+   *  may hold the token `{ref}`: the bell replaces it with the reference of the row (T-5756). */
+  notificationLinks?: Record<string, string>
   /** The plain-word names of the module's permissions a company may give to a role (the groups page), keyed by atom. */
   permissionLabels?: ModuleWords
   /** The plain line under the box of a permission on the groups page, keyed by atom. */

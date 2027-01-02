@@ -74,7 +74,6 @@ import { listDetailSlice6Screens } from '../fixtures/listDetailSlice6'
 import { listDetailSlice7Screens } from '../fixtures/listDetailSlice7'
 import { pageHeaderNewMenuScreens } from '../fixtures/pageHeaderNewMenu'
 import { myProblemReportsScreens } from '../fixtures/myProblemReports'
-import { printTemplatesScreens } from '../fixtures/printTemplates'
 import { ledgerSettingsScreens } from '../fixtures/ledgerSettings'
 import { tokensT2187Screens } from '../fixtures/tokensT2187'
 import { companyNotFoundScreens } from '../fixtures/companyNotFound'
@@ -118,6 +117,7 @@ import { framedDateScreens, shownDatesScreens } from '../fixtures/shownDates'
 import { instancePanelsScreens } from '../fixtures/instancePanels'
 import { tokensT5433Screens } from '../fixtures/tokensT5433'
 import { notificationTemplatesT5433Screens } from '../fixtures/notificationTemplatesT5433'
+import { reportBuilderRedactedScreens } from '../fixtures/reportBuilderRedacted'
 import { none, own } from './frame'
 import type { HarnessScreen } from '../types'
 
@@ -189,7 +189,6 @@ export const moduleScreens: HarnessScreen[] = [
   ...own(listDetailSlice7Screens),
   ...pageHeaderNewMenuScreens,
   ...own(myProblemReportsScreens),
-  ...own(printTemplatesScreens),
   ...ledgerSettingsScreens,
   ...tokensT2187Screens,
   ...none(companyNotFoundScreens),
@@ -240,4 +239,6 @@ export const moduleScreens: HarnessScreen[] = [
   ...notificationTemplatesT5433Screens,
   // the dialogs of the page of a running process (T-5459)
   ...instancePanelsScreens,
+  // the report builder with a field the caller may not read in the run panel (L-15 S8)
+  ...reportBuilderRedactedScreens,
 ]

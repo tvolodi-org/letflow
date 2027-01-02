@@ -21,16 +21,32 @@ defmodule Letflow.Metrics.ExpositionTest do
     "letflow_db_query_duration_seconds",
     "letflow_http_requests_total",
     "letflow_http_errors_total",
-    "letflow_db_pool_queue_time_microseconds_total"
+    "letflow_scope_shadow_would_deny_total",
+    "letflow_db_pool_queue_time_microseconds_total",
+    "letflow_record_triggers_loop_suppressed_total"
   ]
 
-  test "renders a # HELP and # TYPE line for every one of the six OBS-02 families (plus the staleness gauge)" do
+  test "renders a # HELP and # TYPE line for every one of the registry families (plus the staleness gauge)" do
     body = Exposition.render()
 
     for name <- @prometheus_names do
       assert body =~ "# HELP #{name} ", "missing # HELP line for #{name}"
       assert body =~ "# TYPE #{name} ", "missing # TYPE line for #{name}"
     end
+  end
+
+  test "the record-trigger loop-suppression counter renders a sample line per reason" do
+    :telemetry.execute(
+      [:letflow, :record_triggers, :loop_suppressed],
+      %{count: 1},
+      %{reason: "in_chain"}
+    )
+
+    body = Exposition.render()
+
+    assert body =~ ~r/^letflow_record_triggers_loop_suppressed_total\{reason="in_chain"\} \d+$/m
+    assert body =~ "# HELP letflow_record_triggers_loop_suppressed_total "
+    assert body =~ "# TYPE letflow_record_triggers_loop_suppressed_total counter"
   end
 
   test "histogram families render _bucket/_sum/_count lines with a terminal +Inf bucket" do

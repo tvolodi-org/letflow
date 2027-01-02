@@ -31,7 +31,6 @@ import { signupMessages } from '@/i18n/signupMessages'
 import { entitiesMessages } from '@/i18n/entitiesMessages'
 import { solutionOverridesMessages } from '@/i18n/solutionOverridesMessages'
 import { importMessages } from '@/i18n/importMessages'
-import { printTemplatesMessages } from '@/pages/admin/printTemplatesMessages'
 import { companyConfigMessages } from '@/pages/admin/companyConfigMessages'
 import { notificationTemplatesMessages } from '@/pages/admin/notificationTemplatesMessages'
 import { usersImportMessages } from '@/pages/admin/usersImport/usersImportMessages'
@@ -617,10 +616,8 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('notificationTemplates', notificationTemplatesMessages)
   })
 
-  it('printTemplatesMessages: all en keys in ru/kk, no empty values', () => {
-    // T-5109: the catalog of the Print templates screen grew a typed interface (the texts of the
-    // screen, the editor and the preview), so it is checked as a structured catalog.
-    checkStructuredCatalog('printTemplates', printTemplatesMessages)
+  it('the removed Print templates screen leaves no catalog file behind (T-5732)', () => {
+    expect(globbedCatalogFiles()).not.toContain('pages/admin/printTemplatesMessages.ts')
   })
 
   it('companyConfigMessages: all en keys in ru/kk, no empty values', () => {
@@ -960,7 +957,6 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['entities', entitiesMessages],
       ['solutionOverrides', solutionOverridesMessages],
       ['import', importMessages],
-      ['printTemplates', printTemplatesMessages],
       ['companyConfig', companyConfigMessages],
       ['usersImport', usersImportMessages],
       ['processDiagram', processDiagramMessages],

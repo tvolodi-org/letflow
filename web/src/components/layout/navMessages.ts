@@ -14,7 +14,7 @@ export type NavAdminGroupId = 'people' | 'documents' | 'reference' | 'integratio
 
 export interface NavCatalog {
   groups: Record<NavGroupId, string>
-  /** REQ-945: the names of the five groups the 22 items of Company administration are drawn under. */
+  /** REQ-945: the names of the five groups the 21 items of Company administration are drawn under. */
   adminGroups: Record<NavAdminGroupId, string>
   items: Record<string, string>
   signOut: string
@@ -69,7 +69,6 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
       '/admin/tokens': 'Tokens',
       '/admin/audit': 'Audit',
       '/admin/process-metrics': 'Process metrics',
-      '/admin/print-templates': 'Print Templates',
       '/admin/notification-templates': 'Notification templates',
       '/admin/official-forms': 'Official forms',
       '/admin/currencies': 'Currencies',
@@ -125,7 +124,6 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
       '/admin/tokens': 'Токены',
       '/admin/audit': 'Аудит',
       '/admin/process-metrics': 'Метрики процессов',
-      '/admin/print-templates': 'Шаблоны печати',
       '/admin/notification-templates': 'Шаблоны уведомлений',
       '/admin/official-forms': 'Официальные формы',
       '/admin/currencies': 'Валюты',
@@ -181,7 +179,6 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
       '/admin/tokens': 'Токендер',
       '/admin/audit': 'Аудит',
       '/admin/process-metrics': 'Процесс метрикалары',
-      '/admin/print-templates': 'Басып шығару үлгілері',
       '/admin/notification-templates': 'Хабарландыру үлгілері',
       '/admin/official-forms': 'Ресми нысандар',
       '/admin/currencies': 'Валюталар',

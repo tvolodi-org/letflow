@@ -102,6 +102,19 @@ defmodule Letflow.Definitions.PackUpdateOverridesTest do
              )
   end
 
+  test "U7: a stored patch that is not a map is a conflict, not a crash" do
+    # INV-8: a row written by a path other than the product's writer (a data migration, a
+    # manual repair) can hold any jsonb value. The reader must not raise on it.
+    for patch <- [["not", "a", "map"], "not a map", 42, true] do
+      assert %{outcome: :override_conflict, warning: nil} =
+               PUO.evaluate(override(patch), :clean_update, graph("A"), graph("B"))
+    end
+
+    # The artefact absent from the incoming pack is orphaned before the patch is read.
+    assert %{outcome: :orphaned} =
+             PUO.evaluate(override(["not", "a", "map"]), :conflict, nil, nil)
+  end
+
   test "override_map never carries the patch" do
     row = override(@label)
     map = PUO.override_map(row, %{outcome: :kept, warning: nil})

@@ -9,20 +9,24 @@ defmodule Letflow.Scripts.FormValidation do
 
     1. the `Letflow.Scripts.form_validation_enabled?/0` flag (default off): off, the sandbox is
        never started and no row is read;
-    2. the pinned row is loaded under the tenant `prefix` (the only tenant selector; `facts` is
+    2. the tenant's own kill switch (`Letflow.Scripts.Policy.kill_switch_on?/1`, the same read
+       the record hook makes in `Letflow.Scripts.EntityWrite`): on (either latch, or the policy
+       row absent) the sandbox is never started, no row is read and the refusal is
+       `:scripts_disabled`; a database error in that read is never read as "off" (fail closed);
+    3. the pinned row is loaded under the tenant `prefix` (the only tenant selector; `facts` is
        never read for tenant data). `published` and `retired` rows run; an absent, draft,
        discarded or revoked row, a kind other than `form_validation`, a sha256 mismatch and a
        malformed pin are ONE result term, so a caller cannot tell a version of another tenant
        from one that does not exist (INV-5, INV-1);
-    3. the closed output schema and `Letflow.Scripts.Policy.check_restricted_inputs/2` against
+    4. the closed output schema and `Letflow.Scripts.Policy.check_restricted_inputs/2` against
        the CURRENT policy (decision 0062, every run): failure is the same rejection;
-    4. the facts are checked (`:input_invalid` when malformed);
-    5. restriction filter: unless `publisher_may_restricted?: true` is passed, the manifest's
+    5. the facts are checked (`:input_invalid` when malformed);
+    6. restriction filter: unless `publisher_may_restricted?: true` is passed, the manifest's
        `restricted_inputs` are treated as empty, so every labelled variable is omitted; with the
        opt-in, `Letflow.Engine.ScriptInput.build/4` applies the decision 0062 R6 label cover;
-    6. the sandbox runs with `fail_codes: []` and a wall clock of `min(manifest timeout_ms,
+    7. the sandbox runs with `fail_codes: []` and a wall clock of `min(manifest timeout_ms,
        max_timeout_ms/0)`;
-    7. the result is converted: the runner's `:script_failed` and any unknown outcome become
+    8. the result is converted: the runner's `:script_failed` and any unknown outcome become
        `:script_error` (REQ-581 open question 3); the runner's `detail` (author text, `fail`
        payload) is dropped; a successful output must pass the closed output schema and the
        verdict shape (`verdict/2`), else `:output_invalid`.
@@ -85,6 +89,7 @@ defmodule Letflow.Scripts.FormValidation do
         }
   @type error_code ::
           :script_rejected
+          | :scripts_disabled
           | :input_invalid
           | :script_error
           | :budget_exceeded
@@ -131,6 +136,7 @@ defmodule Letflow.Scripts.FormValidation do
   @spec run_measured(String.t(), map(), map(), keyword()) :: measured_result()
   def run_measured(prefix, pin, facts, opts \\ []) when is_binary(prefix) and is_list(opts) do
     with :ok <- check_flag(),
+         :ok <- check_switch(prefix),
          {:ok, rule} <- load_row(prefix, pin),
          :ok <- check_manifest(prefix, rule.manifest),
          :ok <- check_facts(facts),
@@ -145,6 +151,16 @@ defmodule Letflow.Scripts.FormValidation do
 
   defp check_flag do
     if Letflow.Scripts.form_validation_enabled?(), do: :ok, else: rejected()
+  end
+
+  # The tenant's own kill switch (the same read the record hook makes, `Letflow.Scripts.EntityWrite`),
+  # at the start of every attempt: on (either latch, or the policy row absent) the script does not
+  # run and the refusal is `:scripts_disabled`; a database error is never read as "off", it fails
+  # closed (INV-8) with a constant result and nothing logged from the exception.
+  defp check_switch(prefix) do
+    if Policy.kill_switch_on?(prefix), do: {:error, :scripts_disabled, @not_started}, else: :ok
+  rescue
+    _exception -> {:error, :script_error, @not_started}
   end
 
   defp load_row(prefix, %{script_key: key, script_version: version, script_sha256: sha})
