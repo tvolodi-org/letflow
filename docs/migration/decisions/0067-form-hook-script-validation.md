@@ -6,6 +6,10 @@ is its own requirement (D9).
 
 Date: 2026-10-25
 
+Amended: 2027-01-02 (owner ruling relayed by the PM, "all as recommended"): D8 keeps the 403 for a
+wrong assignee (ISS-0942), REQ-559 criterion 7 is amended to the same text, and the open question of
+the record is removed.
+
 Depends on: [0050](0050-foundation-modules-org-catalog-and-reference-contract.md) (F2);
 [0051](0051-org-scoped-role-grants-and-enforcement.md) (T12, T13);
 [0053](0053-tenant-scripted-rules.md) (hook 3, "Row-lock answer", D1, D5, D7, D8, T10);
@@ -209,10 +213,12 @@ step).
   `Engine.complete_task/3`. A caller who may not complete the task never reaches the hook and gets the
   answer it gets today for that task, so the hook adds no signal. A caller with no visibility of the task
   (another tenant, unknown id) gets the byte-identical not-found.
-- **Deliberate deviation from REQ-559 criterion 7:** for a caller who has visibility but is the wrong
-  assignee, the existing answer is 403 (ISS-0942), not the not-found answer. This record does not change it,
-  because collapsing it to 404 would reverse a settled choice and its test pins in a decision-only slice.
-  The question goes to the owner under Not decided here.
+- **The wrong assignee keeps the 403 (owner ruling, 2027-01-02).** For a caller who has visibility but is
+  the wrong assignee, the answer is 403 (ISS-0942), not the not-found answer. This record does not change
+  it, because collapsing it to 404 would reverse a settled choice and its test pins in a decision-only
+  slice. The owner ruled on 2027-01-02 ("all as recommended", relayed by the PM) to keep the 403, and
+  REQ-559 criterion 7 is amended to say the same. This is therefore no longer a deviation from that
+  criterion, and no question is open.
 
 ## D9. Slices
 
@@ -269,7 +275,6 @@ Owner-only or later-record questions:
   (a new ruling is needed).
 - The maximum number of `fields` entries in a refusal.
 - The HTTP status numbers of the infrastructure codes of D5.
-- Whether the 403 for a wrong assignee (ISS-0942) collapses to the not-found answer.
 - A hook 3 with entity reads (a new record), and a dynamic data API.
 - The behaviour of any future automatic completer (timer, script handler) beyond the rule that it runs the
   hook and fails closed, including its lock-timeout behaviour (measured in F-3).
