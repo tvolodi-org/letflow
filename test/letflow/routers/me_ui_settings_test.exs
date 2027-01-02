@@ -2,7 +2,11 @@ defmodule Letflow.Routers.MeUiSettingsTest do
   @moduledoc """
   T-1390: the tenant default `ui.document_layout_default` (tenant settings, written by the tenant
   admin through `PATCH /api/v1/tenant/settings`) and the effective layout read in
-  `GET /api/v1/me/preferences` (user preference, else tenant default, else `row`). Real router,
+  `GET /api/v1/me/preferences` (user preference, else tenant default, else `row`).
+
+  T-5759: the same answer carries the e-mail copy of the bell — the company switch
+  `notifications.email_copy` in `tenant_defaults` and the user's own `notifications.email` in
+  `effective` (`"on"` unless the user stored `"off"`). Real router,
   real tokens (D-098). `async: false`: tenant provisioning and the platform pin are VM-global.
   """
 
@@ -16,6 +20,8 @@ defmodule Letflow.Routers.MeUiSettingsTest do
   @settings "/api/v1/tenant/settings"
   @key "ui.document_layout"
   @dkey "ui.document_layout_default"
+  @email_key "notifications.email"
+  @copy_key "notifications.email_copy"
 
   setup do
     Fixture.unpin!()
@@ -49,8 +55,8 @@ defmodule Letflow.Routers.MeUiSettingsTest do
 
     body = read(a, worker)
     assert body["preferences"] == %{}
-    assert body["effective"] == %{@key => "tabs"}
-    assert body["tenant_defaults"] == %{@key => "tabs"}
+    assert body["effective"] == %{@key => "tabs", @email_key => "on"}
+    assert body["tenant_defaults"] == %{@key => "tabs", @copy_key => false}
   end
 
   test "E3 a user preference wins over the tenant default", %{a: a} do
@@ -60,9 +66,9 @@ defmodule Letflow.Routers.MeUiSettingsTest do
     assert set_default(a, admin, "tabs").status == 200
     assert call(:put, @prefs, a, alice, %{"preferences" => %{@key => "row"}}).status == 200
 
-    assert read(a, alice)["effective"] == %{@key => "row"}
-    assert read(a, alice)["tenant_defaults"] == %{@key => "tabs"}
-    assert read(a, bob)["effective"] == %{@key => "tabs"}
+    assert read(a, alice)["effective"] == %{@key => "row", @email_key => "on"}
+    assert read(a, alice)["tenant_defaults"] == %{@key => "tabs", @copy_key => false}
+    assert read(a, bob)["effective"] == %{@key => "tabs", @email_key => "on"}
   end
 
   test "E4 a non-admin cannot set the default (403 with a reason)", %{a: a} do
@@ -75,11 +81,11 @@ defmodule Letflow.Routers.MeUiSettingsTest do
 
   test "E5 nothing stored reads row; null resets to row", %{a: a} do
     admin = Fixture.mint_token!(a, ["TENANT_ADMIN"])
-    assert read(a, admin)["effective"] == %{@key => "row"}
+    assert read(a, admin)["effective"] == %{@key => "row", @email_key => "on"}
     assert set_default(a, admin, "tabs").status == 200
-    assert read(a, admin)["effective"] == %{@key => "tabs"}
+    assert read(a, admin)["effective"] == %{@key => "tabs", @email_key => "on"}
     assert set_default(a, admin, nil).status == 200
-    assert read(a, admin)["effective"] == %{@key => "row"}
+    assert read(a, admin)["effective"] == %{@key => "row", @email_key => "on"}
   end
 
   test "E6 an invalid value is refused with 422 and nothing changes", %{a: a} do
@@ -98,17 +104,27 @@ defmodule Letflow.Routers.MeUiSettingsTest do
     admin = Fixture.mint_token!(a, ["TENANT_ADMIN"])
     other = Fixture.mint_token!(b, ["TASK_WORKER"])
     assert set_default(a, admin, "tabs").status == 200
-    assert read(b, other)["effective"] == %{@key => "row"}
+    assert read(b, other)["effective"] == %{@key => "row", @email_key => "on"}
   end
 
   test "E8 garbage values fall through to row without raising", %{a: a} do
     user_id = Ecto.UUID.generate()
-    assert UserPreferences.tenant_defaults(%{@dkey => "grid"}) == %{@key => "row"}
-    assert UserPreferences.tenant_defaults(nil) == %{@key => "row"}
-    assert UserPreferences.effective(a.schema_name, user_id, %{@dkey => 7}) == %{@key => "row"}
+
+    assert UserPreferences.tenant_defaults(%{@dkey => "grid"}) == %{
+             @key => "row",
+             @copy_key => false
+           }
+
+    assert UserPreferences.tenant_defaults(nil) == %{@key => "row", @copy_key => false}
+
+    assert UserPreferences.effective(a.schema_name, user_id, %{@dkey => 7}) == %{
+             @key => "row",
+             @email_key => "on"
+           }
 
     assert UserPreferences.effective(a.schema_name, user_id, %{@dkey => "tabs"}) == %{
-             @key => "tabs"
+             @key => "tabs",
+             @email_key => "on"
            }
   end
 
@@ -122,5 +138,35 @@ defmodule Letflow.Routers.MeUiSettingsTest do
     for bad <- ["grid", "", 1, ["tabs"]] do
       refute Tenant.settings_changeset(tenant, %{"settings" => %{@dkey => bad}}).valid?
     end
+  end
+
+  test "E10 the company switch of the e-mail copy rides along with the tenant defaults", %{a: a} do
+    admin = Fixture.mint_token!(a, ["TENANT_ADMIN"])
+    worker = Fixture.mint_token!(a, ["TASK_WORKER"])
+
+    # absent = off (the company has the e-mail channel off)
+    assert read(a, worker)["tenant_defaults"][@copy_key] == false
+
+    conn = call(:patch, @settings, a, admin, %{@copy_key => true})
+    assert conn.status == 200, conn.resp_body
+    assert read(a, worker)["tenant_defaults"][@copy_key] == true
+
+    assert call(:patch, @settings, a, admin, %{@copy_key => false}).status == 200
+    assert read(a, worker)["tenant_defaults"][@copy_key] == false
+  end
+
+  test "E11 the user's own e-mail switch is effective per user", %{a: a} do
+    alice = Fixture.mint_token!(a, ["TASK_WORKER"])
+    bob = Fixture.mint_token!(a, ["TASK_WORKER"])
+
+    assert read(a, alice)["effective"][@email_key] == "on"
+
+    conn = call(:put, @prefs, a, alice, %{"preferences" => %{@email_key => "off"}})
+    assert conn.status == 200, conn.resp_body
+    assert read(a, alice)["effective"][@email_key] == "off"
+    assert read(a, bob)["effective"][@email_key] == "on"
+
+    assert call(:put, @prefs, a, alice, %{"preferences" => %{@email_key => "on"}}).status == 200
+    assert read(a, alice)["effective"][@email_key] == "on"
   end
 end
