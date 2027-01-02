@@ -11,7 +11,7 @@ Answers findings F-550-1 and F-550-2 of `docs/status/after-merge-review-t5649.md
 "0067" below). That file number is shared by two records; this one means the tenant `x_` layer.
 
 Read on `origin/main` at `37bfd9ae7`. Re-read for the slice I6 build on `origin/main` at
-`2b9ed01bd`; the code claims of sections 1, 4 and 6 were checked against that revision.
+`d5af685ab`; the code claims of sections 1, 4 and 6 were checked against that revision.
 
 ## 1. The problem
 
@@ -241,7 +241,8 @@ Replace step 1 of 0067 D1 with:
 > **Step 1, always excluded:** a type with `append_only: true`.
 >
 > **Step 2:** every other module-managed type with an active definition is extensible unless its
-> module's catalog entry says `extensible: false` (0067 OP-1 stays open: opt-out or opt-in).
+> module's manifest lists it in `:non_extensible_entity_types` (0067 OP-1 is settled by owner
+> choice C2: opt-OUT).
 
 The write-class clause is removed. It answers "may a process step write this type"
 (`lib/letflow/entities/process_writable.ex::writable?`), which says nothing about a tenant's own
@@ -249,7 +250,7 @@ fields, and module types all carry the one value `managed`. The two reasons 0067
 answered: module code cannot fill an `x_` field, and now the tenant can, through section 3.
 
 This is what the built check does today (`TypeExtensions` requires `managed_by` and refuses
-append-only), plus `extensible: false`, **built in slice I6** as the optional manifest key
+append-only), plus the closure of section 6.1, **built in slice I6** as the optional manifest key
 `:non_extensible_entity_types` (rule 22 of `Letflow.Modules.Catalog.validate/2`): the names of the
 module's own types that a tenant may not extend. `TypeExtensions` refuses a closed type with the
 same uniform `:not_found` as every other closed type, so a caller cannot tell a closed type from an
@@ -353,7 +354,7 @@ The owner took every recommendation of this table ("all as recommended", relayed
 | # | Choice | Options | Proposed | Decided |
 |---|---|---|---|---|
 | C1 | Who may fill `x_` values | TENANT_ADMIN only / also assignable to tenant-defined roles (0088) / whoever may write that module's records | TENANT_ADMIN, assignable to tenant-defined roles | **The proposed option.** A new tenant-scope permission `EntitiesExtensionValuesWrite`, held by TENANT_ADMIN (and PLATFORM_ADMIN in the platform tenant only) and assignable to a tenant-defined role. It gates the values route only. Built with the route (slice I2b). |
-| C2 | `x_` values on a posted, approved or closed record | always editable / frozen with the record (each module says when) | frozen; needs a per-module predicate, so until a module gives one its document types are `extensible: false` | **The proposed option.** A module gives the predicate; a module that gives none keeps its document types closed. The closure mechanism is the catalog flag of section 6, built in slice I6 as the manifest key `:non_extensible_entity_types`: the list of every platform module is set in that slice (section 6.1), so a document type is closed today, and it opens when its module gives the freeze predicate with the values route (slice I2b). |
+| C2 | `x_` values on a posted, approved or closed record | always editable / frozen with the record (each module says when) | frozen; needs a per-module predicate, so until a module gives one its document types stay closed | **The proposed option.** A module gives the predicate; a module that gives none keeps its document types closed. The closure mechanism is the catalog flag of section 6, built in slice I6 as the manifest key `:non_extensible_entity_types`: the list of every platform module is set in that slice (section 6.1), so a document type is closed today, and it opens when its module gives the freeze predicate with the values route (slice I2b). |
 | C3 | `x_` columns in a managed import | refused by name / imported by the same rules as section 3 | refused in the first release | **The proposed option.** An `x_` column or key is refused by name in a managed import (section 5.3). Built with the merge (slice I3). |
 | C4 | Byte cap of the `x_` portion of one record | a number | 64 KiB in total | **The proposed option.** 64 KiB in total, checked before any per-character work. Built with the values route (slice I2b). |
 
