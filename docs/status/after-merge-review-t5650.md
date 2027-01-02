@@ -8,7 +8,8 @@ code file an evidence line depends on, so every line citation below still holds 
 the branch now carries. Reviewer: the team's AI agent on task T-5650. The verdicts below answer
 the
 REVIEWER and SECURITY-REVIEWER questions after the merge. They are not an owner confirmation and
-they ratify no decision record. No finding is fixed here.
+they ratify no decision record. This review fixes no finding of its own; a finding closed later
+carries a "Fixed by" note under it (F-606-2 was closed by T-5686 on 2027-01-02).
 
 ## Verdicts
 
@@ -271,11 +272,12 @@ detach.
     `records.ex`, lines 1071 and 1092; the test R5b reads the real SQL and shows
     `seq < read < insert < audit < latest` and no lock on an existing row.
   - AC5, AC6: the lineage is read only from the `opts` channel
-    (`records.ex`, line 439 and lines 656 to 657; `lib/letflow/record_triggers/outbox.ex`, line 78); the
-    suppression rules and the depth cap are in `outbox.ex`, line 146 to 158, the cap is 3
+    (`records.ex`, line 439 and lines 656 to 657; `lib/letflow/record_triggers/outbox.ex::enqueue`); the
+    suppression rules and the depth cap are in `lib/letflow/record_triggers/outbox.ex::decide`, the cap is 3
     (`config/config.exs`, line 221).
   - AC7: the backlog count is a bounded count over the partial index with no lock
-    (`outbox.ex`, lines 94 to 105), and the refusal is raised before the insert (`outbox.ex`, lines 85 to 89);
+    (`lib/letflow/record_triggers/outbox.ex::backlog_full?`), and the refusal is raised before the insert
+    (`lib/letflow/record_triggers/outbox.ex::enqueue`);
     the cap defaults to 10 000 (`config/config.exs`, line 228).
   - AC9, AC13: `:trigger_backlog_full` is not in `@service_refusal_codes`
     (`lib/letflow/engine.ex`, lines 4347 to 4356), the service and script routes treat it as contention
@@ -285,7 +287,10 @@ detach.
     `lib/letflow/api/response.ex`, line 430 to 444), and the import upsert answers the same
     (`lib/letflow/routers/entities/record_import.ex`, lines 177 to 190).
   - AC10: every query carries the `:prefix` of the write's tenant
-    (`outbox.ex`, lines 67, 75, 104, 134 and 172); the table has no `tenant_id` column.
+    (`lib/letflow/record_triggers/outbox.ex::enqueue`,
+    `lib/letflow/record_triggers/outbox.ex::backlog_full?`,
+    `lib/letflow/record_triggers/outbox.ex::insert_rows` and
+    `lib/letflow/record_triggers/outbox.ex::suppress!`); the table has no `tenant_id` column.
 - Criterion 8 is met for `Records` and `StepWrites` (`records.ex`, line 1155 to 1158,
   `lib/letflow/entities/step_writes.ex`, line 1286) and **not met for `HandlerWrites`** — see F-606-1.
 - Criterion 12 is not met by the merged change: PR #3514 and #3526 carry a local file path as their
@@ -307,18 +312,24 @@ detach.
   committed") is therefore not satisfied, and cannot be satisfied while a binding on a managed
   type is refused. The requirement's sync note already carries this caveat; it needs to be
   recorded as an unmet criterion, not as delivered.
-- **F-606-2 (minor): the loop-suppression counter has no production subscriber.** The
+- **F-606-2 (minor, closed by T-5686): the loop-suppression counter had no production
+  subscriber.** The
   suppression emits `[:letflow, :record_triggers, :loop_suppressed]` with `%{count: 1}`
-  (`lib/letflow/record_triggers/outbox.ex`, lines 175 to 177) and the module's own doc calls it a
-  counter, but `lib/letflow/metrics/registry.ex` attaches no such family, so nothing counts the
-  suppression and no metric exposes it. Criterion 5's "the counter is incremented" holds only in
-  the sense that an event is emitted; the test attaches its own handler to observe it
-  (`test/letflow/record_triggers/outbox_test.exs`, line 509).
+  (`lib/letflow/record_triggers/outbox.ex::suppress!`) and the module's own doc calls it a
+  counter, but in the reviewed tree (`9c0b77f61`) `lib/letflow/metrics/registry.ex` attached no
+  such family, so nothing counted the suppression and no metric exposed it. Criterion 5's "the
+  counter is incremented" holds only in the sense that an event is emitted; the test attaches its
+  own handler to observe it (`test/letflow/record_triggers/outbox_test.exs`, line 509).
+  **Fixed by T-5686 (2027-01-02):** the metrics registry now attaches to
+  `[:letflow, :record_triggers, :loop_suppressed]` and counts it as
+  `letflow_record_triggers_loop_suppressed_total{reason="in_chain"|"depth_cap"}`, the reason
+  allow-list derived from `lib/letflow/record_triggers/outbox.ex::suppression_reasons` (the
+  closed set the outbox itself emits), and the family is exposed by `GET /metrics`.
 - **F-606-3 (minor): the requirement text and decision 0067 D6 say the backlog count is read
   whenever a binding matches; the code reads it only when a row would actually be inserted.** The
   requirement's description (d) and 0067 D6 ("the check runs ONLY when at least one active binding
   matches the write's type and event") are looser than the code, which counts only when the insert
-  will happen (`lib/letflow/record_triggers/outbox.ex`, line 85; the test B3 at
+  will happen (`lib/letflow/record_triggers/outbox.ex::enqueue`; the test B3 at
   `test/letflow/record_triggers/outbox_backlog_test.exs`, line 231 to 287 asserts it). The code's
   behaviour is the safer one and follows 0067 D4 ("the write that would have raised the refused
   trigger still commits"); the two texts should be aligned to the code. No code change is needed.
@@ -512,4 +523,5 @@ detach.
 `docs/requirements.yaml` carries one comment line under each of the five requirements, naming
 this file, the verdict and what is left. No status was flipped: every requirement has a finding
 above, and the two decision records are still PROPOSED and unratified. No decision record was
-edited, no finding was fixed, and no run-history event was appended.
+edited, this review fixed no finding, and no run-history event was appended. A finding closed
+later carries its own "Fixed by" note above (F-606-2 was closed by T-5686 on 2027-01-02).
