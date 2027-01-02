@@ -111,6 +111,18 @@ the candidate).**
 The switch `exam_notifications_enabled` stays off by default and the row does not stand behind it —
 turning the switch on is a deploy (an operator step), not a build.
 
+**Delivered (T-5755, 2 January 2027).** The slice is built: the kind `exam_assigned` is in the
+closed list of `lib/letflow/user_notifications.ex::Letflow.UserNotifications`, the row is written
+by `lib/letflow/modules/exam/notifications.ex::assigned` next to the mail of the same event (it
+does not stand behind `exam_notifications_enabled` — the switch is the switch of the exam MAIL
+channel, and the bell rows of the other kinds stand behind no switch either), and the texts of
+the three languages are in `web/src/components/layout/notificationMessages.ts::notificationMessages`.
+The link is declared by the module that owns the screen
+(`web/src/modules/exam/index.ts::examModuleDefinition`, the map `notificationLinks`) and merged into
+the bell by `web/src/modules/registry.ts::MODULE_NOTIFICATION_LINKS`: the core bell names no
+module, so it reads the route of the kind from the module that declares it. The rows above are the
+reading of `8e39d680d` and keep it; the fourth producer of the bell row came after that revision.
+
 ### S2 — The bell entry for a result
 
 **Left over: the bell entry for a result (the in-app notice of a finished piece of work).**
