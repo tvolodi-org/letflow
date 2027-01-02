@@ -2446,20 +2446,23 @@
         "actor": "TENANT_ADMIN",
         "forms": [],
         "functions": [
-          "Letflow.Scripts.Runtime"
+          "Letflow.Scripts.Runtime",
+          "Letflow.Scripts.FormValidation"
         ],
         "route": "PUT /api/v1/script-policy/kill-switch",
         "code_refs": [
           "lib/letflow/routers/script_policy.ex::PUT /api/v1/script-policy/kill-switch",
-          "lib/letflow/scripts/runtime.ex::Letflow.Scripts.Runtime"
+          "lib/letflow/scripts/runtime.ex::Letflow.Scripts.Runtime",
+          "lib/letflow/scripts/form_validation.ex::Letflow.Scripts.FormValidation"
         ],
-        "result": "the kill switch stops script runs"
+        "result": "the kill switch stops script runs: the service task, the record hook and the form check"
       }
     ],
     "inputs": [],
     "outputs": [],
     "refusals": [
-      "script_busy / killed: the run is refused, the record write fails closed"
+      "script_busy / killed: the run is refused, the record write fails closed",
+      "the kill switch on: the form check answers 409 scripts_disabled and the script does not run"
     ],
     "scenario": null,
     "status": "implemented",
