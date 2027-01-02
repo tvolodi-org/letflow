@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { useInstancePanelsText } from './instancePanelsMessages'
+import { useGlossary } from '@/i18n/glossary'
 
 interface CancelInstanceDialogProps {
   open: boolean
@@ -17,6 +19,8 @@ export function CancelInstanceDialog({
   onCancel,
   isPending,
 }: CancelInstanceDialogProps) {
+  const t = useInstancePanelsText()
+  const g = useGlossary()
   const [reason, setReason] = useState('')
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const firstFocusableRef = useRef<HTMLButtonElement | null>(null)
@@ -99,20 +103,19 @@ export function CancelInstanceDialog({
         }}
       >
         <h3 id="cancel-instance-title" style={{ marginTop: 0, marginBottom: '.5rem' }}>
-          Cancel instance?
+          {t('instances.cancel.title')}
         </h3>
 
         <p id="cancel-instance-description" style={{ marginTop: 0, color: 'var(--color-neutral-700)', fontSize: '.9rem' }}>
-          This will cancel instance {instanceName}. Running tasks and timers will be terminated.
-          This action cannot be undone.
+          {t('instances.cancel.body', { name: instanceName })}
         </p>
 
         <div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginBottom: '.5rem' }}>
-          Instance ID: <code>{instanceId}</code>
+          {t('instances.cancel.processId')} <code>{instanceId}</code>
         </div>
 
         <label htmlFor="cancel-reason" style={{ display: 'block', fontSize: '.85rem', color: 'var(--color-neutral-700)', marginBottom: '.25rem' }}>
-          Reason (optional)
+          {t('instances.cancel.reason')}
         </label>
         <textarea
           id="cancel-reason"
@@ -143,7 +146,7 @@ export function CancelInstanceDialog({
               cursor: 'pointer',
             }}
           >
-            Close
+            {g['action.close']}
           </button>
           <button
             onClick={onConfirmClick}
@@ -157,7 +160,7 @@ export function CancelInstanceDialog({
               cursor: isPending ? 'not-allowed' : 'pointer',
             }}
           >
-            {isPending ? 'Cancelling...' : 'Confirm cancellation'}
+            {isPending ? t('instances.cancel.cancelling') : t('instances.cancel.confirm')}
           </button>
         </div>
       </div>
