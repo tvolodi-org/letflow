@@ -308,6 +308,7 @@ defmodule Letflow.Routers.Entities do
   alias Letflow.Entities.Record.Decimals
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.ModuleReadGate
+  alias Letflow.Entities.OwnRecordGate
   alias Letflow.Entities.RequestAccess
   alias Letflow.Entities.Restrictions
   alias Letflow.Entities.ScopeResolver
@@ -1300,13 +1301,19 @@ defmodule Letflow.Routers.Entities do
     # REQ-518: the caller's allowed node set, read through the ONE gate (`ScopeGate` returns the
     # conn that carries the "scope applied" marker; every response below is sent on it).
     {conn, scope_set} = ScopeGate.scope_set(conn, :EntitiesQuery)
+    own = OwnRecordGate.access(conn)
 
     with {:ok, request} <- build_query_request(body),
          {:ok, opts} <- build_paginate_opts(body),
          {:ok, %{sets: sets}} <-
-           RequestAccess.check(principal_for_access(conn, user_id, prefix), :row, request, %{
-             exempt?: false
-           }),
+           RequestAccess.check(
+             principal_for_access(conn, user_id, prefix, own, request),
+             :row,
+             request,
+             %{exempt?: false}
+           ),
+         # REQ-629: after the guard, so the added filter is not a caller clause.
+         request = OwnRecordGate.narrow_request(own, request),
          {:ok, compiled} <- Compiler.compile(request, prefix, scope_set),
          {:ok, allowlist, primary_specs} <-
            Allowlist.load(request.entity_type, prefix, :with_specs),
@@ -1553,22 +1560,27 @@ defmodule Letflow.Routers.Entities do
   end
 
   # T-1864: the caller identity of `RequestAccess.check/4` plus the types a module's read
-  # permission refuses this caller (`ModuleReadGate`).
-  defp principal_for_access(conn, user_id, prefix),
-    do: %{user_id: user_id, prefix: prefix, module_denied: ModuleReadGate.denied(conn)}
+  # permission refuses this caller (`ModuleReadGate`) and those the own-sessions rule refuses
+  # (REQ-629, `OwnRecordGate`).
+  defp principal_for_access(conn, user_id, prefix, own, request) do
+    denied = MapSet.union(ModuleReadGate.denied(conn), OwnRecordGate.denied_types(own, request))
+    %{user_id: user_id, prefix: prefix, module_denied: denied}
+  end
 
   @spec run_query_aggregate(Plug.Conn.t(), map(), String.t(), String.t()) :: Plug.Conn.t()
   defp run_query_aggregate(conn, body, user_id, prefix) do
     {conn, scope_set} = ScopeGate.scope_set(conn, :EntitiesAggregate)
+    own = OwnRecordGate.access(conn)
 
     with {:ok, request} <- build_aggregate_request(body),
          {:ok, _guard_ok} <-
            RequestAccess.check(
-             principal_for_access(conn, user_id, prefix),
+             principal_for_access(conn, user_id, prefix, own, request),
              :aggregate,
              request,
              %{exempt?: false}
            ),
+         request = OwnRecordGate.narrow_request(own, request),
          {:ok, rows} <- Compiler.run_aggregate(request, prefix, scope_set) do
       Response.ok(conn, %{"results" => Enum.map(rows, &aggregate_result_map/1)})
     else
@@ -1741,6 +1753,7 @@ defmodule Letflow.Routers.Entities do
   @spec run_export(Plug.Conn.t(), map(), String.t(), String.t(), String.t()) :: Plug.Conn.t()
   defp run_export(conn, body, path_entity_type, user_id, prefix) do
     {conn, scope_set} = ScopeGate.scope_set(conn, :EntitiesRecordsExport)
+    own = OwnRecordGate.access(conn)
 
     with {:ok, format} <- parse_export_format(conn),
          :ok <- check_export_entity_type_match(body, path_entity_type),
@@ -1750,11 +1763,12 @@ defmodule Letflow.Routers.Entities do
          {:ok, opts} <- build_export_paginate_opts(body),
          {:ok, guard} <-
            RequestAccess.check(
-             principal_for_access(conn, user_id, prefix),
+             principal_for_access(conn, user_id, prefix, own, request),
              :row,
              request,
              %{exempt?: unredacted?}
            ),
+         request = OwnRecordGate.narrow_request(own, request),
          {:ok, compiled} <- Compiler.compile(request, prefix, scope_set),
          :ok <- audit_exempted(user_id, path_entity_type, prefix, guard.exempted),
          {:ok, allowlist, primary_specs} <-
