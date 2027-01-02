@@ -20,7 +20,9 @@ defmodule Letflow.RecordTriggers.Outbox do
   chain). A binding is suppressed when its id is already in the chain, or when `depth + 1` exceeds
   the cap (`:record_trigger_depth_cap`, default 3, application config only). Counter: the telemetry
   event `[:letflow, :record_triggers, :loop_suppressed]` (`%{count: 1}`, metadata `%{reason: ...}`,
-  no tenant, binding or record id).
+  no tenant, binding or record id); `Letflow.Metrics.Registry` counts it as
+  `letflow_record_triggers_loop_suppressed_total`, labelled by the reason of
+  `suppression_reasons/0` only.
 
   Tenant scope: every `Repo` call passes `prefix: ctx.prefix`; the table has no `tenant_id` column
   (decision 0006 D2). A failure of the step is rescued and returned as `{:error,
