@@ -78,6 +78,12 @@ web/coverage/
 # carried over, not tracked here.
 web/tests/screenshots/
 web/tests/reports/
+# The web guard reporter writes its violation report to <cwd>/tests/reports
+# (web/tests/guards/reporter.ts): a guard that runs from the ROOT of the repository
+# therefore writes a top-level `tests/` directory. Run output, regenerated on every
+# run, never a source. The pattern carries no trailing slash, so it covers a link of
+# the same name too (see the note at the head of this file).
+/tests
 # Per-run local-pipeline scratch state (bearer tokens, ephemeral process/task
 # ids captured by a local e2e run against docker-compose Postgres) -- not
 # fixture content, regenerated every run. Two files were committed by mistake

@@ -151,6 +151,23 @@ describe('NotificationBell', () => {
     expect(screen.getByText('SR-12')).toBeInTheDocument()
   })
 
+  it('PR-B2 the exam assignment kind has its text in every locale and opens the exam list', () => {
+    expect(notificationLink('exam_assigned', 'a1')).toBe('/exam')
+    expect(notificationLink('exam_assigned', null)).toBeNull()
+    for (const l of UI_LOCALES) {
+      expect(notificationText(notificationMessages[l], 'exam_assigned')).toBe(notificationMessages[l].kindExamAssigned)
+      expect(notificationMessages[l].kindExamAssigned).not.toBe(notificationMessages[l].kindUnknown)
+    }
+    state.data = { notifications: [row({ kind: 'exam_assigned', ref_id: 'a1', title: 'Safety Basics' })], unread_count: 1 }
+    renderBell()
+    fireEvent.click(screen.getByTestId('notification-bell-trigger'))
+    expect(screen.getByText(notificationMessages.en.kindExamAssigned)).toBeInTheDocument()
+    expect(screen.getByText('Safety Basics')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('notification-row'))
+    expect(markRead).toHaveBeenCalledWith(['n1'])
+    expect(screen.getByTestId('where')).toHaveTextContent('/exam')
+  })
+
   it('W4 every locale has every string', () => {
     const keys = Object.keys(notificationMessages.en).sort()
     for (const l of UI_LOCALES) {
