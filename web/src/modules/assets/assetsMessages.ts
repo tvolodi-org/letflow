@@ -124,6 +124,8 @@ const en: Record<string, string> = {
   'assets.error.card_inactive': 'The card is retired and cannot be changed.',
   'assets.error.inventory_number_locked': 'The inventory number cannot be changed after the first posted document.',
   'assets.error.kind_locked': 'The kind cannot be changed after the first posted document; use a change of kind document.',
+  // T-5459: the card cannot be retired while the asset still stands in the register. The text names the
+  // document the way the menu names it (the kind "Write off"), not a "disposal document" the menu has not.
   'assets.error.asset_in_register':
     'The asset is still in the register. First post a "Write off" document, or reverse the document that put it there, then retire the card.',
   'assets.card.lockedHint': 'Inventory number and kind are fixed after the first posting.',
