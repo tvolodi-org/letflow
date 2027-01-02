@@ -220,8 +220,9 @@ item says what a scoped caller meets: the rows of its own subtree of the declare
 the undeclared ones and the `:tenant_wide` types in full. The test
 `test/letflow/docs/roles_on_flip_docs_test.exs` derives the declaring modules from the compiled
 manifests of the production configuration, holds both documents to the same item and sweeps `docs/`
-for the sentence that became false. The first declaration of the tree was the org module's, on
-2 November 2026 — three days before the date this audit names in its findings below.
+for the sentence that became false. The first module declarations of the tree came on
+2 November 2026 (the locations, catalog_items, org and codes modules) — three days before the
+date this audit names in its findings below.
 
 ## Findings (defects of the tree this audit found)
 

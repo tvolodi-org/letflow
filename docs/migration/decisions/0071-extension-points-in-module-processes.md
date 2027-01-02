@@ -29,8 +29,11 @@ Files and records opened for this record:
 - `docs/migration/decisions/0069-solution-versioning-and-per-tenant-overrides.md` D2 and Boundary; also its layout and Sign-off wording.
 - `docs/agents/instructions/security-invariants.md`.
 - `lib/letflow/engine/service_task.ex`, `lib/letflow/engine/pin_resolver.ex`, `lib/letflow/engine/script_task_dispatcher.ex`, `lib/letflow/modules/module.ex`.
+- `lib/letflow/modules/catalog.ex`, `lib/letflow/definitions/graph.ex` and `lib/letflow/definitions.ex` (the manifest declaration and the site check of slice X1, opened on 2027-01-02 when the present-state section was corrected to the tree).
 
 ## What main already has (present state)
+
+The code item of this section was read on 2026-10-25 and re-read on 2027-01-02 at the trunk of the product; the record items are quoted from the records themselves.
 
 - **0039 D7.** A tenant sets values a module declared and never edits module definitions; the 3-way pack update is the fallback. The paragraph "Client scripts are not in scope" says declared extension points where a tenant attaches its own Lua need a runtime invocation path and an audit path, and ends with the sentence quoted in the header.
 - **0053 D0.** Supersedes that paragraph for client scripts: the registry exists as `script_rules`.
@@ -39,7 +42,7 @@ Files and records opened for this record:
 - **0053 D3.** A `:script` pin kind freezes `(key, version, sha256)` for a node `script_key` at `INSTANCE_STARTED`. It covers a node attribute only.
 - **0054 D1.** An `entity_writes` attribute on HUMAN_TASK and SERVICE_TASK nodes (20-line cap); D2 puts the write behind `Letflow.Engine.EntityPort`, one behaviour; D12 lists what does not change.
 - **0055 D4.** The tenant `x_` layer: an upgrade never writes, reorders or deletes it; a contradiction fails the plan or is a WARNING, as that section says. **D6**: a running instance keeps the definition version it started on. **D8**: an upgrade never touches tenant scripts, definitions or the `x_` layer (item 2), and the tenant id comes from auth only (item 7).
-- **Code.** `lib/letflow/engine/service_task.ex` has `@type route_kind :: :inline_url | :catalog_service | :script`; `lib/letflow/engine/pin_resolver.ex` has `pin_for/3`; `lib/letflow/engine/script_task_dispatcher.ex` exists; `lib/letflow/modules/module.ex` has the `manifest/0` callback. `grep -rni extension_point lib` prints nothing: no extension-point concept exists on main.
+- **Code (read on 2026-10-25, re-read on 2027-01-02 at the trunk of the product).** `lib/letflow/engine/service_task.ex` has `@type route_kind :: :inline_url | :catalog_service | :script | :platform_call | :module_call | :notify` (`:notify` was added on 2026-11-25 and `:module_call` on 2026-11-28; the revision this record read carried three members); `lib/letflow/engine/pin_resolver.ex` has `pin_for/3`; `lib/letflow/engine/script_task_dispatcher.ex` exists; `lib/letflow/modules/module.ex` has the `manifest/0` callback. **An extension-point concept exists on the trunk since slice X1 (REQ-574):** the manifest key `:extension_points` and its three validation errors are in `lib/letflow/modules/catalog.ex`, and the site check is `lib/letflow/definitions/graph.ex::check_extension_sites`, called from `lib/letflow/definitions.ex`. The attachment table, the tenant routes, the run-time dispatch, the upgrade plan and the pinning (X2 to X6) are not on the trunk.
 
 ## Decisions
 
@@ -120,11 +123,13 @@ Anything not listed is not allowed. REQ-045 is unchanged: no supervised process 
 
 ### D6. Authority and audit
 
-**Decision.** Recommendation (OP-9): attach and detach use the existing `DefinitionsWrite` permission, held by TENANT_ADMIN and PROCESS_DESIGNER in `priv/permission_matrix/effective.golden`, so the golden file and the auditor refused-set literal do not move. The script itself still needs `ScriptsPublish` by a person, with separation of duties as in 0053 D6; a module never activates or publishes a script (0053 D6). Audit events with stable codes: attach, detach, inactivation by an upgrade, and every skipped inactive attachment. Run results use the audit of 0053 D9.
+**Decision.** Recommendation (OP-9): attach and detach use the existing `DefinitionsWrite` permission, held by TENANT_ADMIN and PROCESS_DESIGNER in `priv/permission_matrix/core.golden` (the per-module golden of 2026-12-17 replaced the former `priv/permission_matrix/effective.golden`; the grants of `DefinitionsWrite` themselves did not move), so the golden file and the auditor refused-set literal do not move. The script itself still needs `ScriptsPublish` by a person, with separation of duties as in 0053 D6; a module never activates or publishes a script (0053 D6). Audit events with stable codes: attach, detach, inactivation by an upgrade, and every skipped inactive attachment. Run results use the audit of 0053 D9.
+
+**Reasons.** An existing permission keeps the golden file and the auditor refused-set literal where they are, and an attachment is a change of a tenant's own configuration, which is what `DefinitionsWrite` already carries. The publisher of the script stays a person (0053 D6), because a module may not publish one, and the run of the script keeps the audit of 0053 D9, so that a run has one audit vocabulary whatever the attachment kind is.
 
 **Not settled by the source:** which permission carries attach and detach (OP-9).
 
-**Sources.** 0053 D6, D9.
+**Sources.** 0053 D6, D9; `priv/permission_matrix/core.golden` (the grants of `DefinitionsWrite` to PROCESS_DESIGNER and to TENANT_ADMIN).
 
 ### D7. Isolation and sandbox
 
@@ -135,17 +140,21 @@ Anything not listed is not allowed. REQ-045 is unchanged: no supervised process 
 - **INV-10 and INV-5:** every slice that adds a route carries a cross-tenant negative test: tenant B cannot read, attach to, change or detach tenant A's attachment, and gets the same not-found as for an absent id.
 - Each route slice also states the count pins it moves (route inventory, route-scope snapshot, `__authz_routes__`) in its own design; the numbers are not fixed here because they change with main.
 
+**Reasons.** The attachment is tenant data, so it lives in the tenant schema like every other tenant row and the tenant comes from the auth context only (INV-1). The attached script is untrusted tenant code, so it runs under the existing sandbox with the existing limits and no wider host surface (INV-3). A route that reads or changes an attachment must not tell a user of another tenant that the attachment exists (INV-5, INV-10), which is why every route slice carries a cross-tenant negative test.
+
 **Sources.** `docs/agents/instructions/security-invariants.md` INV-1, INV-3, INV-5, INV-10; 0053 D4, D7, D11.
 
 ### D8. Existing tenants and modules
 
 **Decision.** A module without points changes nothing. The attachment table is new and empty, so no existing row needs handling. The feature flag defaults off.
 
+**Reasons.** A module that declares no point has no site to attach at, so nothing about it can change and no upgrade has to carry an attachment. The attachment table is new, so no existing tenant row is touched and no existing tenant needs a migration of one. The feature stays off by default, so that no tenant meets it before the owner has settled the open points of this record.
+
 **Sources.** Project rule that new flags default off.
 
 ### D9. Code slices
 
-None of these is filed or built; this record only lists them. Each has `depends_on` at least REQ-568, REQ-550 and REQ-562, and this record once accepted.
+None of these is filed or built by this record; the record only lists them. Each has `depends_on` at least REQ-568, REQ-550 and REQ-562, and this record once accepted. X1 has since been built (REQ-574): the manifest declaration and the point checks. X2 to X6 are not on the trunk.
 
 - **X1.** Manifest declaration, the point checks and the activation check for sites; no route. `depends_on`: OP-6 decided.
 - **X2.** Attachment table, tenant routes and permission. `depends_on`: X1, OP-9. Table and route slice: SECURITY-REVIEWER gate.
@@ -153,6 +162,10 @@ None of these is filed or built; this record only lists them. Each has `depends_
 - **X4.** Upgrade plan integration: warnings, inactive, list, tripwire. `depends_on`: X2, OP-8. SECURITY-REVIEWER gate.
 - **X5.** Pinning of attachments, only if OP-5 is decided for it. `depends_on`: X3. SECURITY-REVIEWER gate.
 - **X6.** Later: the entity-write attachment kind (0054 D1). `depends_on`: X3.
+
+**Reasons.** One slice is one change, so that a slice that adds a route, a tenant table or a run-time path carries its own SECURITY-REVIEWER gate and its own count pins; a slice that rests on an open point of this record cannot be built before the owner settles that point, so every row names its `depends_on`.
+
+**Sources.** This record's D1 to D8; 0039 D7 (the deferred decision this record answers); 0053 D1, D2, D7, D11 (the script registry, the route kind and the sandbox a slice builds on); 0054 D1 (the entity-write kind of X6); 0055 D2, D4, D8 (the upgrade survival X4 integrates).
 
 This record contains no implementation code.
 
