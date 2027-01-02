@@ -686,6 +686,37 @@ defmodule Letflow.Routers.SolutionPacksUpdateOverridesTest do
       conn = apply_update(token, ctx.a, pack_id, theirs, incoming)
       assert conn.status == 409, conn.resp_body
     end
+
+    test "a stored patch that is not a map: the keep_local advance does not crash", ctx do
+      pack_id = unique("s4shapeadv")
+      base = graph("A")
+      install!(ctx.a, pack_id, [{"bad", base}])
+      token = Fixture.mint_token!(ctx.a, [@admin])
+
+      # The same row as the case above: the jsonb column holds a list, not a map.
+      Repo.query!(
+        ~s|INSERT INTO "#{ctx.a.schema_name}".solution_pack_overrides (id, override_id, override_version, pack_id, artefact_type, artefact_id, made_against, patch, patch_hash, status, reason, created_by, inserted_at) VALUES (gen_random_uuid(), gen_random_uuid(), 1, $1, 'process_definition', 'bad', '1.0.0', '["not","a","map"]'::jsonb, 'h', 'active', 'raw', gen_random_uuid(), now())|,
+        [pack_id]
+      )
+
+      theirs = [art("bad", base)]
+      incoming = [art("bad", graph("B"))]
+
+      # INV-8: the tenant resolves the conflict with keep_local, so the row is advanced. The
+      # stored patch is not a map, so the advance must not raise (a 500), and the append-only
+      # history must not lose the row (REQ-596: an update never overwrites or deletes an
+      # override).
+      conn = apply_update(token, ctx.a, pack_id, theirs, incoming, [res("bad", "keep_local")])
+      assert conn.status == 200, conn.resp_body
+      assert entry(json(conn), "bad")["override_action"] == "advanced"
+
+      [_old, new] = override_rows(ctx.a)
+      assert Jason.decode!(Enum.at(new, 6)) == ["not", "a", "map"]
+      assert Enum.at(new, 8) == "active"
+      assert Enum.at(new, 9) == "pack update to 1.1.0: advanced"
+      assert [[action, _actor, _state]] = audit_entries(ctx.a)
+      assert action == "solution_pack.override_update_advanced"
+    end
   end
 
   # -- S4-permission -----------------------------------------------------------------------------

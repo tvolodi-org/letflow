@@ -428,7 +428,9 @@ detach.
   The sibling writer guards the same input (`check_patch/4`); the reader does not.
 - **Closed by T-5685 (2027-01-02): F-617-1, F-617-2 and F-617-3 are fixed.** F-617-1: the
   sentence of decision 0069 D3 and REQ-617's criterion 5 (and its description) now say what the
-  code does for `property_gone` — the behaviour is unchanged. F-617-2: an orphaned override no
+  code does for `property_gone` — the behaviour is unchanged: the artefact is still in the
+  incoming pack, so the base row follows the incoming content and the override is written with
+  status `orphaned` and audit action `property_gone`. F-617-2: an orphaned override no
   longer suppresses the pre-existing base conflict; the apply refuses it with 409
   `unresolved_conflict` again (`lib/letflow/definitions/pack_update_plan.ex::blocking_conflict?/1`).
   F-617-3: a stored patch that is not a map is read as an `override_conflict` and raises nothing
