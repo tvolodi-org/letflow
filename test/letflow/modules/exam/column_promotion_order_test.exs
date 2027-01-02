@@ -28,9 +28,16 @@ defmodule Letflow.Modules.Exam.ColumnPromotionOrderTest do
   So the failure is an artefact of the TEST FIXTURE's activation order, not of the product:
   `Letflow.ExamFixtures.activate_exam_definitions_after_pack_install!/1` activates the exam types
   in a non-DAG order and never promotes them. Nothing in the product's own install path does
-  that. The remedy belongs to the fixture (or to the operator who follows the README), not to
-  the platform -- see the task's findings for the one place where the platform hands a
-  non-DAG order to the table creator on its own (`Letflow.Modules.EnsureSeeds`).
+  that.
+
+  The one place where the PLATFORM hands a non-DAG order to the table creator on its own is
+  `Letflow.Modules.EnsureSeeds.run/5` (the upgrade/repair step): it hands the exam manifest's
+  `manages_entity_types` to `EntityActivation.ensure_promoted/2`, and that list was ALPHABETICAL
+  -- so `entity_certificate` was created before `entity_session` and the repair failed with the
+  same 42P01. `EntityActivation`'s own moduledoc states the rule ("the order is pack content,
+  not computed here"), so the order belongs to the module: T-5823 puts the exam manifest's list
+  into the FK-DAG order (the pack document's own order), and the third test below proves the
+  platform's repair step then creates every table and the real foreign key.
   """
 
   use Letflow.DataCase, async: false
@@ -43,6 +50,7 @@ defmodule Letflow.Modules.Exam.ColumnPromotionOrderTest do
   alias Letflow.Entities.Definitions
   alias Letflow.Entities.EventTypes
   alias Letflow.Modules.EntityActivation
+  alias Letflow.Modules.Exam
   alias Letflow.Modules.Installs
   alias Letflow.Repo
   alias Letflow.TenantFixture
@@ -198,6 +206,33 @@ defmodule Letflow.Modules.Exam.ColumnPromotionOrderTest do
       assert table_exists?(schema, "session_question")
 
       # The FK is a real Postgres constraint, not a name in a JSON blob.
+      assert foreign_key_target(schema, "entity_session_question", "session_id") ==
+               "#{schema}.entity_session"
+    end
+  end
+
+  describe "the platform's own repair step, given the order the exam manifest itself carries" do
+    test "creates every per-entity-type table and the real foreign key" do
+      %{schema_name: schema, actor_id: actor_id} = installed_tenant()
+
+      for entity_type <- @dag_order do
+        assert {:ok, _activated} =
+                 Definitions.activate_definition(entity_type, actor_id, "T-5823", schema)
+      end
+
+      # `Letflow.Modules.EnsureSeeds.run/5` (the platform's own upgrade/repair
+      # step) hands the manifest's `manages_entity_types` to this call, so the
+      # ORDER of that list is the order the tables are created in. It is the
+      # FK-DAG order (T-5823) -- with an alphabetical one the step created
+      # `entity_certificate` before `entity_session` and failed with 42P01.
+      assert {:ok, _created} =
+               EntityActivation.ensure_promoted(schema, Exam.manifest().manages_entity_types)
+
+      for entity_type <- @dag_order do
+        assert table_exists?(schema, entity_type),
+               "expected the per-entity-type table of #{entity_type} to exist"
+      end
+
       assert foreign_key_target(schema, "entity_session_question", "session_id") ==
                "#{schema}.entity_session"
     end

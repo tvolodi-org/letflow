@@ -70,7 +70,10 @@ defmodule Letflow.Entities.Record.GeneratedColumnWriteTest do
         )
 
       on_exit(fn ->
-        Ecto.Adapters.SQL.Sandbox.mode(Letflow.Repo, :auto)
+        # The on_exit callback runs in its own process, so the sandbox mode is
+        # entered through the helper the checker requires (an inline
+        # `Sandbox.mode(_, :auto)` outside its frozen allowlist fails the build).
+        SandboxAutoMode.enter_auto_mode!(Letflow.Repo)
 
         case TenantProvisioning.schema_name_for_tenant(tenant_id) do
           {:ok, schema_name} -> drop_schema!(schema_name)
@@ -160,7 +163,11 @@ defmodule Letflow.Entities.Record.GeneratedColumnWriteTest do
       create_active_definition!(schema)
 
       # A record of this type ALREADY exists -- the exam rows of the reported failure.
-      record = create_record!(schema, %{"title" => %{"kk" => "on bir", "ru" => "один"}, "status" => "draft"})
+      record =
+        create_record!(schema, %{
+          "title" => %{"kk" => "on bir", "ru" => "один"},
+          "status" => "draft"
+        })
 
       assert {:ok, table_name} = TenantProvisioning.table_name_for_entity_type("note")
       refute TenantProvisioning.entity_table_exists?(schema, table_name)
