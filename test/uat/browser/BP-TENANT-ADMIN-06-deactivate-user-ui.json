@@ -25,8 +25,8 @@
     },
     {
       "id": "U2", "actor": "admin",
-      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
-      "ui": [{ "fill": { "Slug": "${slug}" } }, { "fill": { "Name": "UAT deactivate user ${slug}" } }, { "fill": { "Hostname": "${slug}.${hostname_suffix}" } }, { "fill": { "Administrator e-mail": "${tenant_admin_username}" } }, { "fill": { "Tenant type": "test" } }, { "fill": { "Invitation language": "en" } }, { "screenshot": "form-filled" }],
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox. The name of the company holds none of the words the walk asks the screen for: the side menu shows that name on every screen, and a text check matches a part of a text in any case, so a company named after the row would answer for the button Deactivate and for the dialog Deactivate user.",
+      "ui": [{ "fill": { "Slug": "${slug}" } }, { "fill": { "Name": "UAT user offboarding ${slug}" } }, { "fill": { "Hostname": "${slug}.${hostname_suffix}" } }, { "fill": { "Administrator e-mail": "${tenant_admin_username}" } }, { "fill": { "Tenant type": "test" } }, { "fill": { "Invitation language": "en" } }, { "screenshot": "form-filled" }],
       "skip_if": { "var": "director_username", "not_equals": "" }
     },
     {
