@@ -144,6 +144,11 @@ defmodule Letflow.Modules.Exam do
       {"GET", "/grading-queue/:session_id/:question_id", :ExamGradingRead},
       {"POST", "/grading-queue/:session_id/:question_id/grade", :ExamGradingWrite}
     ],
+    # The generic reminder hook (the same shape as the assets module, REQ-754 criterion 2): the
+    # platform calls this function `function(prefix, now)` for every tenant the module is
+    # installed and active in, at most once per hour; the module keeps its own flag and install
+    # check inside it (`Letflow.Modules.Exam.Notifications.sweep/2`).
+    reminder_function: {Letflow.Modules.Exam.Notifications, :sweep},
     # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
     menu: [
       %{

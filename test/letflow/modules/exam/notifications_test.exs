@@ -9,15 +9,21 @@ defmodule Letflow.Modules.Exam.NotificationsTest do
 
   use Letflow.DataCase, async: false
 
+  import Ecto.Query, only: [from: 2]
   import ExUnit.CaptureLog
 
   alias Letflow.ExamFixtures
+  alias Letflow.Identity.User
   alias Letflow.LoginDiscoveryNotifierDouble, as: Double
+  alias Letflow.Modules.Catalog
+  alias Letflow.Modules.Exam
   alias Letflow.Modules.Exam.Notifications, as: ExamNotifications
   alias Letflow.Modules.Exam.Session
+  alias Letflow.Modules.TenantModule
   alias Letflow.Notifications
   alias Letflow.Notifications.Delivery
   alias Letflow.Repo
+  alias Letflow.Scheduler.ModuleReminderSweep
   alias Letflow.Support.RoleScopeGrantsFixture, as: RSG
   alias Letflow.Test.SmtpHelpers, as: S
   alias Letflow.UserNotifications
@@ -795,6 +801,90 @@ defmodule Letflow.Modules.Exam.NotificationsTest do
       assert row.trigger_ref == good.record_id
       Process.sleep(100)
       refute_received {:deliver_message, _}
+    end
+  end
+
+  describe "S3 the reminder sweep of the platform (the slice S3 of the L-06 audit)" do
+    test "the exam module declares the generic reminder hook and the catalog resolves it" do
+      assert Exam.manifest().reminder_function == {ExamNotifications, :sweep}
+      assert Catalog.reminder_function("exam") == {:ok, {ExamNotifications, :sweep}}
+
+      # the shape the platform's hook calls: function(prefix, now)
+      assert function_exported?(ExamNotifications, :sweep, 2)
+    end
+
+    test "one pass of the platform's sweep sends one reminder for the due assignment and none for the others" do
+      enable!()
+      fx = setup_session!("r597-s3a")
+      schema = fx.schema_name
+      now = ~U[2030-01-01 00:00:00Z]
+
+      # this candidate has a FINISHED session of the exam: no reminder for them
+      ExamFixtures.force_field!(schema, "session", fx.session_id, "status", {:put, "submitted"})
+      finished = assign_user!(fx, deadline: iso(DateTime.add(now, 23 * 3600)))
+
+      # a second candidate with no session of the exam
+      other = RSG.user!(schema)
+      other = Repo.get!(User, other.id, prefix: schema)
+
+      due =
+        ExamFixtures.assign!(schema, fx.exam.record_id, "user", other.id,
+          deadline: iso(DateTime.add(now, 23 * 3600))
+        )
+
+      late =
+        ExamFixtures.assign!(schema, fx.exam.record_id, "user", other.id,
+          deadline: iso(DateTime.add(now, 25 * 3600))
+        )
+
+      log =
+        capture_log(fn ->
+          assert :ok = ModuleReminderSweep.run(schema, now)
+        end)
+
+      # the clock of the sweep reached the module: the line names it
+      assert log =~ "exam reminder sweep"
+      assert log =~ "now=2030-01-01 00:00:00Z"
+
+      assert_receive {:deliver_message, _}, 2000
+      assert [row] = await_rows(schema)
+      assert row.template_key == "exam_reminder"
+      assert row.trigger_ref == due.record_id
+      refute row.trigger_ref in [finished.record_id, late.record_id]
+    end
+
+    test "the switch off writes nothing" do
+      Application.put_env(:letflow, :exam_notifications_enabled, false)
+      fx = setup_assignee!("r597-s3b")
+      schema = fx.schema_name
+      now = ~U[2030-01-01 00:00:00Z]
+
+      assign_user!(fx, deadline: iso(DateTime.add(now, 23 * 3600)))
+
+      assert :ok = ModuleReminderSweep.run(schema, now)
+      Process.sleep(100)
+      refute_received {:deliver_message, _}
+      assert rows(schema) == []
+    end
+
+    test "a tenant whose exam install is soft uninstalled gets no reminder" do
+      enable!()
+      fx = setup_assignee!("r597-s3c")
+      schema = fx.schema_name
+      now = ~U[2030-01-01 00:00:00Z]
+
+      assign_user!(fx, deadline: iso(DateTime.add(now, 23 * 3600)))
+
+      Repo.update_all(
+        from(t in TenantModule, where: t.module_id == "exam"),
+        [set: [status: :uninstalled]],
+        prefix: schema
+      )
+
+      assert :ok = ExamNotifications.sweep(schema, now)
+      Process.sleep(100)
+      refute_received {:deliver_message, _}
+      assert rows(schema) == []
     end
   end
 end
