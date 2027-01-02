@@ -352,11 +352,15 @@ defmodule Letflow.Modules.Stock do
   ## The receipt line totals (L-15 S4, version 0.36.0, spec `docs/assets/government-lists.md` section 2)
 
   `quantity`, `unit_price` and `line_value` of `stock_receipt_line` are `queried: true`, so a saved report
-  may filter, group by and sum them (`sum` takes decimals only,
+  may filter, group by and sum them (`sum` takes integer and decimal fields,
   `Letflow.Entities.Query.Compiler.check_aggregate_field_type/2`). The price and the value stay on the
   document and are never posted to the ledger (decision 0079 D2); the report only reads them. A tenant
   that installed an earlier version gets the new definition through the in-place module upgrade; the
-  change is class B (the definition changed).
+  change is class A with the reason `queried_promoted`
+  (`Letflow.Modules.UpgradePlan.classify_entity/2`), because no stored value changes and nothing has to
+  be created. The table of such a tenant is never altered, so it has no column for the three fields:
+  the allowlist resolves them as JSON fields and the report reads them from the record's own
+  `field_values`.
 
   ## Slots and their order (append-only, rule 12)
 

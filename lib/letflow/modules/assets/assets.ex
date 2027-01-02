@@ -194,11 +194,15 @@ defmodule Letflow.Modules.Assets do
 
   **The card totals** (L-15 S4, version 0.39.0, spec `docs/assets/government-lists.md` section 3):
   `acquisition_cost`, `accumulated_depreciation` and `book_value` are `queried: true` on
-  `assets_card`, so a saved report may filter, group by and sum them (`sum` takes decimals only,
-  `Letflow.Entities.Query.Compiler.check_aggregate_field_type/2`). The shipped "Asset list" report
-  groups by `kind` and sums the three, which is the summary the spec asks for. A tenant that
-  installed an earlier version gets the new definition through the in-place module upgrade; the
-  change is class B (the definition changed), so the upgrade plan lists the card as a new version.
+  `assets_card`, so a saved report may filter, group by and sum them (`sum` takes integer and
+  decimal fields, `Letflow.Entities.Query.Compiler.check_aggregate_field_type/2`). The shipped
+  "Asset list" report groups by `kind` and sums the three, which is the summary the spec asks
+  for. A tenant that installed an earlier version gets the new definition through the in-place
+  module upgrade; the change is class A with the reason `queried_promoted`
+  (`Letflow.Modules.UpgradePlan.classify_entity/2`), because no stored value changes and nothing
+  has to be created. The table of such a tenant is never altered, so it has no column for the
+  three fields: the allowlist resolves them as JSON fields and the report reads them from the
+  record's own `field_values`.
 
   **Storekeeper grant** (T-1570, version 0.16.0, D-097): the setting `storekeeper_grants` (subset of
   `AssetsRead`, `AssetsPost`) lets a tenant's STOREKEEPER read and post assets. `role_grants` stays empty
