@@ -272,6 +272,16 @@ defmodule Letflow.Modules.Hr.HiringTest do
     |> Enum.map(& &1.field_values)
   end
 
+  # The contract row of a tenant (with its record id and its version).
+  defp contract_row(t) do
+    Repo.one(
+      from(r in Letflow.Entities.Record.Latest,
+        where: r.entity_type == "hr_contract" and not r.deleted
+      ),
+      prefix: t.schema_name
+    )
+  end
+
   # The attributes of a contract, as the form of the panel sends them.
   defp contract_attrs(over \\ %{}) do
     Map.merge(
@@ -318,6 +328,32 @@ defmodule Letflow.Modules.Hr.HiringTest do
     assert rewritten["salary"] == 300_000
     assert rewritten["work_place"] == "Astana"
     assert rewritten["employee_id"] == cand
+  end
+
+  # REQ-550 slice I3 (design `docs/design/x-values-on-module-managed-types.md` section 5.2): the
+  # comparison of a whole document drops the tenant's `x_` keys from both sides, so a tenant value
+  # on the contract does not make the module believe the contract changed (and write again).
+  test "C-1x: a tenant x_ value on the contract does not make the module write again", ctx do
+    %{a: a, o: o, cand: cand} = ctx
+
+    attrs = contract_attrs()
+
+    assert {:ok, id} = Hiring.save_contract(a.schema_name, cand, attrs, o)
+
+    row = contract_row(a)
+    assert row.record_id == id
+
+    Repo.update_all(
+      from(r in Letflow.Entities.Record.Latest, where: r.record_id == ^row.record_id),
+      [set: [field_values: Map.put(row.field_values, "x_note", "tenant value")]],
+      prefix: a.schema_name
+    )
+
+    assert {:ok, ^id} = Hiring.save_contract(a.schema_name, cand, attrs, o)
+
+    after_row = contract_row(a)
+    assert after_row.last_event_global_seq == row.last_event_global_seq
+    assert after_row.field_values["x_note"] == "tenant value"
   end
 
   test "C-2: a broken rule writes nothing", ctx do

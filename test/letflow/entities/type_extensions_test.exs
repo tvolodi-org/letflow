@@ -253,7 +253,7 @@ defmodule Letflow.Entities.TypeExtensionsTest do
   end
 
   describe "the x_ keys of a document (REQ-550 slice I3)" do
-    test "a key that is not a binary is not a key of the layer", ctx do
+    test "a key that is not a binary is not a key of the layer", _ctx do
       assert TypeExtensions.extension_keys(%{"x_note" => 1, :x_atom => 2, "name" => 3}) == [
                "x_note"
              ]
