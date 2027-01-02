@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
 import { procurementRouteObjects } from '../procurementRoutes'
+import { choose } from './procurementPickerDriver'
 
 expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
@@ -25,8 +26,15 @@ const DETAIL = { document_id: 'doc-1', current_version_no: 1, content_hash: null
  *  10 x 3.50 is "35", never "35.00"). */
 const DRAFT = { document_id: 'doc-1', version_no: 1, status: 'draft', content: { total: '35', lines: [{ line_total: '35' }] } }
 const ISSUED = { document_id: 'doc-1', version_no: 1, content_hash: null, number: 'PR-1', state: 'submitted' }
-/** The fields the form is filled with: one material line. */
-const FILL = [['Department', 'd-1'], ['Justification', 'Paper for the office'], ['Required date', '2026-12-31'], ['Description', 'A4 paper'], ['Quantity', '10'], ['Unit', 'u-1'], ['Estimated unit cost', '3.50']]
+/**
+ * The fields the form is filled with: one material line. The department and the unit of measure are RECORDS:
+ * they are chosen from the list of the shared picker (REQ-970 slice E), the other fields are typed.
+ */
+const FILL = [['Justification', 'Paper for the office'], ['Required date', '2026-12-31'], ['Description', 'A4 paper'], ['Quantity', '10'], ['Estimated unit cost', '3.50']]
+/** The test id of the picker of the department (the header of the form). */
+const DEPARTMENT = 'pr-department_id'
+/** The test id of the picker of the unit of measure of the first line. */
+const UNIT_PICKER = 'pr-line-0-unit_id'
 
 function Routes() {
   return useRoutes(procurementRouteObjects)
@@ -44,7 +52,9 @@ function renderAt(permissions = ['ProcurementRequestWrite', 'ProcurementRequestR
   )
 }
 async function fill() {
-  await screen.findByLabelText('Department')
+  await screen.findByTestId(`${DEPARTMENT}-input`)
+  await choose(DEPARTMENT, 'd-1')
+  await choose(UNIT_PICKER, 'u-1')
   for (const [label, value] of FILL) fireEvent.change(screen.getByLabelText(label), { target: { value } })
 }
 const callsTo = (path: string) => client.post.mock.calls.filter((c) => c[0] === path)
@@ -176,13 +186,12 @@ describe('purchase request form', () => {
     expect(await screen.findByText('Something went wrong loading this content.')).toBeInTheDocument()
     broken = false
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByLabelText('Department')).toBeInTheDocument()
+    expect(await screen.findByTestId(`${DEPARTMENT}-input`)).toBeInTheDocument()
   })
 
   it('submits the draft with its version, its hash and the same key when the submit is retried', async () => {
     let busy = true
     client.post.mockImplementation(async (path: string, body: unknown) => {
-      if (path === ENTITIES) return { items: [], next_cursor: null }
       if (path === `${API}/doc-1/submit` && busy) throw { status: 503, message: 'busy, retry shortly' }
       return answer(path, body)
     })

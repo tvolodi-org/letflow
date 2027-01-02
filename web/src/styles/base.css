@@ -921,6 +921,20 @@ samp {
   .lf-meters .lf-form__row > .lf-refpicker,
   .lf-cardclass .lf-form__row > .lf-refpicker { width: 100%; }
 }
+/* REQ-970 slice E (the design of 1 Jan 2027): the pickers of the purchase request form take the whole width of
+   the row of the form on a phone, like the pickers of the maintenance screens (T-5408). The department of the
+   header and the unit of a line were narrower than the fields beside them. */
+@media (max-width: 640px) {
+  .lf-procurement .lf-form__row > .lf-refpicker { width: 100%; }
+}
+/* REQ-970 slice E (the design of 1 Jan 2027): the last field of a section of the purchase request form does not
+   touch the rule of the next section: the two sections of the form keep the normal gap of a section (16 px)
+   between them, so the field "Required date" stands clear of the line under it. */
+.lf-procurement > .lf-form__section + .lf-form__section { margin-top: var(--space-4); }
+/* REQ-970 slice E (the design of 1 Jan 2027, the list of 04:01 to 04:06): the rule under the button that adds
+   a line does not touch the button either: it keeps the same normal gap of a section (16 px), the way the rule
+   of the next section keeps it under the last field of the one before it. */
+.lf-procurement > .lf-form__actions { margin-top: var(--space-4); }
 
 /* T-5364: the how-to steps of the official forms are a sequence, so they show their numbers. */
 .lf-of-howto { list-style: decimal; margin: 0; padding-inline-start: var(--space-6); }
