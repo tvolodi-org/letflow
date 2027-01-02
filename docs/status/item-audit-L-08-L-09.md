@@ -2,8 +2,9 @@
 
 Audit date: 2027-01-02.
 Product revision read: the product's `origin/main` = `2b9ed01bd` (the trunk this audit started from). The trunk
-moved to `d5af685ab` while the audit ran; that commit changes no file this page cites (checked with
-`git diff --name-only 2b9ed01bd origin/main`), and every measurement below was taken again at `d5af685ab`.
+moved twice while the audit ran: to `d5af685ab`, and to `8920e5234` in the last round. Neither move changes a file
+this page cites — `git diff --name-only 2b9ed01bd origin/main` names the solution-pack override files, the
+requirement register and three sibling audit pages — and every measurement below was taken again at `8920e5234`.
 
 Method: every part was checked in the CODE of that revision, read through `git show origin/main:<path>`. The item
 titles, outcomes and dashboard statuses come from the team's own engine state (`state/team.db`, table `items`), not
@@ -176,7 +177,7 @@ Left over: L09-S2 — the appearance screen in the menu (buildable).
 Left over: L09-S3 — the mobile tier shows the tenant's logo and colours (buildable; queue it with the mobile tier).
 Left over: L09-S4 — the printed documents carry the tenant's branding (buildable).
 
-## Measured at `d5af685ab`
+## Measured at `8920e5234`
 
 - `git grep -ln "script-rules" -- web/src` → 0 files: no screen of the web app names the script registry.
 - `git grep -ln "ScriptsWrite\|ScriptsPublish" -- web/src` → 0 files outside `web/src/auth/access/fixtures.ts`:
