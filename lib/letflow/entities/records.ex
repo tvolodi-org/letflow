@@ -159,6 +159,25 @@ defmodule Letflow.Entities.Records do
   promoted-column row must still carry `deleted: true` in the per-entity-type
   table too, not be skipped.
 
+  ## The tenant `x_` values of a MODULE write (REQ-550 slice I3, decision 0067 D2)
+
+  A module write never sets, changes or clears a tenant's `x_` values, and never loses them
+  (`docs/design/x-values-on-module-managed-types.md` section 5):
+
+    * the document a module supplies loses every `x_` key before the validation and the size
+      check, and the module's own cap is measured without the `x_` portion (the new and the
+      stored document);
+    * the written document is completed INSIDE the write transaction, from the record row locked
+      `FOR UPDATE` (an update, a delete) or from the defaults of the type's active extension rows
+      (a create). The completion is the `payload_completion` step of
+      `Letflow.EventStore.append_multi/3`: it runs after the type's sequence lock and the
+      idempotency claim and before the event is inserted, so the event, the latest row, the
+      promoted columns and the trigger outbox all carry the completed document;
+    * the tenant's values are never validated on this path: a tenant that tightens a field can
+      never stop a posting or an approval;
+    * the replay match and the `:unchanged` comparison of an upsert drop the `x_` keys from both
+      sides, so a tenant edit between a module write and its retry still returns the original.
+
   ## Process-step writes (decision 0054, GH #2587)
 
   See `lib/letflow/design/gh2587-req499-pr-a-prerequisites.md` section 3.3.
@@ -189,7 +208,7 @@ defmodule Letflow.Entities.Records do
   """
 
   import Ecto.Query, only: [where: 3, select: 3]
-  import Letflow.Entities.ManagedTypes, only: [is_authority: 1, owner?: 1]
+  import Letflow.Entities.ManagedTypes, only: [is_authority: 1]
 
   alias Ecto.Multi
   alias Letflow.Entities.Definition.Validator.Violation
@@ -1383,7 +1402,7 @@ defmodule Letflow.Entities.Records do
   # REQ-550 slice I3: a module write takes no `x_` name from `preserve_keys` (design section 5.1):
   # the tenant's values are not the module's to preserve.
   defp preserve_keys(%{preserve_keys: %MapSet{} = keys}, authority),
-    do: if(owner?(authority), do: MapSet.reject(keys, &extension_key?/1), else: keys)
+    do: if(ManagedTypes.owner?(authority), do: MapSet.reject(keys, &extension_key?/1), else: keys)
 
   defp preserve_keys(_attrs, _authority), do: MapSet.new()
 
@@ -1394,7 +1413,11 @@ defmodule Letflow.Entities.Records do
   defp extension_key?(key), do: is_binary(key) and String.starts_with?(key, "x_")
 
   defp drop_extension_values(document, authority),
-    do: if(owner?(authority), do: TypeExtensions.drop_extension_values(document), else: document)
+    do:
+      if(ManagedTypes.owner?(authority),
+        do: TypeExtensions.drop_extension_values(document),
+        else: document
+      )
 
   # The stored document the size cap is measured against: without the `x_` portion for a module
   # write (design section 5.1 rule 4).
@@ -1534,7 +1557,7 @@ defmodule Letflow.Entities.Records do
   #
   # A tenant write has no completion: its document is final before the transaction.
   defp payload_completion(%{authority: authority} = ctx) do
-    if owner?(authority) do
+    if ManagedTypes.owner?(authority) do
       fn repo, _changes -> complete_module_document(repo, ctx) end
     end
   end
@@ -1940,7 +1963,7 @@ defmodule Letflow.Entities.Records do
       # REQ-550 slice I3 (design section 5.2): a module write takes no part in the tenant's `x_`
       # values, so the replay match drops them from BOTH sides: a tenant edit between a module
       # write and its retry still returns the original.
-      drop_extension_values: owner?(Map.get(ctx, :authority))
+      drop_extension_values: ManagedTypes.owner?(Map.get(ctx, :authority))
     }
   end
 

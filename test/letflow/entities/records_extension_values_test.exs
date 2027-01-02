@@ -31,6 +31,7 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
   alias Letflow.Entities.ManagedImport
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
+  alias Letflow.Entities.StepSource
   alias Letflow.Entities.TypeExtensions
   alias Letflow.EntityWritesFixture, as: Fx
   alias Letflow.EventStore.Event
@@ -110,6 +111,7 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
         )
 
       assert updated.field_values == %{"name" => "site two", "x_note" => "tenant value"}
+
       assert stored_values(ctx.schema, record.record_id) == %{
                "name" => "site two",
                "x_note" => "tenant value"
@@ -159,12 +161,17 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
     test "a module create applies no value of a retired extension row", ctx do
       {:ok, row} =
         TypeExtensions.create_extension_audited(
-          %{"entity_type" => @type_name, "name" => "x_kind", "spec" => %{"type" => "string", "default" => "v"}},
+          %{
+            "entity_type" => @type_name,
+            "name" => "x_kind",
+            "spec" => %{"type" => "string", "default" => "v"}
+          },
           %{user_id: ctx.user.id},
           ctx.schema
         )
 
-      {:ok, _retired} = TypeExtensions.retire_extension_audited(row.id, %{user_id: ctx.user.id}, ctx.schema)
+      {:ok, _retired} =
+        TypeExtensions.retire_extension_audited(row.id, %{user_id: ctx.user.id}, ctx.schema)
 
       record = create_record(ctx.schema)
 
@@ -187,12 +194,50 @@ defmodule Letflow.Entities.RecordsExtensionValuesTest do
 
       assert updated.field_values["x_note"] == "not an integer"
     end
+
+    test "a command_multi line of a module write carries the x_ values", ctx do
+      record = create_record(ctx.schema)
+      put_extension_values(ctx.schema, record.record_id, %{"x_note" => "tenant value"})
+
+      task_id = Ecto.UUID.generate()
+
+      source =
+        struct!(StepSource, %{
+          kind: "process_step",
+          instance_id: Ecto.UUID.generate(),
+          task_id: task_id,
+          node_id: "approve_site",
+          definition_id: Ecto.UUID.generate(),
+          definition_version: "3",
+          line_index: 0,
+          activator_id: Ecto.UUID.generate()
+        })
+
+      command = %{
+        kind: :update,
+        entity_type: @type_name,
+        record_id: record.record_id,
+        expected_last_event_global_seq: record.last_event_global_seq,
+        field_values: %{"name" => "site two"},
+        actor_id: @actor_id,
+        source: source
+      }
+
+      assert {:ok, multi} = Records.command_multi(command, ctx.schema, owner())
+      assert {:ok, _changes} = Repo.transaction(multi)
+
+      assert stored_values(ctx.schema, record.record_id) == %{
+               "name" => "site two",
+               "x_note" => "tenant value"
+             }
+    end
   end
 
   # ── the replay ignores the x_ keys ──────────────────────────────────────────────────────────
 
   describe "the replay of a module write ignores the x_ keys" do
-    test "a module write retried with the same key after a tenant edit returns the original", ctx do
+    test "a module write retried with the same key after a tenant edit returns the original",
+         ctx do
       record = create_record(ctx.schema)
       put_extension_values(ctx.schema, record.record_id, %{"x_note" => "one"})
 

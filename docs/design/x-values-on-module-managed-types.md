@@ -3,8 +3,10 @@
 Status: **ACCEPTED** (owner decision of 2 January 2027, "all as recommended"; the choices are
 recorded in section 9). Built in slices: **I6 is built** (the catalog flag
 `:non_extensible_entity_types`, the closed-type list of every platform module and the rule that a
-module may not use an `x_` key). I3 (the merge into write validation), I2b (the values route and
-the permission `EntitiesExtensionValuesWrite`) and I4 (the read surface) are still to come.
+module may not use an `x_` key) and **I3 is built** (the merge into the write validation: a module
+write carries the stored `x_` values through, a managed import refuses an `x_` column by name, and
+the spec refuses a default that breaks its own bounds). I2b (the values route and the permission
+`EntitiesExtensionValuesWrite`) and I4 (the read surface) are still to come.
 
 Answers findings F-550-1 and F-550-2 of `docs/status/after-merge-review-t5649.md`. It builds on
 `docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md` (called
@@ -306,8 +308,8 @@ Reading needs no new permission: `x_` values are read and redacted like other fi
 
 ## 8. Slices and tests
 
-Order: I6 (catalog flag and `x_` key rule), then I3 (merge, including section 5), then the
-values route (new slice **I2b**), then I4 (read surface).
+Order: I6 (catalog flag and `x_` key rule, **built**), then I3 (merge, including section 5,
+**built**), then the values route (new slice **I2b**), then I4 (read surface).
 
 I3 and I2b must at least test:
 
@@ -355,7 +357,7 @@ The owner took every recommendation of this table ("all as recommended", relayed
 |---|---|---|---|---|
 | C1 | Who may fill `x_` values | TENANT_ADMIN only / also assignable to tenant-defined roles (0088) / whoever may write that module's records | TENANT_ADMIN, assignable to tenant-defined roles | **The proposed option.** A new tenant-scope permission `EntitiesExtensionValuesWrite`, held by TENANT_ADMIN (and PLATFORM_ADMIN in the platform tenant only) and assignable to a tenant-defined role. It gates the values route only. Built with the route (slice I2b). |
 | C2 | `x_` values on a posted, approved or closed record | always editable / frozen with the record (each module says when) | frozen; needs a per-module predicate, so until a module gives one its document types stay closed | **The proposed option.** A module gives the predicate; a module that gives none keeps its document types closed. The closure mechanism is the catalog flag of section 6, built in slice I6 as the manifest key `:non_extensible_entity_types`: the list of every platform module is set in that slice (section 6.1), so a document type is closed today, and it opens when its module gives the freeze predicate with the values route (slice I2b). |
-| C3 | `x_` columns in a managed import | refused by name / imported by the same rules as section 3 | refused in the first release | **The proposed option.** An `x_` column or key is refused by name in a managed import (section 5.3). Built with the merge (slice I3). |
+| C3 | `x_` columns in a managed import | refused by name / imported by the same rules as section 3 | refused in the first release | **The proposed option.** An `x_` column or key is refused by name in a managed import (section 5.3). Built with the merge (slice I3, **built**). |
 | C4 | Byte cap of the `x_` portion of one record | a number | 64 KiB in total | **The proposed option.** 64 KiB in total, checked before any per-character work. Built with the values route (slice I2b). |
 
 0067's own open points (OP-1 to OP-9) stay as they are. OP-1 is settled by the flag of section 6:
