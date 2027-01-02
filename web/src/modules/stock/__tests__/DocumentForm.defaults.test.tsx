@@ -165,6 +165,7 @@ describe('REQ-959 the Save is blocked when a required reference is missing', () 
 })
 
 describe('T-5790 a master record made after the list was read is offered by the new document', () => {
+  // Covers stock/documents/DocumentForm.tsx, which asks stock/register/stockPickers.ts (usePickerState) for a fresh read.
   // The list of documents reads the departments for its filter; the app keeps that answer fresh for 30 s.
   it.each([
     ['org_unit', 'Department', 'Main store'],
