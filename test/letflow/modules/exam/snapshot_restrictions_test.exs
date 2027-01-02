@@ -6,9 +6,10 @@ defmodule Letflow.Modules.Exam.SnapshotRestrictionsTest do
 
     * `Exam.answer_key_fields/0` is FIVE pairs (the four REQ-411 pairs plus `session.exam_snapshot`;
       the design's "six" is an arithmetic error the implementation corrected).
-    * T-26: a TASK_WORKER, a TASK_WORKER that also holds CANDIDATE, and a TENANT_ADMIN all get the
-      redaction sentinel for `exam_snapshot` from `POST /entities/query`; a `user_entity_grants`
-      row (and nothing else) lifts it.
+    * T-26: a PROCESS_OPERATOR, a PROCESS_OPERATOR that also holds CANDIDATE, and a TENANT_ADMIN
+      all get the redaction sentinel for `exam_snapshot` from `POST /entities/query`; a
+      `user_entity_grants` row (and nothing else) lifts it. A TASK_WORKER reads only their own
+      sessions (REQ-629), so they get no row of another user's session, grant or not.
     * T-27: joined queries redact it on the far side (a session joined from an exam) and on the
       primary side (a session with its session_questions joined).
     * T-28: a process script's read (`ScriptReads`, reached through the entity port) omits it.
@@ -193,8 +194,8 @@ defmodule Letflow.Modules.Exam.SnapshotRestrictionsTest do
     end
 
     for {label, roles} <- [
-          {"TASK_WORKER", ["TASK_WORKER"]},
-          {"TASK_WORKER holding CANDIDATE too", ["TASK_WORKER", "CANDIDATE"]},
+          {"PROCESS_OPERATOR", ["PROCESS_OPERATOR"]},
+          {"PROCESS_OPERATOR holding CANDIDATE too", ["PROCESS_OPERATOR", "CANDIDATE"]},
           {"TENANT_ADMIN (restrictions are per user, not per role)", ["TENANT_ADMIN"]}
         ] do
       test "#{label}: exam_snapshot is the sentinel, unrestricted fields stay readable, no snapshot content in the body",
@@ -219,7 +220,7 @@ defmodule Letflow.Modules.Exam.SnapshotRestrictionsTest do
 
     test "CONTROL: a caller holding a user_entity_grants row for the field reads the real snapshot (the grant, not luck, decides)",
          %{tenant: tenant, snapshot: snapshot} do
-      ctx = token_ctx(tenant, ["TASK_WORKER"])
+      ctx = token_ctx(tenant, ["PROCESS_OPERATOR"])
       grant!(ctx, "session", "exam_snapshot")
 
       conn = query(ctx, %{"entity_type" => "session"})
@@ -228,7 +229,18 @@ defmodule Letflow.Modules.Exam.SnapshotRestrictionsTest do
       assert item["field_values"]["exam_snapshot"] == snapshot
     end
 
-    test "CONTROL: without the session.exam_snapshot restriction row the same TASK_WORKER would read it (M5 would be caught)",
+    test "REQ-629: a TASK_WORKER gets no row of another user's session, even with the field grant",
+         %{tenant: tenant, snapshot: snapshot} do
+      ctx = token_ctx(tenant, ["TASK_WORKER"])
+      grant!(ctx, "session", "exam_snapshot")
+
+      conn = query(ctx, %{"entity_type" => "session"})
+      assert conn.status == 200
+      assert body_of(conn)["items"] == []
+      refute conn.resp_body =~ snapshot["nonce"]
+    end
+
+    test "CONTROL: without the session.exam_snapshot restriction row the same PROCESS_OPERATOR would read it (M5 would be caught)",
          %{tenant: tenant, snapshot: snapshot} do
       {1, _} =
         Repo.delete_all(
@@ -238,7 +250,7 @@ defmodule Letflow.Modules.Exam.SnapshotRestrictionsTest do
           prefix: tenant.schema_name
         )
 
-      ctx = token_ctx(tenant, ["TASK_WORKER"])
+      ctx = token_ctx(tenant, ["PROCESS_OPERATOR"])
       conn = query(ctx, %{"entity_type" => "session"})
       assert [item] = body_of(conn)["items"]
       assert item["field_values"]["exam_snapshot"] == snapshot
@@ -317,7 +329,7 @@ defmodule Letflow.Modules.Exam.SnapshotRestrictionsTest do
       user = insert_user!(fixture.schema_name)
 
       {:ok, %{plaintext: plaintext}} =
-        Identity.create_token(user.id, %{roles: ["TASK_WORKER"], expires_at: nil},
+        Identity.create_token(user.id, %{roles: ["PROCESS_OPERATOR"], expires_at: nil},
           prefix: fixture.schema_name
         )
 
