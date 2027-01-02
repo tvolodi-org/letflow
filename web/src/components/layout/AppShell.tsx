@@ -78,7 +78,7 @@ export const NAV_ITEMS: NavItem[] = [
   // is Platform and the platform tenant is needed (no server change).
   { to: '/promotions', group: 'platform', label: 'Promotion Reviews', permission: P.PromotionsRead, platformOnly: true },
   { to: '/dlq', group: 'platform', label: 'DLQ', permission: P.DlqOperate, platformOnly: true },
-  // REQ-945: the 22 items of the section Company administration are grouped into five groups. The block stands
+  // REQ-945: the 21 items of the section Company administration are grouped into five groups. The block stands
   // where the first item of the section stood, because the tree draws a group where its first visible item
   // stands (web/src/components/layout/NavTree.tsx::buildNavTree): the order of these lines places the groups,
   // and the order of the lines inside a block is the order of today's lines. The route, the label and the

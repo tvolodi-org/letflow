@@ -40,6 +40,7 @@ entry; they do not each need their own menu item.
 | `/admin/onboarding` | Alias of Register Tenant. |
 | `/admin/onboarding/:onboardingId/progress` | Registration progress after submission. |
 | `/admin/onboarding/:onboardingId/result` | Registration result after completion. |
+| `/admin/print-templates` | Old address of the removed Print templates screen; redirects to Official forms (T-5732). |
 | `/admin/questions/:recordId/edit` | Edit action on a question. |
 | `/admin/questions/new` | New action on Questions. |
 | `/admin/stock/conclusions/:id` | Selected import or export conclusion. |

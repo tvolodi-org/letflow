@@ -14,7 +14,7 @@ export type NavAdminGroupId = 'people' | 'documents' | 'reference' | 'integratio
 
 export interface NavCatalog {
   groups: Record<NavGroupId, string>
-  /** REQ-945: the names of the five groups the 22 items of Company administration are drawn under. */
+  /** REQ-945: the names of the five groups the 21 items of Company administration are drawn under. */
   adminGroups: Record<NavAdminGroupId, string>
   items: Record<string, string>
   signOut: string

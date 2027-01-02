@@ -152,11 +152,10 @@ const GROUPS_BY_ROLE: Record<AccessFixtureName, string[]> = {
 }
 
 describe('AppShell Print Templates entry (removed by T-5732)', () => {
-  it.each(['tenantAdmin', 'platformAdmin'] as const)('%s sees Official forms and no Print Templates entry', (name) => {
+  it.each(['tenantAdmin', 'platformAdmin'] as const)('%s sees no Print Templates entry', (name) => {
     renderShell(accessState(name))
-    // REQ-945: the entry sits in the group Documents and print, so the branch is open first.
-    openBranches()
-    expect(navLabels()).toContain('Official forms')
+    // navLabels opens every branch first (REQ-945); 'Users' shows that the menu is really drawn.
+    expect(navLabels()).toContain('Users')
     expect(navLabels()).not.toContain('Print Templates')
   })
 })

@@ -284,7 +284,7 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
   })
 })
 
-// REQ-945: the 22 items of the section Company administration are drawn under five named groups.
+// REQ-945: the 21 items of the section Company administration are drawn under five named groups.
 describe('the groups of the section Company administration (REQ-945)', { timeout: 30_000 }, () => {
   it('REQ-945 the five branches in the order People and access, Documents and print, Reference data, Integrations, System, for the full set and for a subset', async () => {
     getMenu.mockResolvedValue(ANSWER)

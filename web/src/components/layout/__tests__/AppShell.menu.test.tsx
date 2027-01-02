@@ -185,7 +185,7 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     await vi.waitFor(() => expect(moduleWords()).toEqual(expected))
     // The groups of Company administration this person sees with more than one item: People and access (Users,
     // Groups), Integrations (Webhooks, Tokens), System (Audit, Process metrics, Metrics, Module lifecycle, Solution
-    // Packs). Documents and print holds Print Templates only, Reference data holds Dictionaries only.
+    // Packs). Reference data holds Dictionaries only.
     expect(adminWords()).toEqual(
       locale === 'ru'
         ? ['Люди и доступ', 'Интеграции', 'Система']
