@@ -185,8 +185,10 @@ defmodule Letflow.Api.Authorization do
   * `:TasksReadAll` (roles stage 0 S0-5) — **not** route-level. Read by `evaluate_access/2` for
     `:TasksList` and by `Letflow.Routers.Tasks` for the inbox and by-id reads, through
     `reads_all_tasks?/2`: a `:TasksRead` holder without it sees only tasks addressed to the user, one
-    of its groups or one of its roles. Held by PLATFORM_ADMIN and TENANT_ADMIN (catch-alls),
-    PROCESS_DESIGNER, PROCESS_OPERATOR and TENANT_AUDITOR; non-assignable (0088 D4): not in
+    of its groups or one of its roles. Also read by `Letflow.Entities.OwnRecordGate` (REQ-629):
+    without it the generic entity read routes answer only the caller's own exam sessions. Held by
+    PLATFORM_ADMIN and TENANT_ADMIN (catch-alls), PROCESS_DESIGNER, PROCESS_OPERATOR and
+    TENANT_AUDITOR; non-assignable (0088 D4): not in
     `grantable/0`, modules cannot grant core permissions.
 
   Per design §5, this requirement deliberately adds **no** new
