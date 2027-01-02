@@ -108,6 +108,59 @@ defmodule Letflow.Metrics.RegistryTest do
     assert Map.get(counters, {:http_errors_total, %{route_template: route}}) == 1
   end
 
+  test "handle_record_triggers_loop_suppressed/3 counts the suppression of lib/letflow/metrics/registry.ex and drops an unknown reason" do
+    key = {:record_triggers_loop_suppressed_total, %{reason: "depth_cap"}}
+    before = Map.get(Registry.snapshot().counters, key, 0)
+
+    :telemetry.execute(
+      [:letflow, :record_triggers, :loop_suppressed],
+      %{count: 1},
+      %{reason: "depth_cap"}
+    )
+
+    assert Map.get(Registry.snapshot().counters, key, 0) - before == 1
+
+    # The measurement's count is the increment, not always one.
+    :telemetry.execute(
+      [:letflow, :record_triggers, :loop_suppressed],
+      %{count: 3},
+      %{reason: "depth_cap"}
+    )
+
+    assert Map.get(Registry.snapshot().counters, key, 0) - before == 4
+
+    # The allow-list is the closed set the outbox emits: any other reason is dropped,
+    # so the counter never grows an unbounded label.
+    assert :ok =
+             Registry.dispatch(
+               [:letflow, :record_triggers, :loop_suppressed],
+               %{count: 1},
+               %{reason: "not_a_real_reason"},
+               nil
+             )
+
+    refute Map.has_key?(
+             Registry.snapshot().counters,
+             {:record_triggers_loop_suppressed_total, %{reason: "not_a_real_reason"}}
+           )
+  end
+
+  test "the loop-suppression label allow-list of lib/letflow/metrics/registry.ex is the reason set of lib/letflow/record_triggers/outbox.ex" do
+    for reason <- Letflow.RecordTriggers.Outbox.suppression_reasons() do
+      key = {:record_triggers_loop_suppressed_total, %{reason: reason}}
+      before = Map.get(Registry.snapshot().counters, key, 0)
+
+      :telemetry.execute(
+        [:letflow, :record_triggers, :loop_suppressed],
+        %{count: 1},
+        %{reason: reason}
+      )
+
+      # Every reason the emitter can produce is counted -- none is silently dropped.
+      assert Map.get(Registry.snapshot().counters, key, 0) - before == 1
+    end
+  end
+
   test "set_active_instances/1 writes the gauge and a fresh refresh timestamp; mark_active_instances_refresh_failed/0 is a documented no-op" do
     assert :ok = Registry.set_active_instances(42)
 

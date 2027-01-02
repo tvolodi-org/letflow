@@ -37,7 +37,11 @@ defmodule Letflow.Metrics.Exposition do
      "Total number of shadow-mode org-scope would-deny decisions, labelled by reason."},
     {:db_pool_queue_time_microseconds_total, :counter,
      "letflow_db_pool_queue_time_microseconds_total",
-     "Total microseconds queries waited for a database pool connection, platform-wide."}
+     "Total microseconds queries waited for a database pool connection, platform-wide."},
+    # REQ-606 slice T-2 (decision 0067 D4): the record-trigger writes the lineage suppressed.
+    {:record_triggers_loop_suppressed_total, :counter,
+     "letflow_record_triggers_loop_suppressed_total",
+     "Total number of suppressed record-trigger writes, labelled by reason."}
   ]
 
   @spec render(GenServer.server()) :: String.t()

@@ -8,7 +8,7 @@ defmodule Letflow.Metrics.Registry do
 
   **No metrics library is adopted.** `telemetry_metrics` and
   `telemetry_metrics_prometheus_core` were considered and rejected: this subsystem has
-  exactly six fixed, hand-specified metric families with hand-specified,
+  a small, fixed set of hand-specified metric families with hand-specified,
   tenant-safety-critical label allow-lists, and a generic declarative reporter buys no
   reduction in the code that has to be reviewed for that invariant while adding an
   external release cadence and (for the Prometheus-core variant) its own HTTP-exposition
@@ -37,7 +37,9 @@ defmodule Letflow.Metrics.Registry do
   §6), which is about the *data source* being temporarily unreachable while this
   process stays up.
 
-  ## The seven families this registry maintains (six OBS-02, design §3; one REQ-497 PR 1b)
+  ## The metric families this registry maintains (six OBS-02, design §3; one REQ-497 PR 1b;
+  ## the pool-queue counter of T-1613; the record-trigger loop-suppression counter of
+  ## REQ-606 slice T-2)
 
   | # | Prometheus name | Kind | Label allow-list | `:telemetry` event | Fed by |
   |---|---|---|---|---|---|
@@ -50,6 +52,7 @@ defmodule Letflow.Metrics.Registry do
   | 6 | `letflow_http_errors_total` | counter | `route_template` | same event as #5 (registry increments only when `status >= 500`) | `Letflow.Plugs.HttpMetrics` |
   | 7 | `letflow_scope_shadow_would_deny_total` | counter | `reason` (closed 6-value enum) | `[:letflow, :scope, :shadow, :would_deny]` | `Letflow.Api.Scope.Shadow` (REQ-497 PR 1b) |
   | 8 | `letflow_db_pool_queue_time_microseconds_total` | counter | none | same event as #4 (`:queue_time` measurement) | Ecto/`ecto_sql` |
+  | 9 | `letflow_record_triggers_loop_suppressed_total` | counter | `reason` (closed 2-value enum) | `[:letflow, :record_triggers, :loop_suppressed]` | `Letflow.RecordTriggers.Outbox` (REQ-606 slice T-2) |
 
   **Family 1 is deliberately NOT `:telemetry`-driven** (design §5/§6): "how many
   instances are active, platform-wide, right now" is not an event Letflow already
@@ -108,7 +111,8 @@ defmodule Letflow.Metrics.Registry do
         [:letflow, :event_store, :append, :stop],
         [:letflow, :repo, :query],
         [:letflow, :http, :request],
-        [:letflow, :scope, :shadow, :would_deny]
+        [:letflow, :scope, :shadow, :would_deny],
+        [:letflow, :record_triggers, :loop_suppressed]
       ],
       &__MODULE__.dispatch/4,
       nil
@@ -149,6 +153,10 @@ defmodule Letflow.Metrics.Registry do
     handle_scope_shadow_would_deny(measurements, metadata, config)
   end
 
+  def dispatch([:letflow, :record_triggers, :loop_suppressed], measurements, metadata, config) do
+    handle_record_triggers_loop_suppressed(measurements, metadata, config)
+  end
+
   # Family 7 -- letflow_scope_shadow_would_deny_total (REQ-497 PR 1b, design 4.3). Label
   # allow-list: `reason` ONLY, from the closed six-value `Letflow.Api.Scope.deny_reason()`
   # set; any other value is dropped. Never a tenant, user, policy or role label.
@@ -162,6 +170,22 @@ defmodule Letflow.Metrics.Registry do
   end
 
   def handle_scope_shadow_would_deny(_measurements, _metadata, _config), do: :ok
+
+  # Family 9 -- letflow_record_triggers_loop_suppressed_total (REQ-606 slice T-2,
+  # decision 0067 D4): the record-trigger writes the lineage suppressed. Label allow-list:
+  # `reason` ONLY, from the closed set the outbox itself emits
+  # (`Letflow.RecordTriggers.Outbox.suppression_reasons/0`); any other value is dropped.
+  # Never a tenant, binding, record, definition or instance id -- the emitter carries none.
+  @record_trigger_suppression_reasons Letflow.RecordTriggers.Outbox.suppression_reasons()
+
+  @spec handle_record_triggers_loop_suppressed(map(), map(), term()) :: :ok
+  def handle_record_triggers_loop_suppressed(measurements, %{reason: reason}, _config)
+      when reason in @record_trigger_suppression_reasons do
+    count = Map.get(measurements, :count, 1)
+    incr_counter(:record_triggers_loop_suppressed_total, %{reason: reason}, count)
+  end
+
+  def handle_record_triggers_loop_suppressed(_measurements, _metadata, _config), do: :ok
 
   # Family 2 -- letflow_task_completions_total. Label allow-list: definition_status
   # ONLY (a closed 4-value enum), never definition_id (design §1's restatement of
