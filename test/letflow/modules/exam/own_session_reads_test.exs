@@ -28,6 +28,7 @@ defmodule Letflow.Modules.Exam.OwnSessionReadsTest do
   alias Letflow.Modules.Installs
   alias Letflow.Repository.EntityAttachments
   alias Letflow.TenantFixture
+  alias Letflow.TenantProvisioning
   alias Letflow.TenantProvisioning.ColumnPromotion
 
   @empty %{"items" => [], "next_cursor" => nil}
@@ -90,7 +91,7 @@ defmodule Letflow.Modules.Exam.OwnSessionReadsTest do
 
     Fx.activate_exam_definitions_after_pack_install!(schema)
 
-    %{schema_name: schema, slug: fixture.tenant.slug}
+    %{schema_name: schema, slug: fixture.tenant.slug, tenant_id: fixture.tenant_id}
   end
 
   defp exam!(schema) do
@@ -182,6 +183,45 @@ defmodule Letflow.Modules.Exam.OwnSessionReadsTest do
     session_id
   end
 
+  # A join whose foreign key `session` owns needs the per-type tables of `exam` and `session`,
+  # which no install step of this fixture creates: one promoted column each, before any row is
+  # written (a backfill of `exam` rows fails on its generated locale columns).
+  defp promote_join_tables!(tenant) do
+    for {type, attribute, pg_type, target} <- [
+          {"exam", "status", "text", nil},
+          {"session", "exam_id", "uuid", "exam"}
+        ] do
+      column = %{pg_type: pg_type, nullable: true, references_entity: target}
+
+      assert {:ok, [promotion]} =
+               TenantProvisioning.register_column_promotion(type, attribute, column, [
+                 tenant.tenant_id
+               ])
+
+      assert {:ok, _} = TenantProvisioning.run_column_promotion(promotion.id)
+    end
+  end
+
+  # The two child types that `session!/3` does not write.
+  defp score_and_certificate!(schema, exam, session_id) do
+    runtime_row!(schema, "session_question_score", %{
+      "session_id" => session_id,
+      "question_id" => exam.question_id,
+      "score" => 1.0,
+      "max_score" => 1.0,
+      "grading_status" => "graded"
+    })
+
+    runtime_row!(schema, "certificate", %{
+      "session_id" => session_id,
+      "issued_at" => DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
+      "candidate_name" => "REQ-629 user",
+      "exam_title" => %{"en" => "Exam"},
+      "score_pct" => 100.0,
+      "branding_snapshot" => %{}
+    })
+  end
+
   # Both types restricted and granted to `ctx`: the grant opens the type, not other users' rows.
   defp restrict_and_grant!(ctx, types) do
     now = NaiveDateTime.utc_now()
@@ -216,8 +256,9 @@ defmodule Letflow.Modules.Exam.OwnSessionReadsTest do
     ctx
   end
 
-  defp world! do
+  defp world!(prepare \\ fn _tenant -> :ok end) do
     tenant = tenant!("own629-a")
+    prepare.(tenant)
     exam = exam!(tenant.schema_name)
     worker = user_ctx(tenant, ["TASK_WORKER"])
     other = user_ctx(tenant, ["CANDIDATE"])
@@ -350,6 +391,73 @@ defmodule Letflow.Modules.Exam.OwnSessionReadsTest do
 
       assert request(:get, path, w.worker).status == 404
       assert request(:get, path, admin).resp_body == "OTHER-USERS-FILE"
+    end
+
+    test "record by id: another user's session child rows have no history and no attachments" do
+      w = world!()
+      schema = w.tenant.schema_name
+      score_and_certificate!(schema, w.exam, w.theirs)
+      admin = granted_ctx(w.tenant, ["TENANT_ADMIN"])
+
+      of_theirs = %{
+        "filters" => [%{"field" => "session_id", "op" => "eq", "value" => w.theirs}]
+      }
+
+      for type <- @child_types do
+        assert [%{"record_id" => record_id}] = items(query(admin, type, of_theirs)), type
+
+        {:ok, attachment} =
+          EntityAttachments.upload(
+            %{
+              entity_type: type,
+              record_id: record_id,
+              raw_bytes: "OTHER-USERS-#{type}",
+              file_name: "theirs.txt",
+              content_type: "text/plain",
+              uploaded_by: w.other.user_id,
+              description: nil
+            },
+            prefix: schema
+          )
+
+        path = "/api/v1/entities/records/#{type}/#{record_id}/attachments/#{attachment.id}"
+
+        # control: the row, its history and its file exist
+        assert history(admin, type, record_id).status == 200, type
+        assert request(:get, path, admin).resp_body == "OTHER-USERS-#{type}"
+
+        unknown = reply(history(w.worker, type, Ecto.UUID.generate()))
+        assert {404, _} = unknown
+        assert reply(history(w.worker, type, record_id)) == unknown, type
+
+        assert items(attachments(w.worker, type, record_id)) == [], type
+        assert request(:get, path, w.worker).status == 404, type
+      end
+    end
+
+    test "query: sessions as the primary of a join, and as a through entity" do
+      w = world!(&promote_join_tables!/1)
+      admin = granted_ctx(w.tenant, ["TENANT_ADMIN"])
+      join_exam = %{"join" => [%{"entity_type" => "exam", "fk" => "fk_session_exam_id"}]}
+
+      assert length(items(query(admin, "session", join_exam))) == 2
+
+      joined = query(w.worker, "session", join_exam)
+      assert [_own_row] = items(joined)
+      assert joined.resp_body =~ w.worker.user_id
+      refute joined.resp_body =~ w.other.user_id
+      refute joined.resp_body =~ w.theirs
+
+      through_session = %{
+        "join" => [
+          %{"entity_type" => "exam", "through" => "session", "fk" => "fk_session_exam_id"}
+        ]
+      }
+
+      assert items(query(admin, "exam", through_session)) != []
+
+      assert reply(query(w.worker, "exam", through_session)) ==
+               reply(query(w.worker, "no_such_type_629"))
     end
 
     test "export and the candidate routes stay closed to a task worker" do
