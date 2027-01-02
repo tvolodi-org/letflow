@@ -616,6 +616,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('notificationTemplates', notificationTemplatesMessages)
   })
 
+  it('the removed Print templates screen leaves no catalog file behind (T-5732)', () => {
+    expect(globbedCatalogFiles()).not.toContain('pages/admin/printTemplatesMessages.ts')
+  })
+
   it('companyConfigMessages: all en keys in ru/kk, no empty values', () => {
     checkStructuredCatalog('companyConfig', companyConfigMessages)
   })

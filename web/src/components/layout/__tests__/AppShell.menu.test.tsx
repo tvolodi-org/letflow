@@ -191,6 +191,9 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
         ? ['Люди и доступ', 'Интеграции', 'Система']
         : ['Адамдар және қолжетімділік', 'Интеграциялар', 'Жүйе'],
     )
+    // T-5732: the Print templates screen is removed. It was the only item of Documents and print here, so it was
+    // drawn without its group name; no link leads to its address now.
+    expect(document.querySelectorAll('a[href="/admin/print-templates"]')).toHaveLength(0)
     // Closed groups draw none of their links.
     expect(document.querySelectorAll('a[href*="/screen-"]')).toHaveLength(0)
   })

@@ -331,6 +331,8 @@ describe('the groups of the section Company administration (REQ-945)', { timeout
     ]
     const hrefs = screen.queryAllByRole('link').map((a) => a.getAttribute('href') ?? '')
     expect(hrefs.filter((h) => routes.includes(h))).toEqual(routes)
+    // T-5732: the Print templates screen is removed, so no item leads to its address.
+    expect(hrefs).not.toContain('/admin/print-templates')
   })
 
   it('REQ-945 ru and kk draw the five words', async () => {
