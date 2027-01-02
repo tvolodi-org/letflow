@@ -87,7 +87,10 @@ Why, in short:
   their sign-off pending ("SECURITY-REVIEWER: pending", "REVIEWER: pending" in the Sign-off
   sections of 0067 and 0070), and the after-merge review of 2027-01-01
   (`docs/status/after-merge-review-t5649.md`) records REQ-550 as REVIEWER FAIL, REQ-609 as
-  SECURITY-REVIEWER FAIL and REQ-566 as open. No owner has accepted the item.
+  SECURITY-REVIEWER FAIL and REQ-566 as open. No owner has accepted the item;
+* the remaining work of the item is on the board, not in design: four tasks carry the `x_` values
+  work (T-5692 to T-5695, section 5). What is still unqueued is the screen for the fields, the
+  upgrade check of the layer and the web of the tenant's own type.
 
 The state of the requirement register today: REQ-576 (slice I1) is `done`; REQ-550 (the record),
 REQ-566 (the record), REQ-577 (slice A) and REQ-609 (slice I2) are `in_progress`; REQ-635
@@ -97,16 +100,25 @@ values route, and none names slice D of decision 0070.
 ## 5. The slices for the parts that are not built
 
 Each part that is not built gets one slice below. A slice that needs a decision only the owner
-can make, a new grant, a real key or money is marked **needs the owner** instead of buildable.
+can make, a new grant, a real key or money is marked **needs the owner** instead of buildable. A
+slice that the board already carries names its task instead of asking for a new one.
 
-| Slice | Part it delivers | Mark |
-|---|---|---|
-| 5.1 | The value path (decision 0067 slices I3 and I2b) | needs the owner (a new grant and four owner choices) |
-| 5.2 | The read surface (decision 0067 slice I4) | buildable, after 5.1 |
-| 5.3 | The screen | buildable, after a design record |
-| 5.4 | The catalog rule (decision 0067 slice I6) | buildable |
-| 5.5 | The upgrade check (decision 0067 slice I5) | buildable |
-| 5.6 | The tenant's own type in the web (decision 0070 slice D) | buildable |
+| Slice | Part it delivers | Mark | Task that carries it |
+|---|---|---|---|
+| 5.1 | The value path (decision 0067 slices I3 and I2b) | needs the owner (a new grant and four owner choices) | T-5693 (I3) and T-5694 (I2b) |
+| 5.2 | The read surface (decision 0067 slice I4) | buildable, after 5.1 | T-5695 |
+| 5.3 | The screen | buildable, after a design record | none -- left over |
+| 5.4 | The catalog rule (decision 0067 slice I6) | buildable | T-5692 (running) |
+| 5.5 | The upgrade check (decision 0067 slice I5) | buildable | none -- left over |
+| 5.6 | The tenant's own type in the web (decision 0070 slice D) | buildable | none -- left over |
+
+The board state was read on 2027-01-02 from the task table of the team repository. Four tasks
+carry the `x_` values work of the item: T-5692 ("REQ-550 x_ values 1 of 4 -- the catalog extensible
+flag and the x_ key rule (slice I6)", running), T-5693 ("x_ values 2 of 4 -- module writes keep
+stored x_ values (slice I3)"), T-5694 ("x_ values 3 of 4 -- the values route and
+EntitiesExtensionValuesWrite (slice I2b)") and T-5695 ("x_ values 4 of 4 -- the read surface with
+redaction (slice I4)"). They are named here so that the report does not queue the same work
+twice. The three slices that no task carries are marked "left over" below.
 
 ### 5.1 The value path -- decision 0067 slices I3 and I2b -- **needs the owner**
 
@@ -138,6 +150,10 @@ can make, a new grant, a real key or money is marked **needs the owner** instead
   portion, C4). It also needs the design of 2027-01-01 signed, a requirement entry (none exists)
   and the record 0067 amended (its D1 step 1, its D2 merge sites and its D3).
 
+Carried by: T-5693 (slice I3, "module writes keep stored x_ values") and T-5694 (slice I2b, "the
+values route and EntitiesExtensionValuesWrite"). The owner choices of the design's section 9 are
+still open; T-5694 takes the new permission without a written answer from the owner.
+
 ### 5.2 The read surface -- decision 0067 slice I4 -- buildable, after 5.1
 
 * **Title.** The read surface of the tenant `x_` layer: the definition's `extensions`, the query
@@ -157,7 +173,8 @@ can make, a new grant, a real key or money is marked **needs the owner** instead
 * **What it needs.** slice 5.1 (there must be values to read), and the read rules of the record
   0067 D5, which are already written.
 
-Left over: L-05-S2 -- the read surface of the tenant `x_` layer (decision 0067 slice I4).
+Carried by: T-5695 ("x_ values 4 of 4 -- the read surface with redaction"). This slice is not
+left over; the board task is the one to follow.
 
 ### 5.3 The screen -- buildable, after a design record
 
@@ -199,8 +216,8 @@ fields of a record type.
 * **What it needs.** the opt-out default of the open point OP-1 of the record 0067 (the
   recommendation; the owner may veto) and the list of internal types from the module owners.
 
-Left over: L-05-S4 -- the catalog rule of the `x_` layer: a module may not declare an `x_` field,
-and a module can keep its internal types out of the layer (decision 0067 slice I6).
+Carried by: T-5692 ("REQ-550 x_ values 1 of 4 -- the catalog extensible flag and the x_ key rule
+(slice I6)"), which is running. This slice is not left over; the board task is the one to follow.
 
 ### 5.5 The upgrade check -- decision 0067 slice I5 -- buildable
 
