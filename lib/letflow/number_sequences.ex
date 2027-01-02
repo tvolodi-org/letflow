@@ -35,6 +35,12 @@ defmodule Letflow.NumberSequences do
   the offset, BP-PLATFORM-33), not UTC. Changing a tenant's zone renumbers nothing already issued. The first number after a year change is 1 (a new counter row); the previous year's
   row is not touched.
 
+  A caller may name the period of its own record (T-5689): the year of the record's own date, so
+  a record dated in December and approved in January takes its number from the sequence of its own
+  year and the year of the number and the year of the record never differ. The key is checked
+  against the definition of the sequence (`period_of/2`): a year series takes a four digit year, a
+  series without a period takes `"none"`.
+
   ## Lock position (decision 0061)
 
   The counter row is item 5a of the lock order: it is only ever locked while the sequence row of
