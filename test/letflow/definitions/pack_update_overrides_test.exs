@@ -111,7 +111,8 @@ defmodule Letflow.Definitions.PackUpdateOverridesTest do
     end
 
     # The artefact absent from the incoming pack is orphaned before the patch is read.
-    assert %{outcome: :orphaned} = PUO.evaluate(override(["not", "a", "map"]), :conflict, nil, nil)
+    assert %{outcome: :orphaned} =
+             PUO.evaluate(override(["not", "a", "map"]), :conflict, nil, nil)
   end
 
   test "override_map never carries the patch" do

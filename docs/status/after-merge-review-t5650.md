@@ -403,7 +403,7 @@ detach.
   pack; only the property is no longer overridable), but the record's sentence and the criterion
   say the handling is the same, and the two outcomes behave differently.
 - **F-617-2 (minor): an orphaned override suppresses the pre-existing base-conflict refusal.**
-  `lib/letflow/definitions/pack_update_plan.ex`, line 135 to 140 reads
+  `lib/letflow/definitions/pack_update_plan.ex::blocking_conflict?/1` reads
   `(entry.classification == :conflict or outcome == :override_conflict) and not entry.resolved and
   outcome != :orphaned`; the last term vetoes the whole expression, including the **pre-existing**
   `:conflict` term. Before this slice an entry classified `:conflict` with no resolution row was
@@ -416,7 +416,7 @@ detach.
   to 601, the case "theirs differs from base"). Criterion 1 covers only installs **without** an
   override, so no criterion covers this change of behaviour.
 - **F-617-3 (minor, INV-8): the reader of the stored patch has no shape guard.**
-  `lib/letflow/definitions/pack_update_overrides.ex`, line 113 reads
+  `lib/letflow/definitions/pack_update_overrides.ex::evaluate/5` reads
   `override.patch |> Map.keys() |> Enum.sort()` with no guard. The column is `jsonb NOT NULL`
   without a shape constraint
   (`priv/repo/migrations/20261029100001_create_solution_pack_overrides.exs`, line 29) and the REQ-596
@@ -425,6 +425,14 @@ detach.
   migration, a manual repair) makes `Map.keys/1` raise a `BadMapError` inside
   `compute_pack_update_plan/5` and answers a 500 on `POST /solution-packs/:pack_id/update-review`.
   The sibling writer guards the same input (`check_patch/4`); the reader does not.
+- **Closed by T-5685 (2027-01-02): F-617-1, F-617-2 and F-617-3 are fixed.** F-617-1: the
+  sentence of decision 0069 D3 and REQ-617's criterion 5 (and its description) now say what the
+  code does for `property_gone` — the behaviour is unchanged. F-617-2: an orphaned override no
+  longer suppresses the pre-existing base conflict; the apply refuses it with 409
+  `unresolved_conflict` again (`lib/letflow/definitions/pack_update_plan.ex::blocking_conflict?/1`).
+  F-617-3: a stored patch that is not a map is read as an `override_conflict` and raises nothing
+  (`lib/letflow/definitions/pack_update_overrides.ex::evaluate/5`,
+  `lib/letflow/definitions/solution_pack_override/patch.ex`).
 - **Note (not a defect of the slice):** the slice implements decision 0069, whose Sign-off is
   still pending, and REQ-617's own description says the slice "is implemented only once REQ-562
   records its sign-off and REQ-596 is on main". The code is sound against the record as written;
