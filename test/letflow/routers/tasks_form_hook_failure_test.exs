@@ -567,6 +567,18 @@ defmodule Letflow.Routers.TasksFormHookFailureTest do
       assert snapshot(ctx) == before
       assert snapshot(ctx).status == :pending
       refute Repo.in_transaction?()
+
+      # The refusal is audited like every other hook run (REQ-632 criterion 5): one row, in
+      # the tenant's own schema, with the code as its outcome.
+      assert [row] =
+               Repo.all(
+                 from(a in Letflow.Audit.Entry, where: a.action == "task.form_hook_run"),
+                 prefix: ctx.schema
+               )
+
+      assert row.after_state["outcome"] == "scripts_disabled"
+      assert row.after_state["instructions_used"] == 0
+      assert row.after_state["heap_words_at_end"] == 0
     end
 
     test "the switch off: the same completion is accepted and the script ran", test_ctx do
