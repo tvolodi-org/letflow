@@ -20,6 +20,7 @@ import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { P, useAccess } from '@/auth/access'
 import { EntitiesIntlProvider } from '@/i18n/EntitiesIntlProvider'
 import { buildFilters, toFilterRow } from '@/lib/entities/filterRows'
+import { isRedacted } from '@/lib/entities/fieldRedaction'
 import { EntityFilterBuilder, type FilterRow } from '@/components/entities/EntityFilterBuilder'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { Button } from '@/components/ui/Button'
@@ -76,8 +77,16 @@ interface RunResult {
   detail: Row[] | null
 }
 
+/** The text of one cell of the run panel.
+ *
+ *  A field the caller may not read arrives with the server's redaction marker in place of
+ *  its value (`Letflow.Entities.Query.FieldGrants`, the key kept). The marker is not data:
+ *  its cell is empty, the way the record list browser renders it
+ *  (`web/src/lib/entities/fieldRedaction.ts::isRedacted`). One rule for every table of the
+ *  panel: the summary and the listing. */
 function cell(v: unknown): string {
   if (v === null || v === undefined) return ''
+  if (isRedacted(v)) return ''
   return typeof v === 'object' ? JSON.stringify(v) : String(v)
 }
 
