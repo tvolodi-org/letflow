@@ -13,7 +13,7 @@ defmodule Letflow.Routers.RecordTriggerBindings do
 
   `call/2` reads `Letflow.RecordTriggers.enabled?/0` on every request. While it is false every caller
   gets the pipeline's own not-found, as for an unregistered path, before any permission is looked at.
-  This router is the only caller of `enabled?/0`.
+  `Letflow.Routers.RecordTriggerOutbox` applies the same test.
 
   The tenant comes only from `conn.assigns.scoped_opts` (INV-1); the path, query and body carry no
   tenant. Every write requires an OIDC credential (403 `api_token_not_allowed`). An absent type,

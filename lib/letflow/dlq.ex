@@ -27,7 +27,8 @@ defmodule Letflow.Dlq do
   the record-trigger result module (`Apply`) for every dead `record_trigger_outbox` row: `reference_id` is the
   outbox row id, `instance_id` is nil, `reason` is the closed `last_code`, and no payload is stored.
   `retry/2` on such an entry only moves the entry's own state; it re-dispatches nothing (the requeue
-  of the outbox row is a separate, later route).
+  of the outbox row is the explicit action `POST /record-trigger-outbox/:id/requeue`,
+  `Letflow.RecordTriggers.DeadRows.requeue/3`).
 
   `event` (written by `Letflow.Engine.ExecutionError` and by
   `Letflow.Engine.ServiceTaskExhaustion`) names the failed resource in
