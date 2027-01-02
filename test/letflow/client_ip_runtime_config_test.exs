@@ -5,83 +5,67 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
   `lib/letflow/design/req439-trusted-proxy-client-ip.md` s4-s5; spec:
   `test/specs/REQ-439.md`.
 
-  Modelled on `test/letflow/secrets_runtime_config_test.exs`: `config/runtime.exs`
-  is evaluated once per BEAM boot, so each case spawns a fresh
-  `mix run --no-start -e ...` child process (no Repo, no database) and inspects its
-  exit status and output. Every case passes `MIX_TEST_PARTITION`/`MIX_BUILD_PATH`
-  as nil (`System.cmd/3` merges `env:` onto the inherited environment, and
-  `config/dev.exs` refuses a set `MIX_TEST_PARTITION`) and supplies the committed,
-  non-secret test master key because `MIX_ENV=prod` has no fallback.
+  Every case evaluates the real `config/runtime.exs` in-process with
+  `Letflow.Test.RuntimeConfigEval` (GH #2611, the pattern of GH #2609): a boot refusal is
+  the raise, a boot is the returned config. No case spawns a child `mix` (T-5844: the
+  `setup_all` prod compile those children needed outlasted the CI runner's per-file stall
+  limit on a loaded host, before any test of the file had finished).
 
-  The `MIX_ENV=dev` cases are no longer subprocesses: they live in
-  `Letflow.ClientIpRuntimeConfigTest.Dev` at the end of this file and evaluate the real
-  `config/runtime.exs` in-process with `Config.Reader` and `env: :dev` (GH #2611), so this
-  file never builds `_build/dev`.
-
-  The `MIX_ENV=prod` cases additionally carry `@tag :prod_build` (they need a
-  prod-compiled build, slow and possibly absent in a lean CI). The same decision
-  table is covered in-process, without any subprocess, by the `boot_check/3` and
-  `parse_enabled/2` tests in `test/letflow/plugs/client_ip_test.exs`.
+  The `MIX_ENV=prod` cases carry `@tag :prod_build`. The same decision table is covered by
+  the `boot_check/3` and `parse_enabled/2` tests in `test/letflow/plugs/client_ip_test.exs`.
 
   Sentinel values used for "must not be echoed" assertions are deliberately
   distinctive and are not secrets.
+
+  `async: false`: the OS environment `runtime.exs` reads is global to the VM.
   """
 
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
-  @moduletag :slow
-  # GH #2611: the remaining `mix run` subprocess smoke tests boot a child VM on the already
-  # compiled build; 180 s is a backstop well above the measured child boot, never a
-  # cold-compile allowance (no test here compiles _build/dev any more).
-  @moduletag timeout: 180_000
+  alias Letflow.Test.RuntimeConfigEval, as: R
 
-  # Same fix as test/letflow/admission_runtime_config_test.exs (ISS-0908 follow-up): the first
-  # MIX_ENV=prod child boot otherwise absorbs a full _build/prod compile, which on a loaded
-  # runner can exceed ExUnit's 60s per-test timeout -- whichever prod case happens to run first
-  # (or alongside the admission module's own compile) times out, so a different test failed on
-  # each CI run (REQ-439 tests, seen on #2201: :227, then "blank trust list"). setup_all has no
-  # per-test timeout; afterwards each child only loads the compiled .beam files.
-  setup_all do
-    env = [{"MIX_ENV", "prod"}, {"MIX_TEST_PARTITION", nil}, {"MIX_BUILD_PATH", nil}]
-
-    {output, exit_status} =
-      System.cmd("mix", ["compile"], env: env, stderr_to_stdout: true, cd: File.cwd!())
-
-    if exit_status != 0 do
-      raise "precompiling _build/prod under MIX_ENV=prod failed (exit #{exit_status}):
-#{output}"
-    end
-
-    :ok
+  setup do
+    R.isolate_env()
   end
-
-  @master_key "3f1c9a2e7b4d6081f5a3c8e2b7d4f6091a3c5e7b9d2f4a6c8e1b3d5f7a9c2e4b"
-  @probe ~S|IO.puts("RESULT " <> inspect({Application.get_env(:letflow, Letflow.Plugs.ClientIp), Application.get_env(:letflow, Letflow.Routers.LoginDiscovery)}))|
 
   @trust_warning "LETFLOW_LOGIN_DISCOVERY_ENABLED is true with LETFLOW_TRUSTED_PROXIES empty"
   @zero_warning "LETFLOW_TRUSTED_PROXIES contains a /0 CIDR"
 
-  # mix_env: "test" | "prod"; proxies/enabled: a string or nil (unset).
-  defp boot(mix_env, proxies, enabled), do: boot(mix_env, proxies, enabled, [])
+  # env: :test | :prod; proxies/enabled: a string or nil (unset). -> {output, status}
+  # `output` is what a booting node prints: the warnings on stderr, then either the
+  # formatted refusal (status 1) or the RESULT line with the resolved env (status 0).
+  defp boot(env, proxies, enabled, extra_env \\ []) do
+    vars =
+      R.valid_base()
+      |> Map.merge(Map.new(extra_env))
+      |> Map.merge(%{
+        "LETFLOW_TRUSTED_PROXIES" => proxies,
+        "LETFLOW_LOGIN_DISCOVERY_ENABLED" => enabled,
+        "DATABASE_URL" => "ecto://dummy:dummy@localhost/dummy"
+      })
 
-  defp boot(mix_env, proxies, enabled, extra_env) do
-    env =
-      extra_env ++
-        [
-          {"MIX_ENV", mix_env},
-          {"MIX_TEST_PARTITION", nil},
-          {"MIX_BUILD_PATH", nil},
-          {"LETFLOW_SECRETS_MASTER_KEY", @master_key},
-          {"LETFLOW_TRUSTED_PROXIES", proxies},
-          {"LETFLOW_LOGIN_DISCOVERY_ENABLED", enabled},
-          {"DATABASE_URL", "ecto://dummy:dummy@localhost/dummy"}
-        ]
+    case R.evaluate(vars, env) do
+      {{:ok, runtime}, stderr} ->
+        letflow = R.merged(runtime, env)[:letflow]
 
-    System.cmd("mix", ["run", "--no-start", "-e", @probe],
-      env: env,
-      stderr_to_stdout: true,
-      cd: File.cwd!()
-    )
+        resolved =
+          {letflow[Letflow.Plugs.ClientIp], letflow[Letflow.Routers.LoginDiscovery]}
+
+        {stderr <> "RESULT " <> inspect(resolved), 0}
+
+      {{:raised, _message, formatted}, stderr} ->
+        {stderr <> without_harness_frames(formatted), 1}
+    end
+  end
+
+  # A booting node's output has no frames of this test: drop them (the test names in them
+  # contain words the cases refute, e.g. DATABASE_URL). The message and the
+  # config/runtime.exs frames above them stay.
+  defp without_harness_frames(formatted) do
+    formatted
+    |> String.split("\n")
+    |> Enum.take_while(&(not String.contains?(&1, "test/support/runtime_config_eval.ex")))
+    |> Enum.join("\n")
   end
 
   defp count(output, needle), do: length(String.split(output, needle)) - 1
@@ -99,13 +83,13 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
 
   describe "LETFLOW_TRUSTED_PROXIES (MIX_ENV=test)" do
     test "unset gives [] (and the default enabled true)" do
-      {output, status} = boot("test", nil, nil)
+      {output, status} = boot(:test, nil, nil)
       assert_boots(output, status)
       assert output =~ "RESULT {[trusted_proxies: []], [enabled: true]}"
     end
 
     test "a valid list parses to cidr tuples, order preserved" do
-      {output, status} = boot("test", "10.0.0.0/8, 2001:db8::/32,192.168.1.1", nil)
+      {output, status} = boot(:test, "10.0.0.0/8, 2001:db8::/32,192.168.1.1", nil)
       assert_boots(output, status)
 
       assert output =~
@@ -116,7 +100,7 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
 
     test "an invalid entry raises at boot with a fixed message and does not echo the value" do
       sentinel = "zz-secret-cidr-91731"
-      {output, status} = boot("test", "10.0.0.0/8," <> sentinel, "true")
+      {output, status} = boot(:test, "10.0.0.0/8," <> sentinel, "true")
       assert_refused(output, status)
       assert output =~ "LETFLOW_TRUSTED_PROXIES"
       assert output =~ "invalid CIDR entry"
@@ -125,21 +109,21 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
     end
 
     test "an out-of-range prefix is invalid and the value is not echoed" do
-      {output, status} = boot("test", "10.77.88.99/33", nil)
+      {output, status} = boot(:test, "10.77.88.99/33", nil)
       assert_refused(output, status)
       assert output =~ "LETFLOW_TRUSTED_PROXIES"
       refute output =~ "10.77.88.99"
     end
 
     test "a /0 entry boots with the fixed warning exactly once and no value" do
-      {output, status} = boot("test", "10.0.0.0/8,0.0.0.0/0", "true")
+      {output, status} = boot(:test, "10.0.0.0/8,0.0.0.0/0", "true")
       assert_boots(output, status)
       assert count(output, @zero_warning) == 1
       refute output =~ @trust_warning
     end
 
     test "a mapped ::ffff:0:0/96 entry (normalised to 0.0.0.0/0) also warns" do
-      {output, status} = boot("test", "::ffff:0:0/96", "true")
+      {output, status} = boot(:test, "::ffff:0:0/96", "true")
       assert_boots(output, status)
       assert count(output, @zero_warning) == 1
     end
@@ -147,13 +131,13 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
 
   describe "LETFLOW_LOGIN_DISCOVERY_ENABLED (MIX_ENV=test)" do
     test "true is accepted" do
-      {output, status} = boot("test", "10.0.0.0/8", "true")
+      {output, status} = boot(:test, "10.0.0.0/8", "true")
       assert_boots(output, status)
       assert output =~ "[enabled: true]"
     end
 
     test "false is accepted" do
-      {output, status} = boot("test", nil, "false")
+      {output, status} = boot(:test, nil, "false")
       assert_boots(output, status)
       assert output =~ "[enabled: false]"
       refute output =~ @trust_warning
@@ -162,7 +146,7 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
     for bad <- ["yes", "TRUE", "1"] do
       test "#{inspect(bad)} raises with a fixed message and does not echo the value" do
         bad = unquote(bad)
-        {output, status} = boot("test", nil, bad)
+        {output, status} = boot(:test, nil, bad)
         assert_refused(output, status)
         assert output =~ "LETFLOW_LOGIN_DISCOVERY_ENABLED"
         assert output =~ "must be exactly true or false"
@@ -173,7 +157,7 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
 
     test "a sentinel invalid value is not echoed" do
       sentinel = "zz-secret-flag-55120"
-      {output, status} = boot("test", nil, sentinel)
+      {output, status} = boot(:test, nil, sentinel)
       assert_refused(output, status)
       assert output =~ "LETFLOW_LOGIN_DISCOVERY_ENABLED"
       refute output =~ sentinel
@@ -188,13 +172,13 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
     @describetag :prod_build
 
     test "default enabled is false and the node boots with no trust list" do
-      {output, status} = boot("prod", nil, nil)
+      {output, status} = boot(:prod, nil, nil)
       assert_boots(output, status)
       assert output =~ "RESULT {[trusted_proxies: []], [enabled: false]}"
     end
 
     test "enabled with an unset trust list is refused, naming both variables, no value" do
-      {output, status} = boot("prod", nil, "true")
+      {output, status} = boot(:prod, nil, "true")
       assert_refused(output, status)
       assert output =~ "LETFLOW_LOGIN_DISCOVERY_ENABLED"
       assert output =~ "LETFLOW_TRUSTED_PROXIES"
@@ -202,7 +186,7 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
     end
 
     test "enabled with a blank trust list is refused" do
-      {output, status} = boot("prod", "  , ", "true")
+      {output, status} = boot(:prod, "  , ", "true")
       assert_refused(output, status)
       assert output =~ "LETFLOW_TRUSTED_PROXIES"
       assert output =~ "refusing to boot"
@@ -228,21 +212,21 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
         {"LETFLOW_PUBLIC_BASE_URL", "https://app.example.com"}
       ]
 
-      {output, status} = boot("prod", "172.18.0.1", "true", gate_env)
+      {output, status} = boot(:prod, "172.18.0.1", "true", gate_env)
       assert_boots(output, status)
       assert output =~ "RESULT {[trusted_proxies: [{{172, 18, 0, 1}, 32}]], [enabled: true]}"
       refute output =~ @trust_warning
     end
 
     test "disabled with an empty list boots" do
-      {output, status} = boot("prod", nil, "false")
+      {output, status} = boot(:prod, nil, "false")
       assert_boots(output, status)
       assert output =~ "[enabled: false]"
     end
 
     test "the refusal fires before the DATABASE_URL raise and carries no env value" do
       sentinel = "ecto://dummy:dummy@localhost/dummy"
-      {output, status} = boot("prod", nil, "true")
+      {output, status} = boot(:prod, nil, "true")
       assert_refused(output, status)
       refute output =~ "DATABASE_URL"
       refute output =~ sentinel
@@ -250,7 +234,7 @@ defmodule Letflow.ClientIpRuntimeConfigTest do
 
     test "an invalid trust list raises in prod too, without echoing" do
       sentinel = "zz-secret-cidr-70011"
-      {output, status} = boot("prod", sentinel, "true")
+      {output, status} = boot(:prod, sentinel, "true")
       assert_refused(output, status)
       assert output =~ "LETFLOW_TRUSTED_PROXIES"
       refute output =~ sentinel
@@ -268,12 +252,10 @@ defmodule Letflow.ClientIpRuntimeConfigTest.Dev do
   `env: :dev` keeps the dev semantics: `parse_enabled/2` defaults to true outside `:prod`
   and `boot_check/3` warns (not refuses) on an enabled mount with an empty trust list.
 
-  A separate module because the OS environment is process-global: this one is
-  `async: false` (every variable `runtime.exs` reads is snapshotted in `setup` and restored
-  in `on_exit`; each case sets explicit inputs, with a valid master key and pepper pair so
-  an earlier refusal cannot mask the case), while the subprocess cases above stay
-  `async: true`. Those subprocess cases (`MIX_ENV=test` and `prod`) remain this file's
-  real boot-path checks.
+  A separate module because the OS environment is process-global: every variable
+  `runtime.exs` reads is snapshotted in `setup` and restored in `on_exit`; each case sets
+  explicit inputs, with a valid master key and pepper pair so an earlier refusal cannot
+  mask the case.
   """
 
   use ExUnit.Case, async: false
