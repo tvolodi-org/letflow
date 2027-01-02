@@ -1,7 +1,9 @@
 /** Harness fixtures of T-1753: the Instance detail page (ru/kk completeness sweep), through the real page and hooks
  *  with fixture answers. Screens: instance-detail (history tab), instance-detail-graph, instance-detail-timeline,
  *  instance-detail-history (T-5459, point 6: the tab of the history, with the events of the history).
- *  The tab is entered by clicking its button (matched by the catalogue label of the harness language). Invented data. */
+ *  The tab is entered by clicking its button (matched by the catalogue label of the harness language). Invented data.
+ *  The screen of the tab of the timeline answers one row (T-5459), so the picture shows the avatar of a row and the
+ *  name of the actor. */
 import { useEffect, useRef, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -31,7 +33,26 @@ const HISTORY_EVENTS = [
   { event_id: 'ev-2', sequence_number: 2, event_type: 'NODE_ENTERED', actor_id: null, created_at: '2026-11-09T09:30:00Z', payload: { node_id: 'submit' } },
 ]
 
-const routes: FixtureRoute[] = [
+/** T-5459: one row of the timeline, so the screen of the tab shows the avatar of a row and the name
+ *  of the actor. The actor is the platform itself: the server sends the literal "system" for an event
+ *  nobody did (`Letflow.Instances.resolve_actor_display_name/3`), so the screen shows the word of the
+ *  catalogue and not the English of the server. Invented data. */
+const TIMELINE_EVENTS = [
+  {
+    event_type: 'NODE_ENTERED',
+    timestamp: '2026-11-09T09:30:00Z',
+    actor_display_name: 'system',
+    description: 'Entered HUMAN_TASK submit',
+    instance_id: 'inst-detail',
+    event_id: 'ev-1',
+    sequence_num: 1,
+    task_id: null,
+    node_id: 'submit',
+    metadata: {},
+  },
+]
+
+const instanceRoutes: FixtureRoute[] = [
   {
     match: (p, m) => /^\/api\/v1\/instances\/[^/]+$/.test(p) && m === 'GET',
     reply: (state) =>
@@ -76,10 +97,25 @@ const routes: FixtureRoute[] = [
     match: (p, m) => /^\/api\/v1\/instances\/[^/]+\/timeline$/.test(p) && m === 'GET',
     reply: () => ({ status: 200, body: EMPTY }),
   },
+]
+
+const catchAll: FixtureRoute = {
+  match: (p, m) => p.startsWith('/api/v1/') && m === 'GET',
+  reply: () => ({ status: 200, body: EMPTY }),
+}
+
+const routes: FixtureRoute[] = [...instanceRoutes, catchAll]
+
+/** The routes of the screen of the tab of the timeline: the screen answers one row of the timeline,
+ *  so the picture shows the avatar of a row and the name of the actor (T-5459). The other screens
+ *  keep the empty timeline, so the tabs stand apart. */
+const timelineRoutes: FixtureRoute[] = [
+  ...instanceRoutes.filter((r) => !r.match('/api/v1/instances/inst-detail/timeline', 'GET')),
   {
-    match: (p, m) => p.startsWith('/api/v1/') && m === 'GET',
-    reply: () => ({ status: 200, body: EMPTY }),
+    match: (p, m) => /^\/api\/v1\/instances\/[^/]+\/timeline$/.test(p) && m === 'GET',
+    reply: () => ({ status: 200, body: { items: TIMELINE_EVENTS, next_cursor: null, count: TIMELINE_EVENTS.length } }),
   },
+  catchAll,
 ]
 
 const AUTH = {
@@ -114,12 +150,12 @@ function TabEntry({ tab, lang, children }: { tab: Tab; lang: HarnessLang; childr
   return <div ref={ref} style={{ minWidth: 0 }}>{children}</div>
 }
 
-function screen(name: string, tab: Tab): HarnessScreen {
+function screen(name: string, tab: Tab, screenRoutes: FixtureRoute[] = routes): HarnessScreen {
   return {
     name,
     initialPath: '/instances/inst-detail',
     routePattern: '/instances/:id',
-    routes,
+    routes: screenRoutes,
     render: ({ lang }) => (
       <AuthContext.Provider value={AUTH}>
         <AccessStateProvider state={ACCESS}>
@@ -135,6 +171,6 @@ function screen(name: string, tab: Tab): HarnessScreen {
 export const instanceDetailScreens: HarnessScreen[] = [
   screen('instance-detail', null),
   screen('instance-detail-graph', 'tabGraph'),
-  screen('instance-detail-timeline', 'tabTimeline'),
+  screen('instance-detail-timeline', 'tabTimeline', timelineRoutes),
   screen('instance-detail-history', 'tabHistory'),
 ]

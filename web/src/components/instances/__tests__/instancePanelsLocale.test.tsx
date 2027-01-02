@@ -25,7 +25,7 @@ import { AttachmentPanel } from '@/components/instances/AttachmentPanel'
 import { InstancePinsPanel } from '@/components/instances/InstancePinsPanel'
 import { CancelInstanceDialog } from '@/components/instances/CancelInstanceDialog'
 import { RebindPinDialog } from '@/components/instances/RebindPinDialog'
-import ReleaseCheckPanel from '@/components/canvas/ReleaseCheckPanel'
+import ReleaseCheckPanel, { type ReleaseCheckState } from '@/components/canvas/ReleaseCheckPanel'
 import type { TimelineEntry } from '@/types/api'
 
 vi.mock('@/hooks/useInstances', () => ({
@@ -48,12 +48,46 @@ vi.mock('@/hooks/useInstances', () => ({
           created_at: '2026-12-30T10:00:00Z',
           payload: {},
         },
+        {
+          // The rebind of a dependency: the panel shows the fields of the event in words, not the
+          // dump of the payload (T-5459).
+          event_id: 'e-3',
+          sequence_number: 3,
+          event_type: 'INSTANCE_PINS_REBOUND',
+          actor_id: null,
+          created_at: '2026-12-30T10:30:00Z',
+          payload: {
+            reason: 'the service moved to another node',
+            entries: [
+              { kind: 'catalog_entry', ref: 'service-1', prior_version: '2', new_version: '3' },
+            ],
+          },
+        },
       ],
     },
     isLoading: false,
     error: null,
   }),
-  useInstanceTimeline: () => ({ data: { items: [] } }),
+  useInstanceTimeline: () => ({
+    data: {
+      items: [
+        {
+          // The server sends the literal "system" for the platform
+          // (`Letflow.Instances.resolve_actor_display_name/3`): the cell of the history and the
+          // details of the rebind show the word of the catalogue instead (T-5459).
+          event_id: 'e-3',
+          event_type: 'INSTANCE_PINS_REBOUND',
+          actor_display_name: 'system',
+          timestamp: '2026-12-30T10:30:00Z',
+          description: 'Dependencies rebound by system',
+          sequence_num: 3,
+          task_id: null,
+          node_id: null,
+          metadata: {},
+        },
+      ],
+    },
+  }),
 }))
 
 vi.mock('@/hooks/useAttachments', () => ({
@@ -114,6 +148,36 @@ const TIMELINE_ITEM: TimelineEntry = {
   node_id: 'submit',
   metadata: { note: 'x' },
 }
+
+/** The four phases of the release check, with the word of each phase in Russian and in Kazakh
+ *  (T-5459): the panel shows one of them at a time, and every one of them is a word of the
+ *  catalogue. */
+const RELEASE_CHECK_PHASES: { state: ReleaseCheckState; ru: string; kk: string }[] = [
+  {
+    state: { phase: 'checking' },
+    ru: 'Повторная проверка всех правил…',
+    kk: 'Барлық ережелер қайта тексерілуде…',
+  },
+  {
+    state: { phase: 'clean', checkedAt: '2026-12-30T09:00:00Z' },
+    ru: 'Все правила прошли повторную проверку',
+    kk: 'Барлық ережелер',
+  },
+  {
+    state: {
+      phase: 'blocked',
+      checkedAt: '2026-12-30T09:00:00Z',
+      violations: [{ message: 'x', nodeId: 'a', severity: 'error' }],
+    },
+    ru: 'Выпуск заблокирован',
+    kk: 'Жариялау тоқталды',
+  },
+  {
+    state: { phase: 'error', checkedAt: '2026-12-30T09:00:00Z', message: 'timeout' },
+    ru: 'Проверка перед выпуском не удалась',
+    kk: 'Жариялауды тексеру сәтсіз болды',
+  },
+]
 
 /** The English wording the code carried before T-5459. None of it may stand in a ru or a kk screen. */
 const ENGLISH_LINES = [
@@ -223,6 +287,15 @@ function historyTable(): HTMLElement {
   return within(section as HTMLElement).getByRole('table')
 }
 
+/** The row of the table of the history that carries the code of the event. */
+function historyRowOf(eventType: string): HTMLElement {
+  const row = within(historyTable())
+    .getAllByRole('row')
+    .find((candidate) => within(candidate).queryByText(eventType) !== null)
+  if (!row) throw new Error(`the history carries no row of ${eventType}`)
+  return row
+}
+
 beforeEach(() => {
   useUiLocaleStore.getState().setLocaleTransient('en')
 })
@@ -257,6 +330,9 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
     expect(history.getByText('Процесс запущен')).toBeInTheDocument()
     expect(history.getByText('Задача выполнена')).toBeInTheDocument()
     expect(screen.getByText('Шаг начат')).toBeInTheDocument()
+    // The avatar of the row names the actor for the screen reader in the language of the screen
+    // (T-5459): the English "Actor <name>" is gone.
+    expect(screen.getByTestId('actor-avatar')).toHaveAttribute('aria-label', 'Автор Анна Иванова')
   })
 
   it('shows the Kazakh words of the panels', () => {
@@ -267,6 +343,69 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
     expect(history.getByText('Процесс іске қосылды')).toBeInTheDocument()
     expect(history.getByText('Тапсырма орындалды')).toBeInTheDocument()
     expect(screen.getByText('Қадам басталды')).toBeInTheDocument()
+    // The avatar of the row names the actor for the screen reader in the language of the screen
+    // (T-5459): the English "Actor <name>" is gone.
+    expect(screen.getByTestId('actor-avatar')).toHaveAttribute('aria-label', 'Орындаушы Анна Иванова')
+  })
+
+  it.each([
+    ['ru', 'система'],
+    ['kk', 'жүйе'],
+  ] as const)('names the platform in the cell of the history in %s', (locale, word) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+    renderPanel(<EventHistoryPanel instanceId="inst-1" />)
+
+    // The server sends the literal "system" for the platform
+    // (`Letflow.Instances.resolve_actor_display_name/3`): the cell of the history shows the word
+    // of the catalogue, and the English literal stands nowhere on the screen (T-5459).
+    const row = historyRowOf('INSTANCE_PINS_REBOUND')
+    expect(row.textContent).toContain(word)
+    expect(row.textContent).not.toContain('system')
+  })
+
+  it.each([
+    ['ru', 'Исполнитель', 'Причина'],
+    ['kk', 'Орындаушы', 'Себебі'],
+  ] as const)('names the fields of the rebind of a dependency in %s', (locale, by, reason) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+    renderPanel(<EventHistoryPanel instanceId="inst-1" />)
+
+    // The row of a rebind shows the fields of the event in words, not the dump of the payload
+    // (T-5459): the words of "By:" and "Reason:" are the catalogue's.
+    const rebind = within(screen.getByTestId('rebind-event-details'))
+    expect(rebind.getByText(new RegExp(by))).toBeInTheDocument()
+    expect(rebind.getByText(new RegExp(reason))).toBeInTheDocument()
+  })
+
+  it.each(['ru', 'kk'] as const)('shows the word of every phase of the release check in %s', (locale) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+
+    for (const phase of RELEASE_CHECK_PHASES) {
+      cleanup()
+      renderPanel(<ReleaseCheckPanel state={phase.state} />)
+      expect(screen.getByTestId('release-check-panel')).toHaveTextContent(
+        locale === 'ru' ? phase.ru : phase.kk,
+      )
+    }
+  })
+
+  it('says in Kazakh that the process will be stopped, not that it is stopped', () => {
+    useUiLocaleStore.getState().setLocaleTransient('kk')
+    renderPanel(
+      <CancelInstanceDialog
+        open
+        instanceId="inst-1"
+        instanceName="Заявка на закупку"
+        onConfirm={() => {}}
+        onCancel={() => {}}
+        isPending={false}
+      />,
+    )
+
+    // T-5459: the sentence of the confirmation is in the future — the user is asked to confirm it,
+    // the process is not stopped yet.
+    expect(screen.getByText(/«Заявка на закупку» процесі тоқтатылады\./)).toBeInTheDocument()
+    expect(screen.queryByText(/тоқтатылды\./)).not.toBeInTheDocument()
   })
 
   it('names the events of the filter of the history in the language of the screen', () => {
@@ -317,6 +456,7 @@ describe('T-5459 — the panels of the page of a running process in ru and kk', 
 /** The files of the panels: none of them may carry a user-facing literal again. */
 const PANEL_SOURCES = [
   'components/instances/EventHistoryPanel.tsx',
+  'components/instances/ActorAvatar.tsx',
   'components/instances/EventJsonExpandable.tsx',
   'components/instances/RebindEventDetails.tsx',
   'components/instances/TimelineFeed.tsx',

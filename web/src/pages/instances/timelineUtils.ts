@@ -9,12 +9,33 @@ function textOf(locale: UiLocale): CatalogText {
   return catalogMessage(locale, instancePanelsMessages[locale])
 }
 
+/**
+ * The server's own word for an actor that is not a user.
+ *
+ * `Letflow.Instances.resolve_actor_display_name/3` (lib/letflow/instances.ex) falls back to it when
+ * the event carries no actor id, no token description and no actor label: the platform is the actor
+ * of the event. A ru or a kk screen shows the word of the catalogue for it, never this literal
+ * (T-5459).
+ */
+const SERVER_SYSTEM_ACTOR = 'system'
+
+/**
+ * True when the actor of the event is the platform itself: the server's literal, or no name at all.
+ *
+ * One rule for every place that shows the actor (the row of the timeline, the avatar, the cell of
+ * the history table), so the word of the catalogue is reachable with real data.
+ */
+export function isSystemActor(actorDisplayName: string | null | undefined): boolean {
+  const normalized = (actorDisplayName ?? '').trim()
+  return normalized.length === 0 || normalized === SERVER_SYSTEM_ACTOR
+}
+
 export function getTimelineActorDisplayName(
   actorDisplayName: string | null | undefined,
   locale: UiLocale = getUiLocale(),
 ): string {
   const normalized = (actorDisplayName ?? '').trim()
-  return normalized.length > 0 ? normalized : textOf(locale)('instances.timeline.actor.system')
+  return isSystemActor(normalized) ? textOf(locale)('instances.timeline.actor.system') : normalized
 }
 
 export function getTimelineSecondaryContext(entry: TimelineEntry, locale: UiLocale = getUiLocale()): string {

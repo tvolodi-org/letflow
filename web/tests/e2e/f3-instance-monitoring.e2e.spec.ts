@@ -342,7 +342,9 @@ test.describe('F3 instance monitoring UI (IN-UI-01..08)', () => {
     const firstTimelineEntry = page.locator('article').first()
     await expect(firstTimelineEntry).toBeVisible({ timeout: 10_000 })
 
-    const avatar = firstTimelineEntry.locator('div[aria-label="System actor"], div[aria-label^="Actor "]').first()
+    // T-5459: the avatar carries a test id, so the locator does not depend on the language of the
+    // screen (the label of the avatar is the word of the catalogue: "Actor …" / «Автор …» / «Орындаушы …»).
+    const avatar = firstTimelineEntry.locator('[data-testid="actor-avatar"]').first()
     await expect(avatar).toBeVisible()
     await expect(firstTimelineEntry.locator('time')).toBeVisible()
 

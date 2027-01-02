@@ -3,6 +3,7 @@ import {
   getTimelineActorDisplayName,
   getTimelineDetail,
   getTimelineSecondaryContext,
+  isSystemActor,
   mergeTimelineItems,
 } from './timelineUtils'
 import type { TimelineEntry } from '@/types/api'
@@ -31,6 +32,26 @@ describe('timelineUtils', () => {
 
   it('preserves non-empty actor display name', () => {
     expect(getTimelineActorDisplayName('  Jamie  ')).toBe('Jamie')
+  })
+
+  it('names the platform in the language of the screen when the server says "system"', () => {
+    // The server sends the literal "system" (`Letflow.Instances.resolve_actor_display_name/3`
+    // falls back to it when the event carries no actor): it is the platform's own word, so a ru or
+    // a kk screen shows the word of the catalogue, not the English literal (T-5459).
+    expect(getTimelineActorDisplayName('system', 'en')).toBe('system')
+    expect(getTimelineActorDisplayName('system', 'ru')).toBe('система')
+    expect(getTimelineActorDisplayName('system', 'kk')).toBe('жүйе')
+    expect(getTimelineActorDisplayName('  system  ', 'ru')).toBe('система')
+  })
+
+  it('knows the actor that is the platform from the one that is a user', () => {
+    expect(isSystemActor('system')).toBe(true)
+    expect(isSystemActor('  ')).toBe(true)
+    expect(isSystemActor(null)).toBe(true)
+    expect(isSystemActor(undefined)).toBe(true)
+    expect(isSystemActor('Анна Иванова')).toBe(false)
+    // A name that only starts with the word of the server is a name, not the platform.
+    expect(isSystemActor('system administrator')).toBe(false)
   })
 
   it('renders secondary context from node and task ids', () => {

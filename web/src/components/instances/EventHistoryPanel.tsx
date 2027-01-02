@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { useGlossary } from '@/i18n/glossary'
+import { getTimelineActorDisplayName } from '@/pages/instances/timelineUtils'
 import { useInstancePanelsText, useInstanceEventWord } from './instancePanelsMessages'
 
 interface EventHistoryPanelProps {
@@ -163,7 +164,13 @@ export function EventHistoryPanel({ instanceId }: EventHistoryPanelProps) {
                   </thead>
                   <tbody>
                     {events.map((event) => {
-                      const resolvedActorName = actorNameByEventId.get(event.event_id) ?? null
+                      // The name of the actor comes from the timeline, in the language of the screen:
+                      // the server's own word for the platform ("system") is the catalogue's word
+                      // here too (T-5459), so the cell of the history reads "система" / "жүйе".
+                      const rawActorName = actorNameByEventId.get(event.event_id) ?? null
+                      const resolvedActorName = rawActorName
+                        ? getTimelineActorDisplayName(rawActorName)
+                        : null
                       const actorFallback = typeof event.actor_id === 'string' && event.actor_id
                         ? event.actor_id.slice(0, 8)
                         : t('instances.history.actor.system')

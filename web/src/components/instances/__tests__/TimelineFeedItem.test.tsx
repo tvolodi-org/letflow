@@ -64,6 +64,28 @@ function removedEntry(): TimelineEntry {
   }
 }
 
+/** The entry of an event the platform itself did: the server sends the literal "system"
+ *  (`Letflow.Instances.resolve_actor_display_name/3`). */
+function systemEntry(): TimelineEntry {
+  return {
+    event_type: 'NODE_ENTERED',
+    timestamp: '2026-09-24T10:10:00Z',
+    actor_display_name: 'system',
+    description: 'Entered HUMAN_TASK submit',
+    instance_id: 'inst-1',
+    event_id: 'evt-3',
+    sequence_num: 6,
+    task_id: 'task-1',
+    node_id: 'submit',
+    metadata: {},
+  }
+}
+
+/** The entry of an event a user did: the name of the user is data, not a word of the screen. */
+function personEntry(): TimelineEntry {
+  return { ...systemEntry(), actor_display_name: 'Анна Иванова', event_id: 'evt-4' }
+}
+
 describe('TimelineFeedItem — AC4 attach/remove entries', () => {
   it('renders an ATTACHMENT_ATTACHED entry with the file name and actor', () => {
     render(<TimelineFeedItem entry={attachedEntry()} />)
@@ -103,6 +125,38 @@ describe('TimelineFeedItem — AC4 attach/remove entries', () => {
     expect(screen.getByText(removedWord)).toBeInTheDocument()
     expect(screen.getByText(/delivery-note-hamburg-signed\.pdf/)).toBeInTheDocument()
     expect(screen.queryByText(/removed by lena/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['ru', 'система'],
+    ['kk', 'жүйе'],
+  ] as const)('names the platform in %s, in the row and in the avatar', (locale, word) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+
+    render(<TimelineFeedItem entry={systemEntry()} />)
+
+    // T-5459: the server's literal "system" is the platform itself, so the row names it in the
+    // language of the screen and never in the English of the server.
+    expect(screen.getByText(new RegExp(`^${word}`))).toBeInTheDocument()
+    // The avatar carries no English word: the label the screen reader reads and the tooltip of
+    // the mouse are the word of the catalogue.
+    const avatar = screen.getByTestId('actor-avatar')
+    expect(avatar).toHaveAttribute('aria-label', word)
+    expect(avatar).toHaveAttribute('title', word)
+  })
+
+  it.each([
+    ['ru', 'Автор Анна Иванова'],
+    ['kk', 'Орындаушы Анна Иванова'],
+  ] as const)('names the actor of the row for the screen reader in %s', (locale, label) => {
+    useUiLocaleStore.getState().setLocaleTransient(locale)
+
+    render(<TimelineFeedItem entry={personEntry()} />)
+
+    const avatar = screen.getByTestId('actor-avatar')
+    expect(avatar).toHaveAttribute('aria-label', label)
+    // The tooltip of a user is the name of the user: it is data, not a word of the screen.
+    expect(avatar).toHaveAttribute('title', 'Анна Иванова')
   })
 
   it('renders both entries together in a TimelineFeed, in order, each with actor attribution', () => {

@@ -253,19 +253,21 @@ The English wording the code carried is gone from all of them; the walk that pro
 - the filter of the event history: `Барлық түрлер`, `Басталуы`, `Аяқталуы`, `Қолдану`;
 - the event history: `Оқиға тарихы жүктелуде…`, `Оқиғаларды жүктеу мүмкін болмады.`, `Көрсетілген оқиға`, `Түр`,
   `Орындаушы`, `Уақыт`, `Деректер`, `Ағымдағы сүзгілерге сәйкес оқиға жоқ.`, `Ауалуы: {from} – {to}`, `жүйе`;
-- the words of the events: `Процесс іске қосылды`, `Процесс тоқтатылды`, `Қадам басталды`,
-  `Тапсырма орындалды`, `Қызмет тапсырмасы орындалды`, `Скрипт тапсырмасы орындалды`, `Тіркеме қосылды`,
-  `Тіркеме жойылды`, `Таймер іске қосылды`, `Орындау қатесі`, `Анықтама жарияланды`, `Нұсқа қайтарылды`;
+- the words of the events: `Процесс іске қосылды`, `Процесс тоқтатылды`, `Жүйе айнымалылары белгіленді`,
+  `Тәуелділіктер қайта байландырылды`, `Қадам басталды`,
+  `Тапсырма орындалды`, `Жазба өзгерістері қолданылды`, `Қызмет тапсырмасы орындалды`, `Скрипт тапсырмасы орындалды`, `Тіркеме қосылды`,
+  `Тіркеме жойылды`, `Ішкі процесс аяқталды`, `Таймер іске қосылды`, `Орындау қатесі`, `Анықтама жарияланды`, `Нұсқа қайтарылды`;
 - the timeline: `Уақыт шкаласы жүктелуде…`, `Уақыт шкаласында жазба жоқ.`, `Толығырақ жүктеу`, `Метадеректер`,
-  `Қадам {id}`, `Тапсырма {id}`, `жаңа`, `уақыт белгісіз`;
+  `Қадам {id}`, `Тапсырма {id}`, `жаңа`, `уақыт белгісіз`, `жүйе`, `Орындаушы {name}` (the label of the avatar of a
+  row, the same word as the column of the history table);
 - the fact the server's sentence carries, named under the row of the event: `Файл: {value}`, `Қате: {value}`,
   `Таймер {value}`, `Процесс {value}`, `белгісіз`;
 - the history scrubber: `{m} оқиғаның {n}-сі`, `Нақты уақытта`, `Ағымдағы оқиғаларға оралу`;
 - the attachments: `Сақтау орны туралы мәлімет жүктелуде…`, `Файл таңдау`, `Файл таңдалмаған`, `Файл атауы`, `Көлемі`,
-  `Жүктеген`, `Жүктелген уақыты`, `Көру`, `Жою`, `Жоюды растау?`, `Тіркемелер жоқ.`;
+  `Жүктеген`, `Жүктелген уақыты`, `Көру`, `Жою`, `Жоюды растау?`, `Тіркеме жүктелді.`, `Тіркемелер жоқ.`;
 - the dependencies: `Автоматты таңдалды`, `Нақты тапсырылды`, `Ата-баба процесінен мұраланды`,
   `Қайта байланыстырумен өзгертілді`, `Қызмет`, `Модуль`, `Айнымалылар схемасы`, `Тәуелділік`, `Түр`, `Нұсқа`,
-  `Қалай таңдалды`, `Тіркемелер жоқ.`;
+  `Қалай таңдалды`, `Бұл процесс үшін тәуелділіктер жазылмаған.`;
 - the two dialogs: `Процесті тоқтату?`, `Процесс ID:`, `Процесті тоқтату`, `Тоқтатылуда…`, `Мақсатты нұсқа`,
   `Нұсқаны өзгерту`, `Нұсқаны өзгерту: {ref}`, `Тәуелділікті қайта байланыстыру мүмкін болмады.`
   (the title and the progress label of the red button use the same verb as the button itself —
@@ -279,7 +281,8 @@ The English wording the code carried is gone from all of them; the walk that pro
 `docs/design-gui-audit-tasks.md` ("After the one look at the screens of T-5459"). The words that came out of it:
 - the red button of the page and the red button of the dialog say what they do: `Процесті тоқтату`
   (`instanceDetailMessages` `cancel`, `instancePanelsMessages` `instances.cancel.confirm`); the name of the
-  process in the dialog stands in quotes: `«{name}» процесі тоқтатылды.`;
+  process in the dialog stands in quotes: `«{name}» процесі тоқтатылады.` (the sentence of the confirmation
+  is in the future — the process is not stopped yet, the user is asked to confirm it);
 - one word for a step: `Ағымдағы қадамдар` (`rowActiveNodes`), `Қадам` (`colNode`), `Қадам {id}`
   (`instances.timeline.node`), `Күтіп жүрген қадамдар` (`processDiagram.waiting.title`);
 - the attachments have their own button and their own word for the file: `Файл таңдау`, `Файл таңдалмаған`;
@@ -292,6 +295,14 @@ violations of the semantic validation of the server; every one of them carries a
 writes (`lib/letflow/definitions/semantic_validation.ex`). The sentence the designer saw ("The step … has no
 assignee.") is not one of them: the server writes no such sentence and sends no code for it, so there is
 nothing to translate on the screen. It stays as it is until the server sends a code.
+
+**The refusal of an upload names the limit in the sentence of the server, and that sentence stays
+English.** The panel of the attachments shows the `detail` of the refusal (REQ-392 AC2: the text must
+name the limit that was hit — the type that is not allowed, the quota that is reached), and the server
+writes that detail in English (`lib/letflow/routers/instances.ex::render_upload_attachment`). A ru or a kk screen therefore shows
+that one sentence in English. The kind of the refusal is the catalogue's (`instances.attachments.uploadFailed`
+and the `data-error-kind` of the row), but the limit itself is the server's, and the server sends no code
+for it: it stays as it is until the server sends one.
 
 ## Kazakh machine drafts added by T-5107 (the Groups screen, GUI audit F31)
 

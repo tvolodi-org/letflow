@@ -125,6 +125,9 @@ const UI: Record<string, Triple> = {
   'instances.timeline.metadata': ['Metadata', 'Метаданные', 'Метадеректер'],
   'instances.timeline.sequence': ['Sequence {n}', 'Номер {n}', '№ {n}'],
   'instances.timeline.actor.system': ['system', 'система', 'жүйе'],
+  // The avatar of a row names the actor for the screen reader: the same word as the column of the
+  // history table ("Автор" / "Орындаушы"), so one term keeps one word.
+  'instances.timeline.actor.person': ['Actor {name}', 'Автор {name}', 'Орындаушы {name}'],
   'instances.timeline.node': ['Step {id}', 'Шаг {id}', 'Қадам {id}'],
   'instances.timeline.task': ['Task {id}', 'Задача {id}', 'Тапсырма {id}'],
   'instances.timeline.relative.unknown': ['unknown time', 'время неизвестно', 'уақыт белгісіз'],
@@ -246,10 +249,11 @@ const UI: Record<string, Triple> = {
   // was a different verb from "тоқтату" in the same dialog.
   'instances.cancel.title': ['Cancel the process?', 'Отменить процесс?', 'Процесті тоқтату?'],
   // The name of the process stands in quotes: it is the name of a business document, not a code.
+  // The sentence is in the future: the process is not stopped yet, the user is asked to confirm it.
   'instances.cancel.body': [
     'The process "{name}" will be cancelled. The running tasks and timers will be stopped. This action cannot be undone.',
     'Процесс «{name}» будет отменён. Выполняющиеся задачи и таймеры будут остановлены. Отменить это действие нельзя.',
-    '«{name}» процесі тоқтатылды. Орындалудағы тапсырмалар мен таймерлер тоқтайды. Бұл әрекетті қайтарып болмайды.',
+    '«{name}» процесі тоқтатылады. Орындалудағы тапсырмалар мен таймерлер тоқтайды. Бұл әрекетті қайтарып болмайды.',
   ],
   'instances.cancel.processId': ['Process ID:', 'ID процесса:', 'Процесс ID:'],
   'instances.cancel.reason': ['Reason (optional)', 'Причина (необязательно)', 'Себебі (міндетті емес)'],

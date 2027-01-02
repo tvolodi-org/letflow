@@ -23,7 +23,7 @@ description: >
   the Refresh button, the table of fields (definition, status, current steps, started, last updated), the block with the
   definition snapshot, the variables, the list of active tasks and the three tabs Graph, History and Timeline. She switches the
   interface language to Russian and to Kazakh and finds the same texts in each language, none shown as a raw key, none cut off
-  and none left in English (except the panels that the sweep records as still English). She presses Refresh and sees the busy
+  and none left in English. She presses Refresh and sees the busy
   text in the chosen language. The Bilimbaga administrator opens the SwiftRoute instance's address and gets the application's
   "not found" page.
 
