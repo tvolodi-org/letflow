@@ -4,9 +4,9 @@ Written 2 Jan 2027 (T-5706) for the PM's question of 2 Jan 2027: the dashboard i
 date. Each item was checked against the **code of the product's trunk**, not against task counts
 and not against the dashboard status. This page changes no code and no status.
 
-**Revision read:** the product's trunk at `2b9ed01bd` (origin/main; this branch was cut from it and
-merged with it before the audit). Every `path::NAME` below is a name that file defines at that
-revision.
+**Revision read:** the product's trunk at `d5af685ab` (origin/main; this branch was cut from it,
+merged with it before the audit and merged with it again after the rework, and every claim below was
+re-read at that revision). Every `path::NAME` below is a name that file defines at that revision.
 
 **Method.** For each item: the outcome sentence was split into its parts; each part was read in
 the code (the route, the module behind it, the screen behind it), in `docs/requirements.yaml`, in
@@ -85,6 +85,8 @@ that decision 0072 refuses.
 No buildable slice is left for L-01: every remaining part of its outcome is an owner or infra
 step, not a code change.
 
+- Left over: none - every remaining part of L-01 is an owner or infra step (L01-A, L01-B and L01-C above), so no slice of this item is buildable.
+
 ---
 
 ## L-02 — Install and uninstall modules per tenant
@@ -128,6 +130,13 @@ and the flag is switched, "an admin can uninstall a module" is not true anywhere
 | L02-C | The kinds `uninstall` and `reactivate` in the upgrade journal | `lib/letflow/modules/tenant_module_upgrade.ex::Letflow.Modules.TenantModuleUpgrade` carries the two kinds, an uninstall and a reactivate each write one row with the rationale, and the journal screen (or the journal read) shows them | The code; decision 0066 D8 slice 4 | **buildable** |
 | L02-D | The orphaned-read proof that does not hold | The reply of the session query of REQ-629 AC2 carries no row of another user, and the entry of REQ-629 in `docs/requirements.yaml` reads `status: done` with the criterion proven by a test | The code; the entry's status flip belongs to the change that delivers it | **buildable** |
 | L02-E | Ratify decision 0066 and settle its open questions | The sign-off sections of `docs/migration/decisions/0066-module-uninstall-soft-uninstall-and-reactivate.md` carry the SECURITY-REVIEWER and REVIEWER verdicts, and the record says whether a second approver and a purge of the module's data are in or out | The owner (a sign-off and a decision) | **needs the owner** |
+
+The buildable slices of L-02, each of which needs a task of its own:
+
+- Left over: L02-A Block the sub-process children of an uninstalled module's definitions
+- Left over: L02-B A runtime switch for the module uninstall
+- Left over: L02-C The kinds `uninstall` and `reactivate` in the upgrade journal
+- Left over: L02-D The orphaned-read proof that does not hold
 
 ---
 
@@ -173,6 +182,13 @@ QA is not written.
 | L03-E | The walk on QA | A UAT scenario plays the override lifecycle with a pack that is a committed fixture, and a browser scenario drives the overrides screen | A committed pack artefact for the scenario to point at, and the two scenario files | **buildable** |
 | L03-F | Ratify decision 0069 | The sign-off section of the record of the solution-pack overrides carries the SECURITY-REVIEWER and REVIEWER verdicts, and the REQ-610 and REQ-617 entries of `docs/requirements.yaml` carry their verdicts too | The owner (a sign-off) | **needs the owner** |
 
+The buildable slices of L-03, each of which needs a task of its own:
+
+- Left over: L03-A An activate control on the overrides screen
+- Left over: L03-B The base conflict survives an orphaned override
+- Left over: L03-C A patch that is not a map does not answer 500
+- Left over: L03-E The walk on QA
+
 ---
 
 ## L-04 — Automation after save: record triggers and the outbox
@@ -212,6 +228,13 @@ register says the requirement is done.
 | L04-E | What a trigger may do beyond writing a record | The decision record says whether a trigger may start a process or call out, and the code follows it | The owner (a decision: decision 0067 left it open) | **needs the owner** |
 | L04-F | The retention of the outbox rows | The `done` and `dead` rows are pruned by a rule the record states | The owner (decision 0067 left the retention out of scope) | **needs the owner** |
 
+The buildable slices of L-04, each of which needs a task of its own:
+
+- Left over: L04-A The list, count and requeue routes of the trigger outbox
+- Left over: L04-B A runtime switch for the record triggers
+- Left over: L04-C A screen for the bindings and for the failures
+- Left over: L04-D A save through a module handler raises a trigger too
+
 ---
 
 ## What the reader can re-run
@@ -234,3 +257,9 @@ registration process; the scenario that plays on QA) and BP-PLATFORM-06 (the pro
 and the reason it is not run); `docs/bp/tenant-admin.json` — BP-TENANT-ADMIN-19 (install, upgrade,
 uninstall, reactivate); `docs/bp/designer.json` — BP-DESIGNER-05 (install, update and override a
 solution pack) and BP-DESIGNER-11 (the record trigger).
+
+Every buildable slice of the four items is named under its item with the prefix `Left over:` (the
+marker the engine reads for a remainder), so the operator can queue each of them as a task of its
+own: L02-A, L02-B, L02-C, L02-D, L03-A, L03-B, L03-C, L03-E, L04-A, L04-B, L04-C and L04-D. The
+slices marked **needs the owner** are not buildable and wait for the owner's answer first: L01-A,
+L01-B, L01-C, L02-E, L03-D, L03-F, L04-E and L04-F.
