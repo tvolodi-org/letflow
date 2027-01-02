@@ -167,7 +167,9 @@ the module that owns the screen (`web/src/modules/exam/index.ts::examModuleDefin
 reads the route of the kind from the module that declares it. The route of the result holds the
 token `{ref}` (the reference of the row), which the bell replaces with the encoded session id, so
 the row opens the candidate's own result of that session (the route `sessions/:sessionId/result`
-of `web/src/modules/exam/examRoutes.tsx::examRouteObjects`).
+of `web/src/modules/exam/examRoutes.tsx::examRouteObjects`). The rows above are the reading of
+`8e39d680d` and keep it; the fifth producer of the bell row (the row of a result) came after that
+revision.
 
 ### S3 — The reminder of assigned work that is due
 
