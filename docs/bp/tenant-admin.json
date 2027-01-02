@@ -2178,11 +2178,11 @@
     "id": "BP-TENANT-ADMIN-31",
     "area": "tenant-admin",
     "title": "Read help topics, prints, official forms and master-data import screens",
-    "description": "The administrator uses the help topic of a screen, the print-template overrides, the official-form company templates and the master-data import page. Their data routes belong to other areas (documents, entities); here they are screens of the administration menu. The Print templates screen is available in English, Russian and Kazakh; the words it shares with the other screens come from the glossary (docs/glossary-ui.md). The type key and the JSON layout editor of the print templates are behind an Advanced control, collapsed by default, with a pointer to Official forms for an office user who wants to change how a printed form looks. The help button, the help panel and its staleness badge, and the select placeholder of the form fields are available in en, ru and kk; the words of the help button, the close-help control and the select placeholder come from docs/glossary-ui.md, and the staleness badge texts from web/src/components/help/helpMessages.ts (T-5196).",
+    "description": "The administrator uses the help topic of a screen, the official-form company templates and the master-data import page. The screen Print templates was removed (T-5732): its address admin/print-templates redirects to Official forms, and the print-template override routes stay server-only. Their data routes belong to other areas (documents, entities); here they are screens of the administration menu. The help button, the help panel and its staleness badge, and the select placeholder of the form fields are available in en, ru and kk; the words of the help button, the close-help control and the select placeholder come from docs/glossary-ui.md, and the staleness badge texts from web/src/components/help/helpMessages.ts (T-5196).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "HelpRead, DocumentPrintTemplatesManage, OfficialFormTemplatesManage, EntitiesRecordsImport"
+        "permission": "HelpRead, OfficialFormTemplatesManage, EntitiesRecordsImport"
       }
     ],
     "preconditions": [
@@ -2205,27 +2205,16 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
+          "admin/official-forms",
           "admin/print-templates"
         ],
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/router.tsx::admin/print-templates -> PrintTemplatesPage",
-          "web/src/pages/admin/__tests__/PrintTemplatesPage.test.tsx"
+          "web/src/router.tsx::admin/official-forms -> OfficialFormTemplatesPage",
+          "web/src/__tests__/router.printTemplates.test.tsx"
         ],
-        "result": "the print-template override page opens"
-      },
-      {
-        "actor": "TENANT_ADMIN",
-        "forms": [
-          "admin/official-forms"
-        ],
-        "functions": [],
-        "route": null,
-        "code_refs": [
-          "web/src/router.tsx::admin/official-forms -> OfficialFormTemplatesPage"
-        ],
-        "result": "the official-form template page opens"
+        "result": "the official-form template page opens; the old address admin/print-templates opens it too"
       },
       {
         "actor": "TENANT_ADMIN",
@@ -2252,7 +2241,7 @@
     "scenario": null,
     "status": "partial",
     "gaps": [
-      "The three pages (admin/print-templates, admin/official-forms, admin/import) are screens only: their data routes belong to the documents and entities areas, and the runner has no browser step yet (uat-process-runner.md section 4: ui steps come after the MVP). GET /api/v1/help/resolved answers 404 by design when no help text is written for a screen, so it has no stable expected answer on a fresh tenant. Nothing is missing in the product.",
+      "The two pages (admin/official-forms, admin/import) are screens only: their data routes belong to the documents and entities areas, and the runner has no browser step yet (uat-process-runner.md section 4: ui steps come after the MVP). GET /api/v1/help/resolved answers 404 by design when no help text is written for a screen, so it has no stable expected answer on a fresh tenant. Nothing is missing in the product.",
       "Refreshed 2026-12-02 against origin/main (T-3691): not re-verifiable here without running the screens; status stays partial."
     ],
     "note": "Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. not re-verifiable here without running the screens; status stays partial. Details: see gaps in docs/bp/tenant-admin.json."
