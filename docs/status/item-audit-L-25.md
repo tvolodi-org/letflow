@@ -205,6 +205,24 @@ when the modules declared their scope. It is not a part of the outcome; it is a 
 that this audit found, and it matters because the operator who reads the runbook before flipping a
 tenant is told there is no data-level scoping at all.
 
+**Delivered (T-5811, 2 January 2027).** The slice is built: item 3 of "What `on` means in
+production today" in `docs/runbooks/scope-enforcement-on.md` and in `docs/roles.md` carries the same
+text and names every module that declares scope — the stock module
+(`lib/letflow/modules/stock/stock.ex::Letflow.Modules.Stock`) since 4 November 2026, the assets
+module (`lib/letflow/modules/assets/assets.ex::Letflow.Modules.Assets`) since 5 November 2026, the
+maintenance module (`lib/letflow/modules/maintenance/maintenance.ex::Letflow.Modules.Maintenance`)
+since 19 November 2026, the org module (`lib/letflow/modules/org/org.ex::Letflow.Modules.Org`) and
+the locations module (`lib/letflow/modules/locations/locations.ex::Letflow.Modules.Locations`) since
+2 November 2026 — together with the modules whose types are declared `:tenant_wide`
+(`catalog_items`, `codes`, `hr`, `mes_core` and the master data of `org` and `locations`), and the
+exam module (`lib/letflow/modules/exam/exam.ex::Letflow.Modules.Exam`), which declares nothing. The
+item says what a scoped caller meets: the rows of its own subtree of the declared types, nothing of
+the undeclared ones and the `:tenant_wide` types in full. The test
+`test/letflow/docs/roles_on_flip_docs_test.exs` derives the declaring modules from the compiled
+manifests of the production configuration, holds both documents to the same item and sweeps `docs/`
+for the sentence that became false. The first declaration of the tree was the org module's, on
+2 November 2026 — three days before the date this audit names in its findings below.
+
 ## Findings (defects of the tree this audit found)
 
 - **The runbook and the role charter carry a sentence that is false today.** See slice S4. The
