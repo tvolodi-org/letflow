@@ -557,9 +557,26 @@ describe('the verb expect_value_shape (T-4485): a value of the right shape, and 
     expect(notes).toEqual([])
   })
 
+  it('waits for the value to take the shape: a status that the screen reads again after an action (T-5800)', async () => {
+    // web/tests/e2e/uat-browser/driver.ts: the row of a revoked token reads the old status until the list
+    // is fetched again, so one read right after the confirm click is not the verdict of the step.
+    const reads = ['Active', 'Active', 'Revoked']
+    const page = {
+      ...(fakePanel('') as object),
+      getByTestId: () => ({
+        waitFor: async () => undefined,
+        innerText: async () => (reads.length > 1 ? reads.shift()! : reads[0]),
+      }),
+    }
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_value_shape: { id: 'token-status', pattern: '^Revoked$' } }] }])
+    await play(s, page, [])
+    expect(reads).toEqual(['Revoked'])
+  })
+
   it('a value of another shape fails the step with one line that names the shape and not the value', async () => {
     const notes: string[] = []
-    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }])
+    // wait_s: the bound the step reads again within, before it gives the verdict.
+    const s = scenario([{ id: 'S1', actor: 'admin', wait_s: 1, ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }])
     await expect(play(s, fakePanel('***'), notes)).rejects.toThrow(
       /^step S1 \| verb expect_value_shape \| expected a value of the shape \^\\S\{8,\}\$ \| saw a value of another shape is shown/,
     )
