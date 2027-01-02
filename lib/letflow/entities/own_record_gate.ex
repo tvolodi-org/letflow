@@ -24,7 +24,7 @@ defmodule Letflow.Entities.OwnRecordGate do
   """
 
   alias Letflow.Api.Authorization
-  alias Letflow.Api.Scope
+  alias Letflow.PlatformTenant
   alias Letflow.Entities.Record.Latest
 
   @owner_fields %{"session" => "user_id"}
@@ -33,17 +33,19 @@ defmodule Letflow.Entities.OwnRecordGate do
   @typedoc "`:all`: not narrowed. `{:own, user_id}`: own rows only (`nil`: no principal, nothing)."
   @type access :: :all | {:own, String.t() | nil}
 
+  @doc """
+  The access of the request's caller, from the server-resolved `auth_context` alone (no query).
+  No context, no roles or no user id is the narrowest answer.
+  """
   @spec access(Plug.Conn.t()) :: access()
   def access(%Plug.Conn{} = conn) do
-    case Scope.principal_from_conn(conn) do
-      {:ok, _conn, principal} ->
-        if Authorization.reads_all_tasks?(principal.roles, principal.platform_tenant?),
-          do: :all,
-          else: {:own, principal.user_id}
+    ctx = Map.get(conn.assigns, :auth_context) || %{}
+    platform_tenant? = PlatformTenant.platform_tenant?(Map.get(ctx, :tenant_id))
+    roles = Authorization.effective_roles(Map.get(ctx, :roles, []), platform_tenant?)
 
-      {:error, _reason} ->
-        {:own, nil}
-    end
+    if Authorization.reads_all_tasks?(roles, platform_tenant?),
+      do: :all,
+      else: {:own, Map.get(ctx, :user_id)}
   end
 
   @doc "The types of `request` (a query or aggregate request) refused to this caller."
