@@ -185,12 +185,15 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     await vi.waitFor(() => expect(moduleWords()).toEqual(expected))
     // The groups of Company administration this person sees with more than one item: People and access (Users,
     // Groups), Integrations (Webhooks, Tokens), System (Audit, Process metrics, Metrics, Module lifecycle, Solution
-    // Packs). Documents and print holds Print Templates only, Reference data holds Dictionaries only.
+    // Packs). Reference data holds Dictionaries only.
     expect(adminWords()).toEqual(
       locale === 'ru'
         ? ['Люди и доступ', 'Интеграции', 'Система']
         : ['Адамдар және қолжетімділік', 'Интеграциялар', 'Жүйе'],
     )
+    // T-5732: the Print templates screen is removed. It was the only item of Documents and print here, so it was
+    // drawn without its group name; no link leads to its address now.
+    expect(document.querySelectorAll('a[href="/admin/print-templates"]')).toHaveLength(0)
     // Closed groups draw none of their links.
     expect(document.querySelectorAll('a[href*="/screen-"]')).toHaveLength(0)
   })

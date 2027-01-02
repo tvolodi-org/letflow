@@ -278,6 +278,26 @@ defmodule Letflow.Modules.Hr do
       "hr_leave_application",
       "hr_leave_movement"
     ],
+    # REQ-550 slice I6 (0067 OP-1, owner choice C2): the types this module keeps closed — every
+    # type that carries a lifecycle and every part of it. A tenant may not add `x_` fields to them
+    # until the module gives the freeze predicate (slice I2b). Master data stays open.
+    non_extensible_entity_types: [
+      "hr_assignment",
+      "hr_contract",
+      "hr_contract_register",
+      "hr_dismissal_document",
+      "hr_employee_card",
+      "hr_hiring_application",
+      "hr_leave_application",
+      "hr_leave_movement",
+      "hr_notice_register",
+      "hr_order",
+      "hr_order_reg_k",
+      "hr_order_reg_ls",
+      "hr_order_reg_p",
+      "hr_time_record",
+      "hr_timesheet_month"
+    ],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
       "hr_company_signer" => :tenant_wide,

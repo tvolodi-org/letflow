@@ -130,6 +130,8 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
     {Letflow.Routers.EntityTypeHooks, "/entity-type-hooks", :put, "/:entity_type", :route},
     {Letflow.Routers.RecordTriggerBindings, "/record-trigger-bindings", :put,
      "/:entity_type/:event", :route},
+    {Letflow.Routers.RecordTriggerOutbox, "/record-trigger-outbox", :post, "/:id/requeue",
+     :route},
     {Letflow.Routers.ScheduledJobs, "/scheduled-jobs", :post, "/", :concealed},
     # REQ-496 (GH #2530): this router's ONLY route is the read-only GET; it requires
     # :UsersGroupsRolesManage (tenant-admin class), which TENANT_AUDITOR does not hold, so the
@@ -782,8 +784,8 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       # T-4219: 54 with Letflow.Routers.ApprovalRoutes.
       # T-4401: 55 with Letflow.Routers.TimeCodes.
       # T-4706: 57 with Letflow.Routers.TenantCustomRoles.
-      # T-4861: 58 with Letflow.Routers.ProcessBindings.
-      assert length(named) == 58
+      # T-4861: 58 with Letflow.Routers.ProcessBindings. T-5740 (REQ-638 part B): 59 with Letflow.Routers.RecordTriggerOutbox.
+      assert length(named) == 59
     end
 
     test "every named :route exists in its router and the auditor does NOT hold its permission (a row cannot pass by naming a permitted route)" do

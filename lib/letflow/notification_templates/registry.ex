@@ -32,8 +32,28 @@ defmodule Letflow.NotificationTemplates.Registry do
   """
 
   @entries %{
+    # L-06 S4 (item audit `docs/status/item-audit-L-06.md`, slice S4): the key ships its own
+    # ru and kk texts, like the eight keys that already carried them. The wording of the two
+    # languages is a MACHINE DRAFT: a native reader checks it before UAT (that check is an
+    # operator step after the build, the way the moduledoc of this registry says it). The
+    # placeholders of the Russian and the Kazakh text are the ones of the English text, in the
+    # same order and under the same names, so the allow-list of the entry does not change.
     "problem_report_status" => %{
       placeholders: ~w(user_name report_number status_text reply_text tenant_name),
+      translations: %{
+        "ru" => %{
+          subject: "Ваше обращение {report_number}: {status_text}",
+          body:
+            "Здравствуйте, {user_name}! Ваше обращение {report_number} изменилось: {status_text}. " <>
+              "{reply_text} {tenant_name}"
+        },
+        "kk" => %{
+          subject: "Сіздің өтінішіңіз {report_number}: {status_text}",
+          body:
+            "Сәлемсіз, {user_name}! Сіздің өтінішіңіз {report_number} өзгерді: {status_text}. " <>
+              "{reply_text} {tenant_name}"
+        }
+      },
       subject: "Your problem report {report_number}: {status_text}",
       body:
         "Hello {user_name}, your problem report {report_number} is now: {status_text}. {reply_text} {tenant_name}"
@@ -178,8 +198,26 @@ defmodule Letflow.NotificationTemplates.Registry do
     # T-2592 (pilot gap G4, the "Register a tenant" pilot): the template of the
     # NOTIFICATION STEP. The step sends this key to an address read from a variable;
     # the placeholders are display values only (no secret, no token, no credential).
+    # L-06 S4 (item audit `docs/status/item-audit-L-06.md`, slice S4): the key ships its own
+    # ru and kk texts as well. The tenant is the COMPANY of the platform (the word the
+    # product's own catalogues use), the wording of the two languages is a MACHINE DRAFT and a
+    # native reader checks it before UAT (an operator step after the build). The placeholders
+    # of the Russian and the Kazakh text are the ones of the English text, in the same order
+    # and under the same names.
     "tenant_registered" => %{
       placeholders: ~w(tenant_name tenant_slug registered_by),
+      translations: %{
+        "ru" => %{
+          subject: "Компания {tenant_slug} зарегистрирована",
+          body:
+            "Здравствуйте, {registered_by}! Компания {tenant_name} ({tenant_slug}) " <>
+              "зарегистрирована."
+        },
+        "kk" => %{
+          subject: "Компания {tenant_slug} тіркелді",
+          body: "Сәлемсіз, {registered_by}! Компания {tenant_name} ({tenant_slug}) тіркелді."
+        }
+      },
       subject: "Tenant {tenant_slug} is registered",
       body: "Hello {registered_by}, the tenant {tenant_name} ({tenant_slug}) is registered."
     },

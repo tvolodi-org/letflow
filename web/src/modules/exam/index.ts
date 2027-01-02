@@ -30,4 +30,7 @@ export const examModuleDefinition: ModuleDefinition = {
   depends_on: [],
   routeObjects: examRouteObjects,
   navLabels: examNavLabels,
+  // T-5755: the bell row of an exam assignment opens the candidate's own exam list. The core bell
+  // names no module, so the module declares the route of its own kind here.
+  notificationLinks: { exam_assigned: '/exam' },
 }
