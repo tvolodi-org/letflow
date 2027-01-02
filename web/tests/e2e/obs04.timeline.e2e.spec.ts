@@ -135,7 +135,8 @@ test.describe('OBS-04 timeline browser flow', () => {
     await expect(page.getByRole('heading', { name: 'Timeline' })).toBeVisible()
 
     const timelineEntry = page.locator('article').first()
-    const emptyMessage = page.getByText('No timeline entries found.')
+    // T-5459: the empty timeline says "No timeline entries" (the words of the panels).
+    const emptyMessage = page.getByText('No timeline entries', { exact: true })
 
     await Promise.race([
       timelineEntry.waitFor({ state: 'visible', timeout: 20_000 }).catch(() => null),

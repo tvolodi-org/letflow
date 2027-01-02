@@ -565,37 +565,53 @@ defmodule Letflow.Routers.SolutionPacksUpdateOverridesTest do
       {pack_id, token, override, theirs, [art("keep", base)]}
     end
 
-    for {name, theirs, base} <- [
-          {"theirs equals base", nil, :same},
-          {"theirs differs from base", "differs", :same},
-          {"no base row", nil, :nil_base}
+    # F-617-2: an orphaned override does not cancel the base conflict the entry already had.
+    # Before REQ-617 an entry classified `:conflict` with no resolution was refused with 409
+    # `unresolved_conflict`; the orphaned outcome must not silence it.
+    for {name, theirs, base, blocks} <- [
+          {"theirs equals base", nil, :same, false},
+          {"theirs differs from base", "differs", :same, true},
+          {"no base row", nil, :nil_base, true}
         ] do
-      test "orphaned override, #{name}: apply answers 200 and writes the orphaned row", ctx do
+      test "orphaned override, #{name}: #{if blocks, do: "the base conflict is refused with 409", else: "apply answers 200 and writes the orphaned row"}",
+           ctx do
         theirs_content = if unquote(theirs), do: graph("Local"), else: nil
         {pack_id, token, o, theirs, incoming} = orphan_world(ctx, theirs_content, unquote(base))
         base_before = base_row(ctx.a, pack_id, "gone")
 
         body = review(token, ctx.a, pack_id, theirs, incoming) |> json()
         assert entry(body, "gone")["override"]["outcome"] == "orphaned"
-        assert body["has_unresolved_conflicts"] == false
 
         before = override_rows(ctx.a)
-        conn = apply_update(token, ctx.a, pack_id, theirs, incoming)
-        assert conn.status == 200, conn.resp_body
-        applied = entry(json(conn), "gone")
-        assert applied["action"] == "left_unchanged"
-        assert applied["override_action"] == "orphaned"
-        assert base_row(ctx.a, pack_id, "gone") == base_before
 
-        [old] = Enum.filter(before, &(hd(&1) == o["override_id"]))
-        [^old, new] = Enum.filter(override_rows(ctx.a), &(hd(&1) == o["override_id"]))
-        assert Enum.at(new, 8) == "orphaned"
-        assert Enum.at(new, 6) == Enum.at(old, 6)
-        assert Enum.at(new, 7) == Enum.at(old, 7)
-        assert Enum.at(new, 9) == "pack update to 1.1.0: orphaned"
+        if unquote(blocks) do
+          assert body["has_unresolved_conflicts"] == true
 
-        assert [_create, [action, _, _]] = audit_entries(ctx.a)
-        assert action == "solution_pack.override_update_orphaned"
+          conn = apply_update(token, ctx.a, pack_id, theirs, incoming)
+          assert conn.status == 409, conn.resp_body
+          assert conn.resp_body =~ "unresolved conflict on artefact_type=process_definition"
+          assert override_rows(ctx.a) == before
+          assert base_row(ctx.a, pack_id, "gone") == base_before
+        else
+          assert body["has_unresolved_conflicts"] == false
+
+          conn = apply_update(token, ctx.a, pack_id, theirs, incoming)
+          assert conn.status == 200, conn.resp_body
+          applied = entry(json(conn), "gone")
+          assert applied["action"] == "left_unchanged"
+          assert applied["override_action"] == "orphaned"
+          assert base_row(ctx.a, pack_id, "gone") == base_before
+
+          [old] = Enum.filter(before, &(hd(&1) == o["override_id"]))
+          [^old, new] = Enum.filter(override_rows(ctx.a), &(hd(&1) == o["override_id"]))
+          assert Enum.at(new, 8) == "orphaned"
+          assert Enum.at(new, 6) == Enum.at(old, 6)
+          assert Enum.at(new, 7) == Enum.at(old, 7)
+          assert Enum.at(new, 9) == "pack update to 1.1.0: orphaned"
+
+          assert [_create, [action, _, _]] = audit_entries(ctx.a)
+          assert action == "solution_pack.override_update_orphaned"
+        end
       end
     end
 
@@ -639,6 +655,67 @@ defmodule Letflow.Routers.SolutionPacksUpdateOverridesTest do
       assert Enum.at(new, 6) =~ "manual"
       assert [[action, _, _]] = audit_entries(ctx.a)
       assert action == "solution_pack.override_update_property_gone"
+    end
+  end
+
+  # -- F-617-3 the shape of a stored patch ---------------------------------------------------------
+
+  describe "S4-override-shape" do
+    test "a stored patch that is not a map is a conflict, not a 500", ctx do
+      pack_id = unique("s4shape")
+      base = graph("A")
+      install!(ctx.a, pack_id, [{"bad", base}])
+      token = Fixture.mint_token!(ctx.a, [@admin])
+
+      # A row written by a path other than the product's writer (a data migration, a manual
+      # repair): the jsonb column holds a list, not a map.
+      Repo.query!(
+        ~s|INSERT INTO "#{ctx.a.schema_name}".solution_pack_overrides (id, override_id, override_version, pack_id, artefact_type, artefact_id, made_against, patch, patch_hash, status, reason, created_by, inserted_at) VALUES (gen_random_uuid(), gen_random_uuid(), 1, $1, 'process_definition', 'bad', '1.0.0', '["not","a","map"]'::jsonb, 'h', 'active', 'raw', gen_random_uuid(), now())|,
+        [pack_id]
+      )
+
+      theirs = [art("bad", base)]
+      incoming = [art("bad", graph("B"))]
+
+      conn = review(token, ctx.a, pack_id, theirs, incoming)
+      assert conn.status == 200, conn.resp_body
+      body = json(conn)
+      assert entry(body, "bad")["override"]["outcome"] == "override_conflict"
+      assert body["has_unresolved_conflicts"] == true
+
+      conn = apply_update(token, ctx.a, pack_id, theirs, incoming)
+      assert conn.status == 409, conn.resp_body
+    end
+
+    test "a stored patch that is not a map: the keep_local advance does not crash", ctx do
+      pack_id = unique("s4shapeadv")
+      base = graph("A")
+      install!(ctx.a, pack_id, [{"bad", base}])
+      token = Fixture.mint_token!(ctx.a, [@admin])
+
+      # The same row as the case above: the jsonb column holds a list, not a map.
+      Repo.query!(
+        ~s|INSERT INTO "#{ctx.a.schema_name}".solution_pack_overrides (id, override_id, override_version, pack_id, artefact_type, artefact_id, made_against, patch, patch_hash, status, reason, created_by, inserted_at) VALUES (gen_random_uuid(), gen_random_uuid(), 1, $1, 'process_definition', 'bad', '1.0.0', '["not","a","map"]'::jsonb, 'h', 'active', 'raw', gen_random_uuid(), now())|,
+        [pack_id]
+      )
+
+      theirs = [art("bad", base)]
+      incoming = [art("bad", graph("B"))]
+
+      # INV-8: the tenant resolves the conflict with keep_local, so the row is advanced. The
+      # stored patch is not a map, so the advance must not raise (a 500), and the append-only
+      # history must not lose the row (REQ-596: an update never overwrites or deletes an
+      # override).
+      conn = apply_update(token, ctx.a, pack_id, theirs, incoming, [res("bad", "keep_local")])
+      assert conn.status == 200, conn.resp_body
+      assert entry(json(conn), "bad")["override_action"] == "advanced"
+
+      [_old, new] = override_rows(ctx.a)
+      assert Jason.decode!(Enum.at(new, 6)) == ["not", "a", "map"]
+      assert Enum.at(new, 8) == "active"
+      assert Enum.at(new, 9) == "pack update to 1.1.0: advanced"
+      assert [[action, _actor, _state]] = audit_entries(ctx.a)
+      assert action == "solution_pack.override_update_advanced"
     end
   end
 

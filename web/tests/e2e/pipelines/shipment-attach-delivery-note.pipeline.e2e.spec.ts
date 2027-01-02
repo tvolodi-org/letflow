@@ -572,12 +572,23 @@ test.describe('Pipeline: shipment-attach-delivery-note (PW-09)', () => {
       await page.getByRole('button', { name: 'Timeline', exact: true }).click()
       await page.locator('h3:has-text("Timeline")').waitFor({ timeout: 15_000 })
 
-      const attachedText = page.getByText(`${SIGNED_NOTE_FILE_NAME} attached by`, { exact: false })
-      const removedText = page.getByText(`${SIGNED_NOTE_FILE_NAME} removed by`, { exact: false })
-      await expect(attachedText.first()).toBeVisible({ timeout: 15_000 })
-      await expect(removedText.first()).toBeVisible({ timeout: 15_000 })
-      await expect(attachedText.first()).toContainText(s.dispatcherDisplayName)
-      await expect(removedText.first()).toContainText(s.dispatcherDisplayName)
+      // T-5459: the row of the timeline shows the event in words ("Attachment added") and the name
+      // of the file under it; the sentence the server builds ("<file> attached by <actor>") is not
+      // shown on the screen. The row is the article that carries the word.
+      const attachedRow = page
+        .getByText('Attachment added', { exact: true })
+        .first()
+        .locator('xpath=ancestor::article[1]')
+      const removedRow = page
+        .getByText('Attachment removed', { exact: true })
+        .first()
+        .locator('xpath=ancestor::article[1]')
+      await expect(attachedRow).toBeVisible({ timeout: 15_000 })
+      await expect(removedRow).toBeVisible({ timeout: 15_000 })
+      await expect(attachedRow).toContainText(SIGNED_NOTE_FILE_NAME)
+      await expect(removedRow).toContainText(SIGNED_NOTE_FILE_NAME)
+      await expect(attachedRow).toContainText(s.dispatcherDisplayName)
+      await expect(removedRow).toContainText(s.dispatcherDisplayName)
       await shot(page, 'shipment-attach-delivery-note', 'timeline-attach-remove')
     })
 

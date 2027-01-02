@@ -1,12 +1,15 @@
+import { useInstancePanelsText } from './instancePanelsMessages'
+
 interface EventJsonExpandableProps {
   payload: Record<string, unknown>
 }
 
 export function EventJsonExpandable({ payload }: EventJsonExpandableProps) {
+  const t = useInstancePanelsText()
   return (
     <details>
       <summary style={{ cursor: 'pointer', color: 'var(--color-neutral-700)', fontSize: '.8rem' }}>
-        Payload
+        {t('instances.history.payload')}
       </summary>
       <pre
         style={{

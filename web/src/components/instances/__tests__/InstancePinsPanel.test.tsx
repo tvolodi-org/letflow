@@ -113,8 +113,8 @@ const ALL_FOUR_SOURCES_RESPONSE: InstancePinsResponse = {
 const EXPECTED_LABEL_BY_REF: Record<string, string> = {
   'svc-billing': 'Chosen automatically',
   'svc-shipping': 'Requested explicitly',
-  'svc-tax': 'Inherited from parent case',
-  'svc-fraud': 'Changed via rebind',
+  'svc-tax': 'Inherited from the parent process',
+  'svc-fraud': 'Changed by a rebind',
 }
 
 // ── AC4: all four source values, each with its own distinct label ──────────
@@ -160,7 +160,7 @@ describe('REQ-399 AC5 — zero recorded pins renders a distinct "no dependencies
     renderPanel()
 
     await waitFor(() => {
-      expect(screen.getByText('No dependencies recorded for this case.')).toBeInTheDocument()
+      expect(screen.getByText('No dependencies are recorded for this process.')).toBeInTheDocument()
     })
 
     // Not the table (no rows to show), not a retry/error affordance.
@@ -174,7 +174,7 @@ describe('REQ-399 AC5 — zero recorded pins renders a distinct "no dependencies
     renderPanel()
 
     // While loading: no empty message yet, and the loading skeleton is shown.
-    expect(screen.queryByText('No dependencies recorded for this case.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No dependencies are recorded for this process.')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Loading content')).toBeInTheDocument()
   })
 
@@ -188,7 +188,7 @@ describe('REQ-399 AC5 — zero recorded pins renders a distinct "no dependencies
     })
 
     // Fetch failure must never render the empty-dependencies message.
-    expect(screen.queryByText('No dependencies recorded for this case.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No dependencies are recorded for this process.')).not.toBeInTheDocument()
   })
 })
 
@@ -207,6 +207,6 @@ describe('REQ-399 AC6 — fetch failure renders the existing failure state', () 
     expect(screen.getByText('Something went wrong loading this content.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(screen.queryByTestId('data-table')).not.toBeInTheDocument()
-    expect(screen.queryByText('No dependencies recorded for this case.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No dependencies are recorded for this process.')).not.toBeInTheDocument()
   })
 })

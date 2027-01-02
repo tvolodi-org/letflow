@@ -481,7 +481,8 @@ test.describe('Pipeline: platform-instance-pin-survives-catalog-change (PW-03)',
       await expect(dialog).not.toBeVisible({ timeout: 10_000 })
 
       await expect(pinRow.getByTestId('datatable-cell-version')).toHaveText('2', { timeout: 10_000 })
-      await expect(pinRow.getByTestId('datatable-cell-source')).toHaveText('Changed via rebind')
+      // T-5459: the panel of the dependencies says "Changed by a rebind" (the words of the panels).
+      await expect(pinRow.getByTestId('datatable-cell-source')).toHaveText('Changed by a rebind')
 
       await shot(page, 'platform-instance-pin-survives-catalog-change', '06-rebind-confirmed')
     })

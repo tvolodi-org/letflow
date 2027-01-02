@@ -1,5 +1,6 @@
 import type { TimelineEntry } from '@/types/api'
 import { TimelineFeedItem } from './TimelineFeedItem'
+import { useInstancePanelsText } from './instancePanelsMessages'
 
 interface TimelineFeedProps {
   items: TimelineEntry[]
@@ -16,12 +17,14 @@ export function TimelineFeed({
   onLoadMore,
   isFetchingMore,
 }: TimelineFeedProps) {
+  const t = useInstancePanelsText()
+
   if (isLoading && items.length === 0) {
-    return <p>Loading timeline...</p>
+    return <p>{t('instances.timeline.loading')}</p>
   }
 
   if (items.length === 0) {
-    return <p style={{ color: 'var(--text-secondary)' }}>No timeline entries found.</p>
+    return <p style={{ color: 'var(--text-secondary)' }}>{t('instances.timeline.empty')}</p>
   }
 
   return (
@@ -33,7 +36,9 @@ export function TimelineFeed({
       </div>
 
       <div style={{ marginTop: '1rem', display: 'flex', alignItems: 'center', gap: '.75rem' }}>
-        <span style={{ color: 'var(--text-secondary)', fontSize: '.8rem' }}>Loaded {items.length} entries</span>
+        <span style={{ color: 'var(--text-secondary)', fontSize: '.8rem' }}>
+          {t('instances.timeline.loaded', { count: items.length })}
+        </span>
         {hasMore && (
           <button
             onClick={onLoadMore}
@@ -47,7 +52,7 @@ export function TimelineFeed({
               fontSize: '.85rem',
             }}
           >
-            {isFetchingMore ? 'Loading...' : 'Load more'}
+            {isFetchingMore ? t('instances.timeline.loadingMore') : t('instances.timeline.loadMore')}
           </button>
         )}
       </div>
