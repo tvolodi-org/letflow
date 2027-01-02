@@ -12,8 +12,9 @@ defmodule Letflow.Modules.Exam.Notifications do
 
   The delivery log holds ids only (INV-4); the recipient is looked up by the tenant `:prefix`
   only (INV-1). Part B adds `assigned/2` (`exam_assigned`) and `send_reminders/2`
-  (`exam_reminder`); `POST /assignments` calls `assigned/2`, nothing calls `send_reminders/2` yet
-  (the reminder schedule is open).
+  (`exam_reminder`); `POST /assignments` calls `assigned/2`, and the platform's own hourly
+  reminder sweep calls `send_reminders/2` through `sweep/2` (the manifest key
+  `:reminder_function` of `Letflow.Modules.Exam`).
 
   The in-app bell row of an assignment (`Letflow.UserNotifications`, the kind `exam_assigned`) is
   written by `assigned/2` as well, and it does NOT stand behind the flag: the flag is the switch
@@ -28,13 +29,25 @@ defmodule Letflow.Modules.Exam.Notifications do
   candidate of the scored session and for nobody else, and it carries the session id as its
   reference. A replayed submit writes no row (the session was already scored) and a
   grading-pending outcome (`passed: nil`) writes none either: there is no result to announce yet.
+
+  The REMINDER (`exam_reminder`) has its caller since the slice S3 of the same audit: the exam
+  module declares the platform's generic reminder hook in its own manifest (the key
+  `:reminder_function`), and the platform's hourly sweep (`Letflow.Scheduler.ModuleReminderSweep`)
+  calls `sweep/2` of this module as `function(prefix, now)` for every tenant the module is
+  installed and active in. The sweep passes its own clock on, so the window of the reminder is
+  the window of that pass, and the cadence of the platform holds: at most one pass per hour per
+  tenant. The flag stays in front of it: with `exam_notifications_enabled` off the sweep writes
+  nothing (the same default-off rule as the other exam sends).
   """
 
   import Ecto.Query, only: [from: 2]
 
+  require Logger
+
   alias Letflow.Entities.Record.Latest
   alias Letflow.Identity.Tenant
   alias Letflow.Identity.User
+  alias Letflow.Modules.TenantModule
   alias Letflow.Notifications
   alias Letflow.Notifications.Delivery
   alias Letflow.Repo
@@ -202,25 +215,58 @@ defmodule Letflow.Modules.Exam.Notifications do
   end
 
   @doc """
+  The module's per-tenant entry point, the function the generic reminder hook calls (the manifest
+  key `:reminder_function`): nothing unless the flag is on and the tenant has an active `exam`
+  install; then `send_reminders/2` with `now`. Never raises (INV-8).
+
+  The platform calls it as `function(prefix, now)` (`Letflow.Scheduler.ModuleReminderSweep`): `now`
+  is the clock of the sweep's pass, so the window of the reminder is the window of that pass. The
+  hook runs at most once per hour per tenant, so two passes never overlap.
+  """
+  @spec sweep(String.t(), DateTime.t()) :: :ok
+  def sweep(prefix, now \\ DateTime.utc_now()) do
+    if enabled?() and installed?(prefix), do: send_reminders(prefix, now)
+    :ok
+  rescue
+    _exception -> :ok
+  catch
+    _kind, _reason -> :ok
+  end
+
+  defp installed?(prefix),
+    do:
+      match?(
+        %TenantModule{},
+        Repo.get_by(TenantModule, [module_id: "exam", status: :active], prefix: prefix)
+      )
+
+  @doc """
   Starts one `exam_reminder` delivery for every active `user` assignment whose deadline lies after
   `now` and at most 24 hours from it (exactly 24 h is inside, exactly `now` is not), unless the
   assignee already has a submitted, auto-submitted or grading-pending session of that exam, or any
   `exam_reminder` row exists for the assignment (even a failed or skipped one). A deadline that is
   missing or not an offset ISO 8601 string (a naive value such as `2026-11-01T10:00:00`) counts as
-  no deadline. Nobody calls this yet; the caller's schedule must not overlap two calls, because the
-  dedupe reads the log row that the delivery task writes asynchronously. Never raises (INV-8).
+  no deadline. The caller is the platform's hourly sweep (`sweep/2` above); its passes do not
+  overlap, because the dedupe reads the log row that the delivery task writes asynchronously.
+  Never raises (INV-8).
+
+  The pass logs one line: the schema, the clock it was given and the number of assignments it read
+  (the shape of the assets sweep, `Letflow.Modules.Assets.Reminders`). The line is the evidence
+  that the platform's generic hook reached this module's own function.
   """
   @spec send_reminders(String.t(), DateTime.t()) :: :ok
   def send_reminders(prefix, %DateTime{} = now) do
     if enabled?() do
-      from(r in Latest,
-        where:
-          r.entity_type == "exam_assignment" and r.deleted == false and
-            fragment("?->>'assignee_type' = 'user'", r.field_values) and
-            fragment("?->'active' = 'true'::jsonb", r.field_values)
+      assignments = assignments(prefix)
+
+      Logger.info(
+        "exam reminder sweep: schema=#{prefix} now=#{now} assignments=#{length(assignments)}",
+        schema: prefix,
+        now: now,
+        assignments: length(assignments)
       )
-      |> Repo.all(prefix: prefix)
-      |> Enum.each(&remind(prefix, &1, now))
+
+      Enum.each(assignments, &remind(prefix, &1, now))
     end
 
     :ok
@@ -231,6 +277,19 @@ defmodule Letflow.Modules.Exam.Notifications do
   end
 
   def send_reminders(_prefix, _now), do: :ok
+
+  # The active `user` assignments of the tenant: the candidates of a reminder. The window and
+  # the other conditions of one assignment are decided in code, not in the query (the deadline is
+  # a stored-only field).
+  defp assignments(prefix) do
+    from(r in Latest,
+      where:
+        r.entity_type == "exam_assignment" and r.deleted == false and
+          fragment("?->>'assignee_type' = 'user'", r.field_values) and
+          fragment("?->'active' = 'true'::jsonb", r.field_values)
+    )
+    |> Repo.all(prefix: prefix)
+  end
 
   defp remind(prefix, %{record_id: assignment_id, field_values: fields}, now) do
     user_id = fields["assignee_id"]

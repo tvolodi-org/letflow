@@ -193,6 +193,23 @@ revision.
 application switch `exam_notifications_enabled` stays off by default — turning it on is a deploy (an
 operator step), not a build.
 
+**Delivered (T-5757, 2 January 2027).** The slice is built: the exam module declares the
+platform's generic reminder hook in its own manifest (the key `reminder_function`,
+`lib/letflow/modules/exam/exam.ex::Letflow.Modules.Exam`), and the platform's hourly sweep calls
+the module's own entry point with the clock of the pass
+(`lib/letflow/modules/exam/notifications.ex::Letflow.Modules.Exam.Notifications.sweep` →
+`send_reminders/2`), the way the assets module does
+(`lib/letflow/modules/assets/reminders.ex::Letflow.Modules.Assets.Reminders.sweep`). The window and
+the dedupe of `send_reminders/2` stay as they are (the deadline inside the next twenty-four hours,
+one reminder row per assignment whatever its status); the cadence of the platform holds (at most
+one pass per hour per tenant,
+`lib/letflow/scheduler/module_reminder_sweep.ex::Letflow.Scheduler.ModuleReminderSweep`), and the
+sweep writes nothing while the module's own switch (`exam_notifications_enabled`) is off. The
+pass logs one line (the schema, the clock, the number of assignments it read), the evidence that
+the generic hook reached the module's own function. The rows above are the reading of
+`8e39d680d` and keep it; the exam reminder has its caller since this delivery, and the map row
+BP-EXAM-06 says so.
+
 ### S4 — The ru and kk default texts of the two keys that have none
 
 **Left over: the ru and kk default texts of the two registered keys that carry none
