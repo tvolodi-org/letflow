@@ -279,6 +279,89 @@ defmodule Letflow.Modules.Catalog do
   end
 
   @doc """
+  Whether the module `module_id` lets a tenant extend `entity_type` with `x_` fields (REQ-550,
+  decision 0067 OP-1, slice I6).
+
+  The opt-OUT list of the module's manifest (`:non_extensible_entity_types`) holds the types the
+  module keeps for itself: a type on the list is not extensible, every other managed type of the
+  module is. A module that declares no list extends every type it manages.
+
+  A module that is not registered (a module removed from the build, a type of a module the tenant
+  never installed) answers `true`: the flag is opt-OUT, so only the module itself may close its
+  own type. The caller (`Letflow.Entities.TypeExtensions`) refuses a closed type before it looks
+  at the caller.
+  """
+  @spec extensible?(module_id :: term(), entity_type :: term()) :: boolean()
+  def extensible?(module_id, entity_type) when is_binary(module_id) and is_binary(entity_type) do
+    case fetch(module_id) do
+      {:ok, entry_module} ->
+        entity_type not in Map.get(entry_module.manifest(), :non_extensible_entity_types, [])
+
+      {:error, _reason} ->
+        true
+    end
+  end
+
+  def extensible?(_module_id, _entity_type), do: true
+
+  @doc """
+  The `x_` keys of a module's entity definitions (REQ-550, decision 0067 R0, slice I6).
+
+  The `x_` namespace belongs to the tenant extension layer, so a module may not name a field or a
+  validation with that prefix. `entity_definitions` are the entries of a module's pack (the list
+  under the pack's `"entity_definitions"` key); the answer is a list of `{entity_type, key}`
+  pairs, empty when the module uses no `x_` key.
+
+  The rule itself is `validate_extension_keys/1`, which `validate/2` runs over the pack of every
+  module.
+  """
+  @spec extension_keys(entity_definitions :: [map()]) :: [{String.t(), String.t()}]
+  def extension_keys(entity_definitions) when is_list(entity_definitions) do
+    Enum.flat_map(entity_definitions, fn
+      definition when is_map(definition) ->
+        entity_type = Map.get(definition, "name")
+        definition_json = Map.get(definition, "definition_json", %{})
+
+        keys = list_of(definition_json, "fields") ++ list_of(definition_json, "constraints")
+
+        for key <- keys,
+            is_map(key),
+            name = Map.get(key, "name"),
+            is_binary(name),
+            String.starts_with?(name, "x_"),
+            do: {entity_type, name}
+
+      _other ->
+        []
+    end)
+  end
+
+  def extension_keys(_entity_definitions), do: []
+
+  # A pack is a checked-in file, but `validate/2` never raises on a malformed one (INV-8).
+  defp list_of(map, key) when is_map(map) do
+    case Map.get(map, key) do
+      list when is_list(list) -> list
+      _other -> []
+    end
+  end
+
+  defp list_of(_map, _key), do: []
+
+  @doc """
+  Rule 23 of `validate/2` (REQ-550, decision 0067 R0, slice I6): a module may not use an `x_`
+  field or validation key. Answers `:ok` or the first offending `{entity_type, key}`.
+  """
+  @spec validate_extension_keys(entity_definitions :: [map()]) ::
+          :ok | {:error, {:module_uses_extension_key, String.t(), String.t()}}
+  def validate_extension_keys(entity_definitions) do
+    case extension_keys(entity_definitions) do
+      [] -> :ok
+      [{entity_type, key} | _rest] -> {:error, {:module_uses_extension_key, entity_type, key}}
+    end
+  end
+
+  @doc """
   Like `fetch/1`, for the install: an entry module that exports `enabled?/0` (a release flag, REQ-893)
   and answers false is `{:error, :not_found}`, as an unknown id. Modules without it are always installable.
   """
@@ -909,13 +992,21 @@ defmodule Letflow.Modules.Catalog do
     |> Enum.reject(&restricted_permission?/1)
   end
 
+  @typedoc """
+  A manifest validation failure: the reason atom and the terms it names.
+
+  The inner tuple carries one term for most rules and two for the rules that name a pair
+  (rule 18 names a ledger registration and its reason, rule 23 names an entity type and a key).
+  """
+  @type validation_error :: {atom(), term()} | {atom(), term(), term()}
+
   @doc """
   Validates `manifest` against the six invariants (design §3.2) using every
   currently-registered module's manifest as the "known set" for the
   set-relative rules (depends_on / uniqueness). Equivalent to
   `validate(manifest, all_manifests())`.
   """
-  @spec validate(Module.manifest()) :: :ok | {:error, {atom(), term()}}
+  @spec validate(Module.manifest()) :: :ok | {:error, validation_error()}
   def validate(manifest), do: validate(manifest, all_manifests())
 
   @doc """
@@ -977,7 +1068,7 @@ defmodule Letflow.Modules.Catalog do
       deduplicates); first offending atom in this manifest's order, first
       other manifest in known-set order.
 
-  Rule 10 (GH #2590 / REQ-501 R1, design section 4.1) runs last: the optional
+  Rule 10 (GH #2590 / REQ-501 R1, design section 4.1) runs after rule 9: the optional
   `:write_handlers` key, a list of `Letflow.Modules.WriteHandlerSpec` structs
   (`name`, `function: {Mod, :fun}`, `targets`, `args`). Absent or `[]` is valid. Errors, first one returned:
 
@@ -1036,7 +1127,7 @@ defmodule Letflow.Modules.Catalog do
   `{:import_function_not_exported, name}` (the entry module does not export the function with
   arity 3). Absent and `[]` are valid.
 
-  Rules 15 to 17 (REQ-640, decision 0055 D1) run last, in this order. Rule 15: `:version` is a
+  Rules 15 to 17 (REQ-640, decision 0055 D1) run in this order. Rule 15: `:version` is a
   strict semver 2.0.0 string (no leading zeros, no `v` prefix), else `{:invalid_version, value}`.
   Rule 16: the optional `:min_upgradable_from` is strict semver and not higher than `:version`, else
   `{:invalid_min_upgradable_from, value}`; absent means `:version`. Rule 17: the optional
@@ -1046,7 +1137,7 @@ defmodule Letflow.Modules.Catalog do
   `[]` are valid. Shape only; none of these is part of the manifest hash.
 
   Rule 18 (REQ-684, decision 0073; the words "rule 12" in that decision and in the design note mean
-  this rule, written before rules 12 to 17 existed) runs after rule 17, the last rule: the optional
+  this rule, written before rules 12 to 17 existed) runs after rule 17: the optional
   `:ledger` key, a map of registration name to ledger registration, validated by
   `Letflow.Modules.LedgerRegistration.validate/3`. Errors are
   `{:invalid_ledger_registration, name, reason}` with one closed reason per check (see that module).
@@ -1061,7 +1152,19 @@ defmodule Letflow.Modules.Catalog do
   hash covers the key only when present. A tenant-owned type's field may refer to a record of
   such a type (`Letflow.Entities.ReferenceCheck`, resolved by `reference_target/2`).
 
-  Rule 21 (T-4788) runs last: the optional `:dictionary_fields` key, a list of
+  Rule 22 (REQ-550, decision 0067 OP-1, slice I6) runs right after rule 7, the managed-types
+  rule: the optional `:non_extensible_entity_types` key, the names of the module's own managed
+  types that a tenant may not extend with `x_` fields. It is the opt-OUT of decision 0067 OP-1
+  (owner choice C2 of 2 January 2027): a type on the list is closed, every other managed type of
+  the module is open. Every name must match `^[a-z][a-z0-9_]{0,63}$`, be distinct, and be one of
+  the same manifest's `:manages_entity_types` — a type the module does not manage cannot be closed
+  by it. Error, first one returned: `{:invalid_non_extensible_entity_types, value}` (the whole
+  offered value: not a list, a name outside the managed-name format, a repeated name, or a name
+  the module does not manage). Absent and `[]` are valid and equal; absent means every managed type
+  of the module is extensible. The manifest hash does not cover the key: closing a type changes no
+  installed definition and needs no module version. Read at run time by `extensible?/2`.
+
+  Rule 21 (T-4788) runs after rule 19 and before rule 23: the optional `:dictionary_fields` key, a list of
   `%{entity_type: name, field: name, dictionary: code}` maps that say which managed type's field holds a
   value of a reference dictionary (`Letflow.Dictionaries`). Errors, first one returned:
   `{:invalid_dictionary_fields, value}` (not a list, an element that is not a map with exactly those three
@@ -1069,7 +1172,16 @@ defmodule Letflow.Modules.Catalog do
   `{:unknown_dictionary, code}` (the code is none of `Letflow.Dictionaries.names/0`). Absent and `[]` are
   valid; the manifest hash does not cover the key. Read by `Letflow.Dictionaries.usage/1`.
 
-  Rule 20 (T-4630, `docs/bp/platform-side-menu.md` slice 1) runs last: the optional `:menu` key, a
+  Rule 23 (REQ-550, decision 0067 R0, slice I6) runs after rule 21 and before rule 20: a module
+  may not name an `x_` field or validation key, because the `x_` namespace belongs to the tenant
+  extension layer. The module's own pack holds the definitions it installs, so the pack is the
+  source of the keys; a pack that cannot be read (no pack, or a path the build does not carry) is
+  skipped, as `module_pack_ids/0` skips it. Error, first one returned:
+  `{:module_uses_extension_key, entity_type, key}` (the type and the key the module named). The
+  rule itself is `validate_extension_keys/1`, the reader `extension_keys/1`.
+
+  Rule 20 (T-4630, `docs/bp/platform-side-menu.md` slice 1) runs after rule 23 and is the last
+  rule: the optional `:menu` key, a
   list of `t:Letflow.Modules.Module.menu_record/0`. Absent and `[]` are valid. Errors, first one
   returned: `{:invalid_menu, value}` (not a list, or an element that is not a map with exactly
   `key`, `order`, `label`, `route`, `permission`), `{:invalid_menu_key, key}` (not
@@ -1085,7 +1197,7 @@ defmodule Letflow.Modules.Catalog do
   back to a group already passed) and `{:menu_too_deep, key}` (more than 3 levels: group,
   sub-group, item). The manifest hash does not cover the key: a menu record grants nothing.
   """
-  @spec validate(Module.manifest(), [Module.manifest()]) :: :ok | {:error, {atom(), term()}}
+  @spec validate(Module.manifest(), [Module.manifest()]) :: :ok | {:error, validation_error()}
   def validate(manifest, known_manifests) do
     # Rule 10 needs the entry module (handler namespace, function_exported?/3);
     # a manifest no registered module carries has none and fails closed there.
@@ -1099,6 +1211,7 @@ defmodule Letflow.Modules.Catalog do
          :ok <- validate_unique_id(manifest, known_manifests),
          :ok <- validate_route_policy_permissions_declared(manifest),
          :ok <- validate_manages_entity_types(manifest),
+         :ok <- validate_non_extensible_entity_types(manifest),
          :ok <- validate_widens_grants(manifest),
          :ok <- validate_grants_widening(manifest),
          :ok <- validate_permissions_not_declared_elsewhere(manifest, known_manifests),
@@ -1118,7 +1231,8 @@ defmodule Letflow.Modules.Catalog do
              entry_module
            ),
          :ok <- validate_reference_targets(manifest),
-         :ok <- validate_dictionary_fields(manifest) do
+         :ok <- validate_dictionary_fields(manifest),
+         :ok <- validate_no_extension_keys(manifest) do
       validate_menu(manifest, known_manifests)
     end
   end
@@ -1480,6 +1594,62 @@ defmodule Letflow.Modules.Catalog do
 
       {:ok, other} ->
         {:error, {:invalid_manages_entity_types, other}}
+    end
+  end
+
+  # Rule 22 (REQ-550, decision 0067 OP-1, slice I6): the optional `:non_extensible_entity_types`
+  # list, the opt-OUT of decision 0067 OP-1. Absent means every managed type of the module is
+  # extensible. Every name must be a managed name, distinct, and one the module manages: a type
+  # the module does not manage cannot be closed by it.
+  defp validate_non_extensible_entity_types(manifest) do
+    case Map.fetch(manifest, :non_extensible_entity_types) do
+      :error ->
+        :ok
+
+      {:ok, names} when is_list(names) ->
+        managed = List.wrap(Map.get(manifest, :manages_entity_types, []))
+
+        if Enum.all?(names, &ManagedTypes.managed_name?/1) and
+             length(Enum.uniq(names)) == length(names) and
+             Enum.all?(names, &(&1 in managed)) do
+          :ok
+        else
+          {:error, {:invalid_non_extensible_entity_types, names}}
+        end
+
+      {:ok, other} ->
+        {:error, {:invalid_non_extensible_entity_types, other}}
+    end
+  end
+
+  # Rule 23 (REQ-550, decision 0067 R0, slice I6): a module may not use an `x_` field or
+  # validation key; the prefix belongs to the tenant extension layer. The module's own pack holds
+  # the definitions it installs, so the pack is the source of the keys. A pack that cannot be read
+  # (no pack, or a path the build does not carry) is skipped, as `module_pack_ids/0` skips it.
+  defp validate_no_extension_keys(manifest) do
+    manifest
+    |> pack_entity_definitions()
+    |> validate_extension_keys()
+  end
+
+  defp pack_entity_definitions(manifest) do
+    case Map.get(manifest, :pack) do
+      nil ->
+        []
+
+      pack_path when is_binary(pack_path) ->
+        full_path = Path.join(Application.app_dir(:letflow, "priv"), pack_path)
+
+        with {:ok, contents} <- File.read(full_path),
+             {:ok, %{"entity_definitions" => definitions}} when is_list(definitions) <-
+               Jason.decode(contents) do
+          definitions
+        else
+          _unreadable_or_without_definitions -> []
+        end
+
+      _other ->
+        []
     end
   end
 
