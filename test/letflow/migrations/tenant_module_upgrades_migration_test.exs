@@ -3,6 +3,9 @@ defmodule Letflow.TenantModuleUpgradesMigrationTest do
   GH #3578 / REQ-640 criteria 6-8 (tests T1..T8): the tenant migration that creates the empty
   `tenant_module_upgrades` journal table, its schema, provisioning registration and isolation.
   `async: false` (tenant provisioning and DDL).
+
+  T2 was amended by T-5737 (decision 0066 D7): the kinds `uninstall` and `reactivate` exist since
+  the uninstall record, so the column takes four kinds and refuses a fifth.
   """
 
   use Letflow.DataCase, async: false
@@ -52,11 +55,19 @@ defmodule Letflow.TenantModuleUpgradesMigrationTest do
     refute "tenant_id" in column_names(schema)
   end
 
-  test "T2 kind uninstall is refused, nothing inserted", %{schema: schema} do
-    cs = TenantModuleUpgrade.changeset(%TenantModuleUpgrade{}, attrs(%{kind: :uninstall}))
+  test "T2 the four kinds are accepted, a fifth is refused", %{schema: schema} do
+    # Decision 0066 D7 (T-5737, slice L02-C): the uninstall record added the kinds `uninstall`
+    # and `reactivate` to the column the upgrade record created with two.
+    for kind <- [:upgrade, :rollback, :uninstall, :reactivate] do
+      cs = TenantModuleUpgrade.changeset(%TenantModuleUpgrade{}, attrs(%{kind: kind}))
+      assert cs.valid?
+      assert {:ok, _} = Repo.insert(cs, prefix: schema)
+    end
+
+    cs = TenantModuleUpgrade.changeset(%TenantModuleUpgrade{}, attrs(%{kind: :bogus}))
     refute cs.valid?
     assert {:error, _} = Repo.insert(cs, prefix: schema)
-    assert Repo.all(TenantModuleUpgrade, prefix: schema) == []
+    assert length(Repo.all(TenantModuleUpgrade, prefix: schema)) == 4
   end
 
   test "T3 five states accepted, a sixth is refused", %{schema: schema} do
@@ -163,8 +174,13 @@ defmodule Letflow.TenantModuleUpgradesMigrationTest do
       |> Enum.filter(&(File.read!(&1) =~ "tenant_module_upgrades"))
       |> Enum.sort()
 
+    # T-5737 added `lib/letflow/modules/upgrade_journal.ex`: the journal READ of the tenant's own
+    # rows (decision 0066 D7 slice 4). It names the table in its moduledoc and reaches it only
+    # through the schema module, so the rule of T8 (no lib file touches the table but through the
+    # schema) still holds.
     assert hits == [
              "lib/letflow/modules/tenant_module_upgrade.ex",
+             "lib/letflow/modules/upgrade_journal.ex",
              "lib/letflow/tenant_provisioning.ex"
            ]
   end

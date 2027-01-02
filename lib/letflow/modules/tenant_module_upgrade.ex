@@ -6,10 +6,14 @@ defmodule Letflow.Modules.TenantModuleUpgrade do
 
   Writers: `Letflow.Modules.UpgradePlan` (`planned` rows, REQ-768) and `Letflow.ModuleUpgrade.Apply`
   (`done` and `failed` rows, REQ-770; `touches` holds the stored apply response under `"result"` and what a
-  rollback needs under `"undo"`), and `Letflow.ModuleUpgrade.Rollback` (`kind: :rollback` rows; `touches` holds
-  `"reverses"`, the id of the upgrade row it undid, and `"result"`).
+  rollback needs under `"undo"`), `Letflow.ModuleUpgrade.Rollback` (`kind: :rollback` rows; `touches` holds
+  `"reverses"`, the id of the upgrade row it undid, and `"result"`), and `Letflow.Modules.Installs`
+  (`kind: :uninstall` and `kind: :reactivate` rows; decision 0066 D7: one row per soft uninstall and per
+  reactivation, with the actor and the rationale, in the same transaction as the status change; `touches`
+  holds `"status_from"` and `"status_to"`).
   `kind` is limited to
-  `:upgrade | :rollback`; uninstall and reactivate belong to the uninstall record (0055 D11). A later
+  `:upgrade | :rollback | :uninstall | :reactivate` (0055 D11, amended by the uninstall record 0066 D7).
+  A later
   status read must not expose `step_cursor`, `runner_id` or the lease fields (INV-2).
   """
   use Ecto.Schema
@@ -20,7 +24,7 @@ defmodule Letflow.Modules.TenantModuleUpgrade do
     field(:module_id, :string)
     field(:from_version, :string)
     field(:to_version, :string)
-    field(:kind, Ecto.Enum, values: [:upgrade, :rollback])
+    field(:kind, Ecto.Enum, values: [:upgrade, :rollback, :uninstall, :reactivate])
     field(:state, Ecto.Enum, values: [:planned, :running, :failed, :done, :abandoned])
     field(:plan_hash, :string)
     field(:actor_id, :binary_id)

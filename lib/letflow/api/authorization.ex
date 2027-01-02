@@ -1702,6 +1702,9 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/tenant/modules/:module_id/uninstall"), do: :ModulesManage
   def endpoint_policy_key("POST", "/tenant/modules/:module_id/reactivate"), do: :ModulesManage
 
+  # Decision 0066 D7 slice 4 — the tenant's own upgrade journal of one module (read-only).
+  def endpoint_policy_key("GET", "/tenant/modules/:module_id/journal"), do: :ModulesManage
+
   # REQ-768 — dry-run upgrade plan (read-only report, one planned journal row).
   def endpoint_policy_key("POST", "/tenant/modules/:module_id/upgrade/plan"), do: :ModulesManage
   def endpoint_policy_key("POST", "/tenant/modules/:module_id/upgrade"), do: :ModulesManage

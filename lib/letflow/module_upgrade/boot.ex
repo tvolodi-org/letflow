@@ -27,8 +27,11 @@ defmodule Letflow.ModuleUpgrade.Boot do
   drafts) in a tenant-scoped transaction, repairing what older deploys missed; it creates only what
   is missing and audits each item. The flag still gates all reads and writes.
 
-  A module whose newest `done` journal row is a rollback (`Letflow.ModuleUpgrade.Rollback`) is held:
+  A module whose newest `done` UPGRADE or ROLLBACK journal row is a rollback
+  (`Letflow.ModuleUpgrade.Rollback`) is held:
   it counts as `left_for_admin` and nothing is written, until an admin applies an upgrade again.
+  The uninstall and reactivate rows of the journal (decision 0066 D7) are not upgrade outcomes and
+  are not read here.
 
   Outcomes are read with `list_outcomes/0`, backed by the journal rows (actor = system actor and the
   fixed rationale), never by logs: `done` is `:upgraded`, `failed` is `:failed`, a stamped `planned`
@@ -45,6 +48,7 @@ defmodule Letflow.ModuleUpgrade.Boot do
   require Logger
 
   alias Letflow.ModuleUpgrade.Apply
+  alias Letflow.ModuleUpgrade.Rollback
   alias Letflow.Modules.Catalog
   alias Letflow.Modules.TenantModule
   alias Letflow.Modules.TenantModuleUpgrade
@@ -175,16 +179,7 @@ defmodule Letflow.ModuleUpgrade.Boot do
   # An admin rolled this module back (the newest finished journal row is a `done` rollback): the
   # tenant stays on the older version until an admin applies an upgrade again. No write.
   defp rolled_back?(schema, module_id) do
-    latest =
-      from(u in TenantModuleUpgrade,
-        where: u.module_id == ^module_id and u.state == :done and not is_nil(u.finished_at),
-        order_by: [desc: u.finished_at, desc: u.id],
-        limit: 1,
-        select: u.kind
-      )
-      |> Repo.one(prefix: schema)
-
-    latest == :rollback
+    Rollback.rolled_back?(module_id, schema)
   end
 
   defp current?(%TenantModule{module_id: module_id} = row) do
