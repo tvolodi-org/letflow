@@ -270,6 +270,19 @@ defmodule Letflow.Modules.MesCore do
       "mes_qc_sample",
       "mes_qc_result"
     ],
+    # REQ-550 slice I6 (0067 OP-1, owner choice C2): the types this module keeps closed — every
+    # type that carries a lifecycle and every part of it. A tenant may not add `x_` fields to them
+    # until the module gives the freeze predicate (slice I2b). Master data stays open.
+    non_extensible_entity_types: [
+      "mes_batch_record",
+      "mes_deviation",
+      "mes_qc_result",
+      "mes_qc_sample",
+      "mes_recipe_line",
+      "mes_recipe_version",
+      "mes_signature",
+      "mes_work_order"
+    ],
     scope_declarations: %{
       "mes_recipe" => :tenant_wide,
       "mes_recipe_version" => :tenant_wide,

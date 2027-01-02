@@ -62,6 +62,27 @@ defmodule Letflow.Modules.CatalogExtensibleTest do
     end
   end
 
+  describe "the real modules keep their document types closed" do
+    test "every managed type that carries a lifecycle, and every part of one, is closed" do
+      checked =
+        for entry_module <- Catalog.entry_modules(),
+            manifest = entry_module.manifest(),
+            pack_path = Map.get(manifest, :pack),
+            is_binary(pack_path),
+            # the platform modules under priv/modules; the test fixtures under priv/module_fixtures
+            String.starts_with?(pack_path, "modules/"),
+            {entity_type, _definition} <- document_types(pack_definitions(pack_path)),
+            do: {manifest.id, entity_type}
+
+      assert checked != []
+
+      for {module_id, entity_type} <- checked do
+        assert Catalog.extensible?(module_id, entity_type) == false,
+               "#{module_id} leaves #{entity_type} extensible"
+      end
+    end
+  end
+
   describe "rule 23: modules may not use x_ keys" do
     test "the x_ field and validation keys of a definition are found" do
       definitions = [
@@ -111,5 +132,77 @@ defmodule Letflow.Modules.CatalogExtensibleTest do
         assert Catalog.validate(entry_module.manifest()) == :ok, inspect(entry_module)
       end
     end
+  end
+
+  # The rule the owner took (C2, 2 January 2027): a type that carries a lifecycle freezes with
+  # its document, and every part of a document freezes with it, so a tenant may not add `x_`
+  # fields to them until the module gives the freeze predicate (slice I2b). The rule is read
+  # from the module's own pack, so the check does not depend on the manifest it tests.
+  @lifecycle_fields ~w(status state)
+  @lifecycle_stamps ~w(closed_at approved_at signed_at issued_at released_at submitted_at
+                       archived_at cancelled_at posted_at decided_at sheet_signed_at
+                       freeze_started_at)
+  @internal_markers ~w(signer_id signer_role event_type action_taken)
+
+  defp lifecycle?(fields) do
+    Enum.any?(@lifecycle_fields ++ @lifecycle_stamps, &(&1 in fields)) or
+      "document_id" in fields or "header_id" in fields or internal?(fields)
+  end
+
+  defp internal?(fields) do
+    ("document_id" in fields and "mark" in fields) or
+      Enum.any?(@internal_markers, &(&1 in fields)) or
+      ("changed_at" in fields and "old_value" in fields)
+  end
+
+  defp pack_definitions(pack_path) do
+    path = Path.join(Application.app_dir(:letflow, "priv"), pack_path)
+
+    with {:ok, contents} <- File.read(path),
+         {:ok, %{"entity_definitions" => definitions}} when is_list(definitions) <-
+           Jason.decode(contents) do
+      for %{"name" => name, "definition_json" => json} <- definitions,
+          is_binary(name),
+          is_map(json),
+          do: {name, field_names(json)}
+    else
+      _other -> []
+    end
+  end
+
+  defp field_names(json) do
+    for %{"name" => name} <- Map.get(json, "fields", []), is_binary(name), do: name
+  end
+
+  # The document types of a pack: the types that carry a lifecycle and the types that are part
+  # of one (a line, a mark, a signature). The second rule is a fixpoint, because a type that
+  # names a document is part of it.
+  defp document_types(definitions) do
+    fields = Map.new(definitions)
+    names = Map.keys(fields)
+
+    closed =
+      Enum.reduce(1..length(names), MapSet.new(), fn _, closed ->
+        Enum.reduce(names, closed, fn name, acc ->
+          if MapSet.member?(acc, name) do
+            acc
+          else
+            own = Map.fetch!(fields, name)
+
+            parts =
+              Enum.filter(names, fn other ->
+                MapSet.member?(acc, other) and (other <> "_id") in own
+              end)
+
+            if lifecycle?(own) or parts != [] do
+              MapSet.put(acc, name)
+            else
+              acc
+            end
+          end
+        end)
+      end)
+
+    for {name, own} <- definitions, MapSet.member?(closed, name), do: {name, own}
   end
 end
