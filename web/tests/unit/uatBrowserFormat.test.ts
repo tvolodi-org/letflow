@@ -465,6 +465,36 @@ describe('an API step that must HOLD something (T-4507)', () => {
   })
 })
 
+describe('the reset walk waits for the administrator address, not only for the realm (T-5772)', () => {
+  it('U4 polls while the record has the realm and no address yet (test/uat/browser/BP-PLATFORM-01-first-admin-reset-ui.json)', async () => {
+    const raw = JSON.parse(readFileSync(join(DIR, 'BP-PLATFORM-01-first-admin-reset-ui.json'), 'utf8')) as Scenario
+    const u4 = raw.steps.find((s) => s.id === 'U4')!
+    const fakePage = { locator: () => ({}), screenshot: async () => undefined, waitForTimeout: async () => undefined } as never
+    const vars: Record<string, string> = { slug: 'uat-tmp-x' }
+    const reg = new ActorRegistry<Session>(
+      {},
+      async () => ({ session: { page: fakePage, context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      vars,
+    )
+    // The process binds the realm BEFORE it stores the administrator grant: the record has a state between the two.
+    const records = [
+      { idp_realm_id: 't-1', admin_email: null },
+      { idp_realm_id: 't-1', admin_email: 'uat-tmp-x@gmail.com' },
+    ]
+    let reads = 0
+    const request = {
+      fetch: async () => {
+        const record = records[Math.min(reads++, records.length - 1)]
+        return { status: () => 200, text: async () => JSON.stringify(record) }
+      },
+    }
+    const sc: Scenario = { id: 'fake', mode: 'browser', language: 'en', viewport: '1440x900', steps: [u4], cleanup: [] }
+    await playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never })
+    expect(reads).toBe(2)
+    expect(vars.address).toBe('uat-tmp-x@gmail.com')
+  })
+})
+
 describe('the verb expect_value_shape (T-4485): a value of the right shape, and the value itself nowhere', () => {
   const VALUE = 'Zq8-one-time-VALUE'
 
