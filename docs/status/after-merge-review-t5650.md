@@ -342,7 +342,8 @@ detach.
     (`solution_pack_overrides.ex`, lines 488 to 511) and no item at all for an unchanged advance
     (`lib/letflow/definitions/solution_pack.ex`, line 1062).
   - AC3: an `override_conflict` entry sets `resolved` false and `has_unresolved_conflicts` true
-    (`pack_update_plan.ex`, lines 100 to 102, 116 and 135 to 140); the apply refuses with 409
+    (`lib/letflow/definitions/pack_update_plan.ex::compute_pack_update_plan/5` and
+    `lib/letflow/definitions/pack_update_plan.ex::blocking_conflict?/1`); the apply refuses with 409
     (`lib/letflow/definitions/solution_pack.ex`, lines 996 to 1003;
     `lib/letflow/routers/solution_packs.ex::render_update_apply/2`, lines 783 to 788);
     `keep_local` advances, `take_incoming`
@@ -390,18 +391,18 @@ detach.
 
 ### Findings
 
-- **F-617-1 (minor): `property_gone` is not handled "the same way" as `orphaned`, although the
-  record and criterion 5 say it is.** 0069 D3 says an override property that is no longer on the
-  closed list is reported `override_property_gone`, "same handling as orphaned"; criterion 5
-  repeats it. The code splits them: an `:orphaned` entry leaves the base row as it is
-  (`lib/letflow/definitions/solution_pack.ex`, lines 1132 to 1141), while a `:property_gone` entry falls
+- **F-617-1 (minor, closed by T-5685): `override_property_gone` is not treated the way `orphaned`
+  is, although the record and criterion 5 said it was.** 0069 D3 reported an override property
+  that is no longer on the closed list of the incoming version as `override_property_gone` and
+  called it the same as an orphaned artefact; the record and criterion 5 now say what the code
+  does, so the finding is closed. The code splits them: an `:orphaned` entry leaves the base row
+  as it is (`lib/letflow/definitions/solution_pack.ex`, lines 1132 to 1141), while a `:property_gone` entry falls
   through to the classification clause and, for a `:clean_update`, advances the base to the
   incoming content (`solution_pack.ex`, lines 1165 to 1177). The slice's own test shows the difference:
   `action == "advanced_to_incoming"` for property_gone against `action == "left_unchanged"` for
   orphaned (`test/letflow/routers/solution_packs_update_overrides_test.exs`, line 601 against line 588).
   Advancing the base for property_gone is arguably the right call (the artefact is still in the
-  pack; only the property is no longer overridable), but the record's sentence and the criterion
-  say the handling is the same, and the two outcomes behave differently.
+  pack; only the property is no longer overridable).
 - **F-617-2 (minor): an orphaned override suppresses the pre-existing base-conflict refusal.**
   `lib/letflow/definitions/pack_update_plan.ex::blocking_conflict?/1` reads
   `(entry.classification == :conflict or outcome == :override_conflict) and not entry.resolved and
