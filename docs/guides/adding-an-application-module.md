@@ -129,6 +129,7 @@ The manifest map shape (`t:Letflow.Modules.Module.manifest/0`,
 | `:required_roles` | `[String.t()]` | advisory only (0029 §2), not enforced |
 | `:settings_schema` | `map() \| nil` | JSON-Schema-shaped description of the module's configurable settings |
 | `:route_policies` | `[{method, path_pattern, permission}]` | maps each of the module's own routes, relative to its own mount, to the permission that gates it |
+| `:non_extensible_entity_types` (optional) | `[String.t()]` | the module's own managed types a tenant may not extend with `x_` fields; each name a member of your own `manages_entity_types`. See section 3b |
 | `:widens_grants` (optional) | `[{role, permission}]` | declares a NARROWING (a role losing one of this module's atoms) in this version; never authorises a widening. See section 6a |
 | `:grants_widening` (optional) | `[{role, permission, version, decision}]` | the signed exception to the refusal of a widening of a baseline role (D-161); exact pair, owner module, current version. See section 6a |
 
@@ -166,6 +167,22 @@ name a member of your own `manages_entity_types`, without duplicates (`Catalog.v
 module must export `lookup/2` and `active?/2` (`Letflow.Modules.ReadApi` implements both over a type list; the
 check reads nothing else, never a module table). The key is part of the manifest hash only when present, so a
 module without it keeps its hash. No production module opts in yet.
+
+### 3b. Keeping a type closed to the tenant `x_` layer (`:non_extensible_entity_types`, REQ-550, decision 0067 OP-1)
+
+A tenant may add its own `x_` fields to a module-managed entity type, but not to a type the module
+keeps for itself. A module says so with the optional manifest key
+`non_extensible_entity_types: ["my_type"]`: each name a member of your own `manages_entity_types`,
+without duplicates (`Catalog.validate/2` rule 22, `lib/letflow/modules/catalog.ex::validate`). A
+type on the list is not extensible (`Catalog.extensible?/2`,
+`lib/letflow/modules/catalog.ex::extensible?`), so the tenant layer answers its one uniform
+`:not_found` for it. Absent means every managed type of the module is extensible. The key is not
+part of the manifest hash, so closing a type changes no installed definition and needs no version.
+
+A module may not name an `x_` field or validation key at all — the prefix belongs to the tenant
+layer (rule 23 of the same function, read from the module's own pack). A document type (a type with
+a lifecycle: a status, a lifecycle stamp, a document) stays closed until its module gives the
+freeze predicate, so a module that manages documents lists them here.
 
 ## 4. Router mounting and the 404 gate
 

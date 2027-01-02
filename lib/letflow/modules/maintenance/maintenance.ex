@@ -138,6 +138,10 @@ defmodule Letflow.Modules.Maintenance do
       "maintenance_meter",
       "maintenance_meter_reading"
     ],
+    # REQ-550 slice I6 (0067 OP-1, owner choice C2): the types this module keeps closed — every
+    # type that carries a lifecycle and every part of it. A tenant may not add `x_` fields to them
+    # until the module gives the freeze predicate (slice I2b). Master data stays open.
+    non_extensible_entity_types: ["maintenance_work_request", "maintenance_work_order"],
     scope_declarations: %{
       "maintenance_work_request" => {:column, "org_unit_id"},
       "maintenance_work_order" => {:column, "org_unit_id"},

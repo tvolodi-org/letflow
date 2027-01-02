@@ -113,6 +113,10 @@ defmodule Letflow.Modules.Module do
     * `:manages_entity_types` — **optional**; entity type names this module owns;
       the install step stamps `managed_by` on them (0050 D7, REQ-496). Absent
       means `[]`. Each name must match `^[a-z][a-z0-9_]{0,63}$`.
+    * `:non_extensible_entity_types` - **optional** (REQ-550, decision 0067 OP-1, slice I6); the
+      types this module keeps for itself: a tenant may not add `x_` fields to them. Every name must
+      also be in `:manages_entity_types`. Absent means every managed type of the module is
+      extensible. Not part of the manifest hash: closing a type changes no installed definition.
     * `:widens_grants` — **optional**; `[{role_atom, permission_atom}]`
       declaring a NARROWING (a role losing one of this module's atoms) in this
       version, matched exactly by `mix letflow.permission_matrix --check`
@@ -184,6 +188,7 @@ defmodule Letflow.Modules.Module do
           required(:settings_schema) => map() | nil,
           required(:route_policies) => [route_policy()],
           optional(:manages_entity_types) => [String.t()],
+          optional(:non_extensible_entity_types) => [String.t()],
           optional(:widens_grants) => [{atom(), atom()}],
           optional(:grants_widening) => [{atom(), atom(), String.t(), String.t()}],
           optional(:write_handlers) => [write_handler_spec()],
@@ -323,6 +328,7 @@ defmodule Letflow.Modules.Module do
   | `:scope_declarations` (optional) | `%{String.t() => {:column, String.t()} | :tenant_wide}` literal map (REQ-518) |
   | `:document_org_resolver` (optional) | module atom implementing `Letflow.Documents.OrgResolver` (REQ-542); at most one module may declare it |
   | `:extension_points` (optional) | `[t:extension_point/0]` literal list of string-keyed maps (REQ-574); rule 13 of `Catalog.validate/2` |
+  | `:non_extensible_entity_types` (optional) | `[String.t()]` literal list of managed type names the module keeps for itself (REQ-550, decision 0067 OP-1); rule 22 of `Catalog.validate/2` |
   | `:import_functions` (optional) | `[%{entity_type: String.t(), function: atom()}]` literal list (REQ-651); rule 14 of `Catalog.validate/2` |
   | `:reminder_function` (optional) | `{module, atom}` literal tuple (REQ-754 criterion 2); the module's own reminder entry point, called as `function(prefix, now)` |
   | `:reference_targets` (optional) | `[String.t()]` literal list of managed type names (REQ-636); rule 19 of `Catalog.validate/2` |
